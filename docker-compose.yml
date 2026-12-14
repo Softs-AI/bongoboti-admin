@@ -4,8 +4,8 @@ services:
     image: abdullahmobin/bongoboti-admin:latest
     container_name: bongoboti-admin
     restart: unless-stopped
-    ports:
-      - "3005:3005"
+    # No published host port: the host Caddy reaches this container by name
+    # (bongoboti-admin:3005) over the `web` network.
     pull_policy: always
     networks:
       - web
