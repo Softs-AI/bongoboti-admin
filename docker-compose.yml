@@ -1,7 +1,7 @@
 # Pulled image from CI (.github/workflows/staging.yml). Joins external `web` (Caddy).
 services:
   frontend:
-    image: hrd2571/bongoboti-admin:latest
+    image: abdullahmobin/bongoboti-admin:latest
     container_name: bongoboti-admin
     restart: unless-stopped
     ports:
