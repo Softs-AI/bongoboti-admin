@@ -19,6 +19,11 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      - name: Create env file from APP_ENV_FILE secret
+        env:
+          APP_ENV_FILE: ${{ secrets.APP_ENV_FILE }}
+        run: printf '%s\n' "$APP_ENV_FILE" > .env.production
+
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
@@ -32,19 +37,6 @@ jobs:
           push: true
           tags: |
             ${{ secrets.DOCKER_USERNAME }}/${{ secrets.DOCKER_REPOSITORY }}:latest
-          build-args: |
-            VITE_BASEURL=${{ secrets.VITE_BASEURL }}
-            VITE_SOCKET_URL=${{ secrets.VITE_SOCKET_URL }}
-            VITE_BASEURL_ADMIN=${{ secrets.VITE_BASEURL_ADMIN }}
-            VITE_AWS_IMAGE_URL=${{ secrets.VITE_AWS_IMAGE_URL }}
-            VITE_CLIENT_SIDE_URL=${{ secrets.VITE_CLIENT_SIDE_URL }}
-            VITE_FIREBASE_API_KEY=${{ secrets.VITE_FIREBASE_API_KEY }}
-            VITE_FIREBASE_AUTH_DOMAIN=${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-            VITE_FIREBASE_PROJECT_ID=${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-            VITE_FIREBASE_STORAGE_BUCKET=${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-            VITE_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-            VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID }}
-            VITE_FIREBASE_VAPID_KEY=${{ secrets.VITE_FIREBASE_VAPID_KEY }}
 
   deploy:
     needs: build
@@ -79,15 +71,6 @@ jobs:
             else
               DC="docker-compose"
             fi
-
-            # Compose interpolation (VITE_* is already baked in at image build; not used at runtime here)
-            {
-              echo "VITE_BASEURL=${{ secrets.VITE_BASEURL }}"
-              echo "VITE_SOCKET_URL=${{ secrets.VITE_SOCKET_URL }}"
-              echo "VITE_BASEURL_ADMIN=${{ secrets.VITE_BASEURL_ADMIN }}"
-              echo "VITE_AWS_IMAGE_URL=${{ secrets.VITE_AWS_IMAGE_URL }}"
-              echo "VITE_CLIENT_SIDE_URL=${{ secrets.VITE_CLIENT_SIDE_URL }}"
-            } > .env
 
             docker network inspect web >/dev/null 2>&1 || docker network create web
 
