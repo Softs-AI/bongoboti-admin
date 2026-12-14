@@ -1,0 +1,8 @@
+# Runs inside the admin container (the host-level Caddy proxies to it).
+# Serves the built SPA and falls back to index.html for client-side routes.
+:80 {
+	root * /srv
+	encode gzip
+	try_files {path} /index.html
+	file_server
+}

@@ -1,0 +1,101 @@
+name: Docker build and push
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7.1.0
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/${{ secrets.DOCKER_REPOSITORY }}:latest
+          build-args: |
+            VITE_BASEURL=${{ secrets.VITE_BASEURL }}
+            VITE_SOCKET_URL=${{ secrets.VITE_SOCKET_URL }}
+            VITE_BASEURL_ADMIN=${{ secrets.VITE_BASEURL_ADMIN }}
+            VITE_AWS_IMAGE_URL=${{ secrets.VITE_AWS_IMAGE_URL }}
+            VITE_CLIENT_SIDE_URL=${{ secrets.VITE_CLIENT_SIDE_URL }}
+            VITE_FIREBASE_API_KEY=${{ secrets.VITE_FIREBASE_API_KEY }}
+            VITE_FIREBASE_AUTH_DOMAIN=${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+            VITE_FIREBASE_PROJECT_ID=${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+            VITE_FIREBASE_STORAGE_BUCKET=${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+            VITE_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+            VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID }}
+            VITE_FIREBASE_VAPID_KEY=${{ secrets.VITE_FIREBASE_VAPID_KEY }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Copy docker-compose.yml to server
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USERNAME }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          source: './docker-compose.yml'
+          target: '~/bongoboti-admin'
+
+      - name: Deploy
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USERNAME }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          script: |
+            set -euo pipefail
+
+            mkdir -p ~/bongoboti-admin
+            cd ~/bongoboti-admin
+
+            if docker compose version >/dev/null 2>&1; then
+              DC="docker compose"
+            else
+              DC="docker-compose"
+            fi
+
+            # Compose interpolation (VITE_* is already baked in at image build; not used at runtime here)
+            {
+              echo "VITE_BASEURL=${{ secrets.VITE_BASEURL }}"
+              echo "VITE_SOCKET_URL=${{ secrets.VITE_SOCKET_URL }}"
+              echo "VITE_BASEURL_ADMIN=${{ secrets.VITE_BASEURL_ADMIN }}"
+              echo "VITE_AWS_IMAGE_URL=${{ secrets.VITE_AWS_IMAGE_URL }}"
+              echo "VITE_CLIENT_SIDE_URL=${{ secrets.VITE_CLIENT_SIDE_URL }}"
+            } > .env
+
+            docker network inspect web >/dev/null 2>&1 || docker network create web
+
+            $DC pull
+            $DC down
+            $DC up -d --remove-orphans
+
+            docker container prune -f
+            docker image prune -f
+            docker ps -a
+            docker restart caddy

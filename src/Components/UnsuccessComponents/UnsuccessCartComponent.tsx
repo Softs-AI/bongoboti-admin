@@ -1,0 +1,25 @@
+import { getAdminUnsuccessCartListApi } from "@/services/unsuccessItemsServices";
+import { useQuery } from "@tanstack/react-query";
+import UnsuccessGroupedItemsTable from "./UnsuccessGroupedItemsTable";
+import { usePageParams } from "./unsuccessUtils";
+
+const UnsuccessCartComponent = () => {
+  const { page, size } = usePageParams();
+  const { api, getKey } = getAdminUnsuccessCartListApi({ page, size });
+
+  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+    refetchOnWindowFocus: true,
+  });
+
+  return (
+    <UnsuccessGroupedItemsTable
+      title="Unsuccessful Cart Items"
+      source="cart"
+      data={data}
+      isLoading={isLoading}
+      onOrderCreated={refetch}
+    />
+  );
+};
+
+export default UnsuccessCartComponent;

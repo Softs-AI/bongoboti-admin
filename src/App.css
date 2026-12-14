@@ -1,0 +1,160 @@
+@import "tailwindcss";
+:root {
+  --foreground-rgb: 0, 0, 0;
+  --background-start-rgb: 214, 219, 220;
+  --background-end-rgb: 255, 255, 255;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --foreground-rgb: 255, 255, 255;
+    --background-start-rgb: 0, 0, 0;
+    --background-end-rgb: 0, 0, 0;
+  }
+}
+
+body {
+  font-weight: 400;
+  width: 100%;
+  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+               Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue',
+               sans-serif;
+  -webkit-font-smoothing: antialiased; /* Smooth edges for WebKit browsers */
+  -moz-osx-font-smoothing: grayscale;  /* Smooth edges for Firefox on Mac */
+}
+
+
+ul {
+  list-style-type: disc; 
+  margin-left: 40px; 
+  font-weight: normal;
+}
+
+li {
+  margin-bottom: 0.5em;  
+  font-weight: normal;
+}
+p{
+  font-weight: normal;
+}
+
+.bzbtoast {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  color: white;
+  padding: 0px;
+  border-radius: 10px;
+}
+
+.bzbtoastsize {
+  border-radius: 10px;
+  display: flex;
+  height: 36px;
+  width: 36px;
+  align-items: center;
+  padding: 8px;
+}
+.bzbtoasticon {
+  height: 20px;
+  width: 20px;
+  color: white;
+}
+.toastloading {
+  background-color: #3949ab;
+}
+.toastloadingicon {
+  height: 20px;
+  width: 20px;
+  transform: rotate(180deg);
+}
+
+.toastsuccess {
+  background-color: #16a34a;
+}
+
+.toasterror {
+  background-color: #e53935;
+}
+
+.toastloading {
+  background-color: #3949ab;
+}
+
+.toastblank {
+  background-color: #ffb300;
+}
+
+.iiz{
+  height: 100% !important;
+  width: 100% !important;
+}
+
+.iiz >div{
+  height: 100% !important;
+}
+
+.iiz__img{
+  height: 100% !important;
+  width: 100% !important;
+}
+
+@keyframes blink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.blink {
+  animation: blink 1s infinite;
+}
+
+/* Navbar incomplete-orders alert: hard blink on the warning sign, soft
+   pulsing red glow on the pill. Runs all the time on purpose. */
+@keyframes priority-blink {
+  0%, 55% { opacity: 1; }
+  60%, 95% { opacity: 0.15; }
+  100% { opacity: 1; }
+}
+.priority-blink {
+  animation: priority-blink 1s step-end infinite;
+}
+
+@keyframes priority-glow {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
+  70% { box-shadow: 0 0 0 9px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+.priority-alert {
+  animation: priority-glow 1.4s ease-out infinite;
+}
+
+/* common styles */
+.bg-primary{
+  background-color: #8a1538;
+}
+
+.bg-tertiary{
+  background-color: #f3b6c6;
+}
+
+.border-primary{
+  border-color: #8a1538;
+}
+
+.gradient-background{
+  background: radial-gradient(circle, rgba(138, 21, 56,1) 50%, rgba(243, 182, 198,1) 90%)
+}
+
+.text-gradient {
+  background: radial-gradient(circle, rgba(138, 21, 56,1) 15%, rgba(243, 182, 198,1) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

@@ -1,0 +1,206 @@
+import { BASE_URL_ADMIN } from "@/environment/environment";
+import { getAdminFabricListApi } from "@/services/adminBannerBrandAndXategoryServices";
+import { useQuery } from "@tanstack/react-query";
+import axios from "axios";
+import { useState } from "react";
+import toast from "react-hot-toast";
+import { FiLayers } from "react-icons/fi";
+import {
+  AdminColumn,
+  AdminDataTable,
+  AdminListEmptyState,
+  AdminListHeader,
+  DateCell,
+  IdCell,
+  IndexCell,
+  NameCell,
+  RowActions,
+  SlugCell,
+} from "@/Components/ReusableComponents/AdminListPage";
+import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
+import Modal from "../ReusableComponents/Modal/Modal";
+import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import { deleteModal } from "../utils/commonModal";
+import { handleDeleteImageFromAws } from "../utils/deleteImage";
+import AddOrEditFabricModal from "./AddOrEditFabricModal";
+
+export interface GetBrandsResponse {
+  message: string;
+  results: SingleBrand[];
+  status: boolean;
+}
+
+export interface SingleBrand {
+  _id: string;
+  name: string;
+  slug: string;
+  id: number;
+  imageUrl: string;
+  createdAt: string;
+  updatedAt: string;
+  brief: string;
+  description: string;
+  __v: number;
+}
+
+const FabricOverview = () => {
+  const [isAddBannerModalOpen, setIsAddBannerModalOpen] =
+    useState<boolean>(false);
+  const [isEditBannerModalOpen, setIsEditBannerModalOpen] =
+    useState<boolean>(false);
+  const [editBannerData, setEditBannerData] = useState<SingleBrand>();
+  const [search, setSearch] = useState<string>("");
+
+  const { api, getKey } = getAdminFabricListApi();
+  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+    refetchOnWindowFocus: false,
+  });
+
+  const handleDeleteBrand = async (id: string | number, imageUrl: string) => {
+    try {
+      await axios.delete(`${BASE_URL_ADMIN}/fabrics/delete/${id}`);
+      imageUrl && (await handleDeleteImageFromAws(imageUrl));
+      toast.success("Brand deleted successfully");
+      handleUpdateBrands();
+    } catch (error) {
+      toast.error("Error on delete Brand");
+    }
+  };
+
+  const handleUpdateBrands = () => {
+    refetch();
+    setIsAddBannerModalOpen(false);
+  };
+
+  const rows: SingleBrand[] = data?.results ?? [];
+  const filteredRows = search.trim()
+    ? rows.filter((row) =>
+        `${row.name} ${row.slug}`
+          .toLowerCase()
+          .includes(search.trim().toLowerCase())
+      )
+    : rows;
+
+  const columns: AdminColumn<SingleBrand>[] = [
+    {
+      key: "no",
+      label: "No",
+      width: "w-12",
+      render: (_row, index) => IndexCell(index),
+    },
+    {
+      key: "image",
+      label: "Image",
+      width: "w-20",
+      render: (row) => <ImageViewer imageUrl={row.imageUrl} alt={row.name} />,
+    },
+    {
+      key: "id",
+      label: "ID",
+      width: "w-16",
+      render: (row) => IdCell(row.id),
+    },
+    { key: "name", label: "Name", render: (row) => NameCell(row.name) },
+    { key: "slug", label: "Slug", render: (row) => SlugCell(row.slug) },
+    {
+      key: "createdAt",
+      label: "Created",
+      width: "w-28",
+      render: (row) => DateCell(row.createdAt),
+    },
+    {
+      key: "updatedAt",
+      label: "Updated",
+      width: "w-28",
+      render: (row) => DateCell(row.updatedAt),
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      width: "w-24",
+      align: "center",
+      render: (row) => (
+        <RowActions
+          onEdit={() => {
+            setEditBannerData(row);
+            setIsEditBannerModalOpen(true);
+          }}
+          onDelete={() =>
+            deleteModal("Fabric", () =>
+              handleDeleteBrand(row.id, row?.imageUrl)
+            )
+          }
+        />
+      ),
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-3 pb-6">
+      <AdminListHeader
+        title="Fabrics"
+        icon={<FiLayers />}
+        count={rows.length}
+        countLabel="fabrics"
+        matchCount={filteredRows.length}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search fabrics"
+        actionLabel="Add fabric"
+        onAction={() => setIsAddBannerModalOpen(true)}
+      />
+
+      {isLoading ? (
+        <SpinnerLoader />
+      ) : filteredRows.length ? (
+        <AdminDataTable
+          columns={columns}
+          rows={filteredRows}
+          rowKey={(row) => row.id}
+        />
+      ) : (
+        <AdminListEmptyState
+          icon={<FiLayers />}
+          title={
+            search.trim()
+              ? "Nothing matches your search"
+              : "No fabrics yet"
+          }
+          message={
+            search.trim()
+              ? "Try a different name or slug."
+              : "Add the first entry to start using it on products."
+          }
+          actionLabel={search.trim() ? undefined : "Add fabric"}
+          onAction={
+            search.trim() ? undefined : () => setIsAddBannerModalOpen(true)
+          }
+        />
+      )}
+
+      <Modal
+        setShowModal={setIsAddBannerModalOpen}
+        showModal={isAddBannerModalOpen}
+      >
+        <AddOrEditFabricModal
+          type="new"
+          handleUpdateBanners={handleUpdateBrands}
+          handleClose={() => setIsAddBannerModalOpen(false)}
+        />
+      </Modal>
+      <Modal
+        setShowModal={setIsEditBannerModalOpen}
+        showModal={isEditBannerModalOpen}
+      >
+        <AddOrEditFabricModal
+          type="edit"
+          handleUpdateBanners={handleUpdateBrands}
+          handleClose={() => setIsEditBannerModalOpen(false)}
+          editBrandData={editBannerData}
+        />
+      </Modal>
+    </div>
+  );
+};
+
+export default FabricOverview;
