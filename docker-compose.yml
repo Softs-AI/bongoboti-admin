@@ -5,7 +5,7 @@ services:
     container_name: bongoboti-admin
     restart: unless-stopped
     ports:
-      - "3005:80"
+      - "3005:3005"
     pull_policy: always
     networks:
       - web

@@ -16,4 +16,4 @@ RUN yarn build
 FROM caddy:2-alpine AS production
 COPY --from=build /app/dist /srv
 COPY Caddyfile /etc/caddy/Caddyfile
-EXPOSE 80
+EXPOSE 3005
