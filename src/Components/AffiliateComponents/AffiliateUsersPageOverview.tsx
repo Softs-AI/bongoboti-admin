@@ -38,12 +38,19 @@ const columns: Column<AffiliateRow>[] = [
       <CellMain
         to={ROUTES.AFFILIATE.USER_DETAILS(user.affiliateUser?._id)}
         title={user.affiliateUser?.name || "Unnamed"}
-        meta={user.affiliateUser?.email || "No email"}
+        meta={
+          user.affiliateUser?.email ||
+          user.affiliateUser?.mobileNumber ||
+          "No email"
+        }
       />
     ),
   },
   figure("orders", "Orders", (user) => user.totalOrderCount, { money: false }),
   figure("delivered", "Delivered", (user) => user.totalDeliveredOrderCount, {
+    money: false,
+  }),
+  figure("pending", "Pending", (user) => user.totalPendingOrderCount, {
     money: false,
   }),
   figure("earnings", "Earnings", (user) => user.totalEarning),
@@ -81,7 +88,7 @@ const AffiliateUsersPageOverview = () => {
         empty={
           <EmptyState
             title="No affiliates yet"
-            message="Affiliates appear here once their coupon is used on an order."
+            message="Give someone the Collaborator role under Admins to add them here."
           />
         }
       />

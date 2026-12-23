@@ -17,7 +17,7 @@ export const getAdminAffiliateDashboardApi = ({
         .then(({ data }) => data);
     },
     getKey() {
-      return [`getAdminAffiliateDashboardApi`];
+      return [`getAdminAffiliateDashboardApi`, couponType];
     },
   };
 };
@@ -41,13 +41,13 @@ export const getAffiliateUserDetailsApi = (id: string) => {
   return {
     api() {
       return axios
-        .get<GetAffiliateDashboardResponse>(
+        .get<GetAffiliateUserDetailsResponse>(
           `${BASE_URL_ADMIN}/affiliate/user/${id}`,
         )
         .then(({ data }) => data);
     },
     getKey() {
-      return [`getAffiliateUserDetailsApi`];
+      return [`getAffiliateUserDetailsApi`, id];
     },
   };
 };
@@ -66,7 +66,7 @@ export const getAffiliatePaymentRequestsApi = ({
         .then(({ data }) => data);
     },
     getKey() {
-      return [`getAffiliatePaymentRequestsApi`];
+      return [`getAffiliatePaymentRequestsApi`, couponType];
     },
   };
 };
@@ -81,7 +81,7 @@ export const getAffiliatePaymentDetailsApi = (id: string) => {
         .then(({ data }) => data);
     },
     getKey() {
-      return [`getAffiliatePaymentDetailsApi`];
+      return [`getAffiliatePaymentDetailsApi`, id];
     },
   };
 };
@@ -120,8 +120,9 @@ export interface GetAffiliatePaymentRequestsResponse {
 
 export interface SinglePaymentRequestDetails {
   _id: string;
-  affiliateUser: UserDetailsInCoupon;
-  resolvedBy: UserDetailsInCoupon;
+  /** Null when the account was deleted. */
+  affiliateUser: UserDetailsInCoupon | null;
+  resolvedBy?: UserDetailsInCoupon | null;
   couponOrders: CouponOrderDetails[];
   amount: number;
   status: string;
@@ -140,6 +141,7 @@ export interface GetAffiliateUsersResponse {
 
 export interface Result {
   _id: string;
+  totalPendingOrderCount: number;
   affiliateUser: AdminSingleUserDetails;
   totalOrderCount: number;
   totalCancelledOrderCount: number;
@@ -160,28 +162,34 @@ export interface Result {
 export interface GetAffiliateDashboardResponse {
   message: string;
   result: SingleStatusWiseDataOfAffiliate;
+  /** What the logged-in account itself can ask for, also when `type` is "all". */
+  ownWithdrawAbleAmount: number;
+  minimumWithdrawal: number;
   type: string;
   status: boolean;
 }
 
+export interface GetAffiliateUserDetailsResponse {
+  message: string;
+  result: SingleStatusWiseDataOfAffiliate & {
+    affiliateUser: UserDetailsInCoupon;
+  };
+  status: boolean;
+}
+
 export interface SingleStatusWiseDataOfAffiliate {
-  _id: string;
-  affiliateUser: string;
   totalOrderCount: number;
   totalOrderAmount: number;
-  totalOrderAmountCount: number;
   totalCancelledOrderCount: number;
   totalReturnedOrderCount: number;
   totalDeliveredOrderCount: number;
+  totalDeliveredOrderAmount: number;
   totalPendingEarning: number;
   totalEarning: number;
   totalGivenDiscountToCustomer: number;
   withdrawAbleAmount: number;
   paymentRequestedAmount: number;
   totalPaidAmount: number;
-  createdAt: string;
-  updatedAt: string;
-  __v: number;
   totalCancelledOrderAmount: number;
   totalPendingOrderCount: number;
   totalReturnedOrderAmount: number;
@@ -195,7 +203,7 @@ export interface GetSingleAffiliatePaymentDetailsResponse {
 
 export interface SingleAffiliatePaymentDetails {
   _id: string;
-  affiliateUser: AdminSingleUserDetails;
+  affiliateUser: AdminSingleUserDetails | null;
   couponOrders: CouponOrderDetails[];
   amount: number;
   status: string;

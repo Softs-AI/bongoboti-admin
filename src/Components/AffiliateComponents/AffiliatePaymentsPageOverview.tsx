@@ -13,13 +13,14 @@ import {
   getAffiliatePaymentRequestsApi,
   updateAffiliatePaymentRequestApi,
 } from "@/services/affiliateServices";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getApiErrorMessage } from "@/utils/apiError";
 import { useContext } from "react";
 import toast from "react-hot-toast";
-import { FiCheck } from "react-icons/fi";
+import { FiCheck, FiX } from "react-icons/fi";
 import RowActionMenu from "../ReusableComponents/RowActionMenu/RowActionMenu";
 import { confirmationModal } from "../utils/commonModal";
-import { paymentTone, taka } from "./affiliateFigures";
+import { paymentTone, seesAllAffiliates, taka } from "./affiliateFigures";
 
 type PaymentRow = Awaited<
   ReturnType<ReturnType<typeof getAffiliatePaymentRequestsApi>["api"]>
@@ -30,52 +31,55 @@ const AffiliatePaymentsPageOverview = () => {
 
   const { api: couponOrdersApi, getKey: couponOrdersKey } =
     getAffiliatePaymentRequestsApi({
-      couponType: userDetails?.role === "super-admin" ? "all" : "only-me",
+      couponType: seesAllAffiliates(userDetails?.role) ? "all" : "only-me",
     });
   const { data, isLoading, isError, refetch } = useQuery(
     couponOrdersKey(),
     couponOrdersApi,
     {
+      enabled: Boolean(userDetails?.role),
       refetchOnWindowFocus: true,
     },
   );
 
-  const { api: AdminAddNewPaymentRequestApi } =
-    updateAffiliatePaymentRequestApi();
-  const { mutateAsync: adminAddNewPaymentRequestMutedAsync } = useMutation(
-    AdminAddNewPaymentRequestApi,
-    {
-      onSuccess: () => {
-        refetch();
-      },
-    }
-  );
+  const queryClient = useQueryClient();
+  const { api: settlePaymentApi } = updateAffiliatePaymentRequestApi();
+  const { mutateAsync: settlePayment } = useMutation(settlePaymentApi, {
+    // Settling changes balances, coupon orders and this request's own page.
+    onSettled: () => queryClient.invalidateQueries(),
+  });
 
-  const handleApprovePaymentRequest = async (id: string) => {
+  const handleSettle = (
+    payment: PaymentRow,
+    status: "APPROVED" | "REJECTED",
+  ) => {
+    const isApproval = status === "APPROVED";
+    const name = payment.affiliateUser?.name ?? "this affiliate";
     confirmationModal(
-      "Are you sure you want to mark this payment as paid?",
+      isApproval
+        ? `Mark ${taka(payment.amount)} to ${name} as paid?`
+        : `Reject the ${taka(payment.amount)} request from ${name}?`,
       "Payment",
-      () =>
+      () => {
         toast.promise(
-          adminAddNewPaymentRequestMutedAsync({
-            id,
-            status: "APPROVED",
-          }),
+          settlePayment({ id: payment._id, status }),
           {
-            success: "Request approved Successfully",
-            error: "Error Approving Request",
-            loading: "Updating Payment Request",
+            loading: "Updating payment request",
+            success: isApproval
+              ? "Payment marked as paid"
+              : "Request rejected, the amount is withdrawable again",
+            error: (error) =>
+              getApiErrorMessage(error, "Could not update the request"),
           },
-          {
-            id: "update-payment-status",
-          }
-        )
+          { id: "update-payment-status" },
+        );
+      },
     );
   };
 
-  const canApprove = (payment: PaymentRow) =>
+  const canSettle = (payment: PaymentRow) =>
     payment.status.toUpperCase() === "PENDING" &&
-    userDetails?.role !== "collaborator";
+    userDetails?.role === "super-admin";
 
   const columns: Column<PaymentRow>[] = [
     {
@@ -86,8 +90,8 @@ const AffiliatePaymentsPageOverview = () => {
         <CellMain
           to={ROUTES.AFFILIATE.PAYMENT_DETAILS(payment._id)}
           className="max-w-52 sm:max-w-80"
-          title={payment.affiliateUser.name}
-          meta={payment.affiliateUser.email}
+          title={payment.affiliateUser?.name ?? "Deleted account"}
+          meta={payment.affiliateUser?.email}
         />
       ),
     },
@@ -136,16 +140,23 @@ const AffiliatePaymentsPageOverview = () => {
       sticky: "right",
       width: 56,
       cell: (payment) =>
-        canApprove(payment) ? (
+        canSettle(payment) ? (
           <RowActionMenu
-            label={`Actions for the request from ${payment.affiliateUser.name}`}
+            label={`Actions for the request from ${payment.affiliateUser?.name ?? "a deleted account"}`}
             groups={[
               [
                 {
                   key: "confirm",
                   label: "Confirm payment",
                   icon: <FiCheck />,
-                  onClick: () => handleApprovePaymentRequest(payment._id),
+                  onClick: () => handleSettle(payment, "APPROVED"),
+                },
+                {
+                  key: "reject",
+                  label: "Reject request",
+                  icon: <FiX />,
+                  danger: true,
+                  onClick: () => handleSettle(payment, "REJECTED"),
                 },
               ],
             ]}

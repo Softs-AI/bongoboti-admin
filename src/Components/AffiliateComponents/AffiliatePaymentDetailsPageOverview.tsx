@@ -127,7 +127,7 @@ const AffiliatePaymentDetailsPageOverview = ({ id }: { id: string }) => {
             {payment.status.toLowerCase()}
           </Badge>
         }
-        description={`Requested by ${affiliateUser.name} on ${formatDayTime(payment.createdAt)}`}
+        description={`Requested by ${affiliateUser?.name ?? "a deleted account"} on ${formatDayTime(payment.createdAt)}`}
       />
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -151,10 +151,10 @@ const AffiliatePaymentDetailsPageOverview = ({ id }: { id: string }) => {
           <DescriptionList
             layout="inline"
             items={[
-              { label: "Name", value: affiliateUser.name },
-              { label: "Email", value: affiliateUser.email },
-              { label: "Phone", value: affiliateUser.mobileNumber },
-              { label: "Role", value: affiliateUser.role },
+              { label: "Name", value: affiliateUser?.name },
+              { label: "Email", value: affiliateUser?.email },
+              { label: "Phone", value: affiliateUser?.mobileNumber },
+              { label: "Role", value: affiliateUser?.role },
               { label: "Last updated", value: formatDayTime(payment.updatedAt) },
             ]}
           />

@@ -13,7 +13,15 @@ const AffiliateUserDetailsOverview = ({ id }: { id: string }) => {
   return (
     <div>
       <PageHeader
-        title="Affiliate details"
+        title={data?.result?.affiliateUser?.name || "Affiliate details"}
+        description={
+          [
+            data?.result?.affiliateUser?.email,
+            data?.result?.affiliateUser?.mobileNumber,
+          ]
+            .filter(Boolean)
+            .join(", ") || undefined
+        }
       />
       <AffiliateStatSections
         data={data?.result}

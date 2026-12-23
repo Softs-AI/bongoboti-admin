@@ -9,6 +9,10 @@ export const taka = (value?: number) =>
 export const count = (value?: number) =>
   value === undefined ? "–" : formatNumber(value);
 
+/** Super admins and admins see every affiliate; the rest see themselves. */
+export const seesAllAffiliates = (role?: string) =>
+  role === "super-admin" || role === "admin";
+
 export const paymentTone = (status?: string): Tone => {
   const value = status?.toUpperCase();
   if (value === "PENDING") return "warning";
@@ -25,13 +29,13 @@ export const earningStats = (
     key: "withdrawable",
     label: "Withdrawable",
     value: taka(data?.withdrawAbleAmount),
-    hint: "Net minus paid",
+    hint: "Delivered, not requested yet",
   },
   {
     key: "commission",
     label: "Total commission",
     value: taka(data?.totalEarning),
-    hint: "Gross earning from orders",
+    hint: "From delivered orders",
   },
   {
     key: "discount",
@@ -78,6 +82,12 @@ export const orderStats = (
     label: "Pending",
     value: count(data?.totalPendingOrderCount),
     hint: `${taka(data?.totalPendingEarning)}, added when delivered`,
+  },
+  {
+    key: "delivered",
+    label: "Delivered",
+    value: count(data?.totalDeliveredOrderCount),
+    hint: `${taka(data?.totalDeliveredOrderAmount)} in orders`,
   },
   {
     key: "cancelled",

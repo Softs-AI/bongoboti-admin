@@ -1,91 +1,91 @@
-import { Button, EmptyState, PageHeader, Panel } from "@/Components/ui";
+import { Button, PageHeader } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import {
   createAffiliatePaymentRequestApi,
   getAdminAffiliateDashboardApi,
 } from "@/services/affiliateServices";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
+import { getApiErrorMessage } from "@/utils/apiError";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext } from "react";
 import toast from "react-hot-toast";
-import { FiUsers } from "react-icons/fi";
+import { confirmationModal } from "../utils/commonModal";
+import { seesAllAffiliates, taka } from "./affiliateFigures";
 import AffiliateStatSections from "./AffiliateStatSections";
-
-/** The API answers 404 for an account that was never an affiliate. */
-const isMissingRecord = (error: unknown) =>
-  isAxiosError(error) && error.response?.status === 404;
 
 const AffiliateDashboard = () => {
   const { userDetails }: ContextDataType = useContext(DataContext);
+  const queryClient = useQueryClient();
+  const showsAll = seesAllAffiliates(userDetails?.role);
 
   const { api, getKey } = getAdminAffiliateDashboardApi({
-    couponType: userDetails?.role === "super-admin" ? "all" : "only-me",
+    couponType: showsAll ? "all" : "only-me",
+  });
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
+    enabled: Boolean(userDetails?.role),
+    refetchOnWindowFocus: true,
   });
 
-  const { data, isLoading, isError, error, refetch } = useQuery(getKey(), api, {
-    refetchOnWindowFocus: true, //for now true
-    retry: (count, failure) => !isMissingRecord(failure) && count < 3,
-  });
-  const hasNoRecord = isMissingRecord(error);
-
-  const dashboardData = data?.result;
-
-  const { api: AdminAddNewPaymentRequestApi } =
-    createAffiliatePaymentRequestApi();
-  const { mutateAsync: adminAddNewPaymentRequestMutedAsync } = useMutation(
-    AdminAddNewPaymentRequestApi,
-    {
-      onSuccess: () => {
-        refetch();
-      },
-    },
+  const { api: requestPaymentApi } = createAffiliatePaymentRequestApi();
+  const { mutateAsync: requestPayment, isLoading: isRequesting } = useMutation(
+    requestPaymentApi,
+    // Requested orders change the balance, the payment list and coupon orders.
+    { onSettled: () => queryClient.invalidateQueries() },
   );
 
-  const handleCreatePaymentRequest = async () => {
-    toast.promise(
-      adminAddNewPaymentRequestMutedAsync({}),
-      {
-        success: "Payment Request Created Successfully",
-        error: "Error Adding Payment Request",
-        loading: "Adding New Payment Request",
-      },
-      {
-        id: "add-new-products",
+  const withdrawable = data?.ownWithdrawAbleAmount ?? 0;
+  const minimum = data?.minimumWithdrawal ?? 5000;
+  const canRequest = Boolean(data) && withdrawable >= minimum;
+
+  const handleRequestPayment = () =>
+    confirmationModal(
+      `Request a payment of ${taka(withdrawable)}?`,
+      "Payment",
+      () => {
+        toast.promise(
+          requestPayment({}),
+          {
+            loading: "Sending payment request",
+            success: "Payment request sent",
+            error: (error) =>
+              getApiErrorMessage(error, "Could not send the payment request"),
+          },
+          { id: "affiliate-payment-request" },
+        );
       },
     );
+
+  const description = () => {
+    if (canRequest) return `You can request ${taka(withdrawable)} now.`;
+    if (showsAll) return "Totals of every affiliate.";
+    if (!data) return `Payments can be requested from ${taka(minimum)}.`;
+    return `Payments can be requested from ${taka(minimum)}. ${taka(minimum - withdrawable)} more to go.`;
   };
 
   return (
     <div>
       <PageHeader
         title="Affiliate dashboard"
-        description="Payments can be requested once the withdrawable amount reaches ৳5,000"
+        description={description()}
         actions={
-          <Button
-            variant="primary"
-            onClick={handleCreatePaymentRequest}
-            disabled={!(Number(dashboardData?.withdrawAbleAmount) >= 5000)}
-          >
-            Request payment
-          </Button>
+          // Admins only have something to request when they own coupons.
+          !showsAll || canRequest ? (
+            <Button
+              variant="primary"
+              onClick={handleRequestPayment}
+              disabled={!canRequest}
+              loading={isRequesting}
+            >
+              Request payment
+            </Button>
+          ) : undefined
         }
       />
-      {hasNoRecord ? (
-        <Panel flush>
-          <EmptyState
-            icon={<FiUsers />}
-            title="This account has no affiliate earnings"
-            message="Figures appear here for collaborators. See every affiliate under Affiliate users."
-          />
-        </Panel>
-      ) : (
-        <AffiliateStatSections
-          data={dashboardData}
-          isLoading={isLoading}
-          isError={isError}
-          onRetry={refetch}
-        />
-      )}
+      <AffiliateStatSections
+        data={data?.result}
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={refetch}
+      />
     </div>
   );
 };

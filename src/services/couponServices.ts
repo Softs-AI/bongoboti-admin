@@ -72,7 +72,7 @@ export const getAdminCouponListApi = ({
         .then(({ data }) => data);
     },
     getKey() {
-      return [`getAdminCouponListApi`];
+      return [`getAdminCouponListApi`, couponType];
     },
   };
 };
@@ -91,7 +91,7 @@ export const getAdminCouponOrdersListApi = ({
         .then(({ data }) => data);
     },
     getKey() {
-      return [`getAdminCouponOrdersListApi`];
+      return [`getAdminCouponOrdersListApi`, couponType];
     },
   };
 };
