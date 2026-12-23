@@ -92,7 +92,7 @@ const Preview = ({ editor: { formik } }: { editor: ProductEditorState }) => {
     >
       <Thumb
         src={values.mainImageUrl}
-        className="aspect-3/4 w-26 self-start rounded-md"
+        className="aspect-[2/3] w-26 self-start rounded-md"
       />
       <div className="flex min-w-0 flex-1 flex-col py-0.5">
         <p
