@@ -1,175 +1,127 @@
+import NotificationBell from "@/Components/NotificationComponents/NotificationBell";
+import { NOTIFICATION_ROLES } from "@/Components/NotificationComponents/notificationUtils";
+import { IconButton } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
-import { AWS_IMAGE_URL, CLIENT_SIDE_URL } from "@/environment/environment";
-import logo from "@/images/logo-white.png";
+import { CLIENT_SIDE_URL } from "@/environment/environment";
 import { ROUTES } from "@/Routes";
 import { getAdminSmsDashboardApi } from "@/services/smsService";
 import { OverAllCountResponseType } from "@/Types/dashboardTypes";
-import { useQuery } from "@tanstack/react-query";
+import { logoutAdmin } from "@/utils/adminAuth";
 import {
-  ReactNode,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type Dispatch,
-} from "react";
-import { BiKey } from "react-icons/bi";
-import { FaMagnifyingGlass } from "react-icons/fa6";
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuItems,
+  MenuSeparator,
+} from "@headlessui/react";
+import { useQuery } from "@tanstack/react-query";
+import { ReactNode, useContext, useState } from "react";
 import {
   FiAlertTriangle,
   FiChevronDown,
   FiClock,
   FiExternalLink,
+  FiKey,
   FiLogOut,
+  FiMenu,
   FiMessageSquare,
+  FiSearch,
   FiShoppingBag,
+  FiSidebar,
   FiUser,
 } from "react-icons/fi";
-import { GiHamburgerMenu } from "react-icons/gi";
-import { logoutAdmin } from "@/utils/adminAuth";
-import NotificationBell from "@/Components/NotificationComponents/NotificationBell";
-import { NOTIFICATION_ROLES } from "@/Components/NotificationComponents/notificationUtils";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import Avatar from "./Avatar";
+import { getBreadcrumb } from "./breadcrumb";
+import HeaderSearch from "./HeaderSearch";
 
-const BRAND = "#8a1538";
 const LOW_SMS_BALANCE = 100;
 
-interface ChipTone {
-  ping: string;
-  dot: string;
-  icon: string;
-  value: string;
-}
-
-const TONES: Record<"red" | "orange" | "green", ChipTone> = {
-  red: {
-    ping: "bg-red-400",
-    dot: "bg-red-500",
-    icon: "bg-red-50 text-red-600",
-    value: "text-red-600",
-  },
-  orange: {
-    ping: "bg-orange-400",
-    dot: "bg-orange-500",
-    icon: "bg-orange-50 text-orange-600",
-    value: "text-orange-600",
-  },
-  green: {
-    ping: "bg-emerald-400",
-    dot: "bg-emerald-500",
-    icon: "bg-emerald-50 text-emerald-600",
-    value: "text-emerald-700",
-  },
-};
-
-interface CountChipProps {
+interface HeaderCountProps {
   label: string;
   value: number | string;
   icon: ReactNode;
-  tone: ChipTone;
-  alert?: boolean;
-  onClick: () => void;
+  to: string;
+  /** `alert` is solid red and reserved for incomplete orders. */
+  tone?: "alert" | "warning" | "danger" | "neutral";
   className?: string;
 }
 
-/** Pill-shaped counter with a blinking indicator dot in its top-right corner. */
-const CountChip = ({
+const COUNT_TONES: Record<
+  NonNullable<HeaderCountProps["tone"]>,
+  { wrap: string; icon: string; value: string }
+> = {
+  alert: {
+    wrap: "bg-red-600 font-semibold text-white hover:bg-red-700",
+    icon: "",
+    value: "",
+  },
+  danger: {
+    wrap: "font-medium text-red-700 hover:bg-red-50",
+    icon: "",
+    value: "font-semibold",
+  },
+  warning: {
+    wrap: "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
+    icon: "text-amber-600",
+    value: "font-semibold text-gray-900",
+  },
+  neutral: {
+    wrap: "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
+    icon: "text-gray-400",
+    value: "font-medium text-gray-900",
+  },
+};
+
+/** Live figure in the header that links to the list behind it. */
+const HeaderCount = ({
   label,
   value,
   icon,
-  tone,
-  alert,
-  onClick,
+  to,
+  tone = "neutral",
   className = "",
-}: CountChipProps) => (
-  <button
-    type="button"
-    onClick={onClick}
-    title={`${label}: ${value}`}
-    className={`relative flex cursor-pointer items-center gap-1.5 rounded-full bg-white/95 py-1 pr-2.5 pl-1 shadow-sm ring-1 ring-white/40 transition hover:-translate-y-px hover:bg-white hover:shadow-md ${className}`}
-  >
-    {alert ? (
-      <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-        <span
-          className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${tone.ping}`}
-        />
-        <span
-          className={`relative inline-flex h-2.5 w-2.5 rounded-full ring-2 ring-white ${tone.dot}`}
-        />
-      </span>
-    ) : null}
-
-    <span
-      className={`flex size-6 shrink-0 items-center justify-center rounded-full ${tone.icon}`}
+}: HeaderCountProps) => {
+  const style = COUNT_TONES[tone];
+  return (
+    <Link
+      to={to}
+      title={`${label}: ${value}`}
+      aria-label={`${label}: ${value}`}
+      className={`h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] whitespace-nowrap lg:px-2.5 ${style.wrap} ${
+        className || "inline-flex"
+      }`}
     >
-      {icon}
-    </span>
+      <span aria-hidden className={style.icon}>
+        {icon}
+      </span>
+      <span className="hidden lg:inline">{label}</span>
+      <span className={`tabular-nums ${style.value}`}>{value}</span>
+    </Link>
+  );
+};
 
-    <span className="flex flex-col items-start leading-none">
-      <span className="hidden text-[9px] font-semibold tracking-wide text-gray-500 uppercase lg:block">
-        {label}
-      </span>
-      <span className={`text-[13px] leading-tight font-bold ${tone.value}`}>
-        {value}
-      </span>
-    </span>
-  </button>
-);
-
-/**
- * High-priority counter for incomplete orders: a red warning pill whose
- * warning sign blinks and whose glow pulses all the time, so abandoned
- * checkouts are never missed.
- */
-const PriorityAlertChip = ({
-  label,
-  value,
-  onClick,
-}: {
-  label: string;
-  value: number | string;
-  onClick: () => void;
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    title={`${label}: ${value} — needs attention`}
-    className="priority-alert relative flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-red-600 to-orange-500 py-1 pr-3 pl-1 text-white shadow-md ring-2 ring-white/70 transition hover:-translate-y-px hover:brightness-110"
-  >
-    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-red-600">
-      <FiAlertTriangle className="priority-blink size-3.5" strokeWidth={2.75} />
-    </span>
-    <span className="flex flex-col items-start leading-none">
-      <span className="hidden text-[9px] font-bold tracking-wide text-white/90 uppercase lg:block">
-        {label}
-      </span>
-      <span className="text-[13px] leading-tight font-extrabold">{value}</span>
-    </span>
-    <FiAlertTriangle
-      className="priority-blink -ml-0.5 size-3.5 text-yellow-200"
-      strokeWidth={2.75}
-      aria-hidden
-    />
-  </button>
-);
+const MENU_ITEM =
+  "flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-sm text-gray-700 data-focus:bg-gray-100 data-focus:text-gray-900";
 
 interface Props {
+  isDesktop: boolean;
   isSidebarOpen: boolean;
-  setIsSidebarOpen: Dispatch<React.SetStateAction<boolean>>;
+  /** Opens the drawer on small screens, toggles the rail on larger ones. */
+  onToggleSidebar: () => void;
   overAllCount: OverAllCountResponseType;
 }
 
-const Navbar = ({ isSidebarOpen, setIsSidebarOpen, overAllCount }: Props) => {
+const Navbar = ({
+  isDesktop,
+  isSidebarOpen,
+  onToggleSidebar,
+  overAllCount,
+}: Props) => {
   const { userDetails }: ContextDataType = useContext(DataContext);
   const navigate = useNavigate();
-
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-
-  // Search states
-  const [productSearch, setProductSearch] = useState("");
-  const [orderPhoneSearch, setOrderPhoneSearch] = useState("");
-
-  const menuRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const role = userDetails?.role;
 
@@ -185,7 +137,8 @@ const Navbar = ({ isSidebarOpen, setIsSidebarOpen, overAllCount }: Props) => {
   });
 
   const smsBalance = Number(smsData?.result?.balance ?? 0);
-  const isSmsBalanceLow = smsBalance < LOW_SMS_BALANCE;
+  const isSmsBalanceLow = Boolean(smsData) && smsBalance < LOW_SMS_BALANCE;
+  const smsBalanceText = smsData ? smsBalance.toLocaleString() : "–";
 
   const pendingCount = overAllCount?.result?.pendingOrderCount ?? 0;
   const incompleteCount = overAllCount?.result?.incompleteOrderCount ?? 0;
@@ -194,268 +147,233 @@ const Navbar = ({ isSidebarOpen, setIsSidebarOpen, overAllCount }: Props) => {
     logoutAdmin(navigate);
   };
 
-  // Product Search
-  const handleProductSearch = () => {
-    if (!productSearch.trim()) return;
-
-    navigate(
-      ROUTES.PRODUCTS.FILTER({
-        name: productSearch.trim(),
-      })
-    );
-  };
-
-  // Order Search
-  const handleOrderSearch = () => {
-    if (!orderPhoneSearch.trim()) return;
-
-    navigate(
-      ROUTES.ORDERS.FILTER({
-        phoneNumber: orderPhoneSearch.trim(),
-      })
-    );
-  };
-
-  const getProfileImage = () => {
-    if (!userDetails?.profilePicture) {
-      return "https://png.pngtree.com/element_our/20190604/ourmid/pngtree-user-avatar-boy-image_1482937.jpg";
-    }
-    return userDetails.profilePicture.includes("http")
-      ? userDetails.profilePicture
-      : `${AWS_IMAGE_URL}/${userDetails.profilePicture}`;
-  };
-
-  // Close dropdown outside click
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setIsMenuOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  const trail = getBreadcrumb(location.pathname, location.search);
+  const defaultScope =
+    role === "biller" || role === "manager" ? "orders" : "products";
+  const siteUrl = CLIENT_SIDE_URL || "/";
+  const toggleLabel = isDesktop
+    ? isSidebarOpen
+      ? "Collapse sidebar"
+      : "Expand sidebar"
+    : "Open menu";
 
   return (
-    <nav className="bg-primary h-full px-2 shadow-md md:px-4">
-      <div className="flex h-full items-center justify-between gap-2">
-        {/* ------------------------------ left side ------------------------------ */}
-        <div className="flex min-w-0 items-center gap-2 md:gap-3">
-          <button
-            type="button"
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className="cursor-pointer rounded-lg p-1.5 text-white transition hover:bg-white/15 md:hidden"
-            aria-label="Toggle sidebar"
-          >
-            <GiHamburgerMenu className="size-5" />
-          </button>
+    <header className="relative z-20 flex h-(--header-h) shrink-0 items-center gap-1 border-b border-line bg-white px-2 sm:gap-2 sm:px-4">
+      <IconButton
+        label={toggleLabel}
+        size="md"
+        aria-expanded={isSidebarOpen}
+        aria-controls="app-sidebar"
+        onClick={onToggleSidebar}
+      >
+        {isDesktop ? (
+          <FiSidebar aria-hidden className="size-4" />
+        ) : (
+          <FiMenu aria-hidden className="size-5" />
+        )}
+      </IconButton>
 
-          <Link to={ROUTES.HOME} className="block shrink-0 md:hidden">
-            <img
-              src={logo}
-              alt="bongoboti"
-              className="h-[30px] w-[100px] rounded object-contain"
-            />
-          </Link>
-
-          {/* search cluster */}
-          <div className="hidden items-center gap-2 min-[1200px]:flex">
-            <div className="group relative">
-              <FaMagnifyingGlass className="pointer-events-none absolute top-1/2 left-3 size-3 -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search product name"
-                value={productSearch}
-                onChange={(e) => setProductSearch(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleProductSearch()}
-                className="w-[190px] rounded-full bg-white/95 py-1.5 pr-14 pl-8 text-xs text-gray-800 shadow-sm ring-1 ring-white/40 outline-none transition focus:w-[220px] focus:bg-white focus:ring-2 focus:ring-white"
-              />
-              <button
-                type="button"
-                onClick={handleProductSearch}
-                className="absolute top-1/2 right-1 -translate-y-1/2 cursor-pointer rounded-full px-2.5 py-1 text-[10px] font-bold text-white transition hover:opacity-90"
-                style={{ backgroundColor: BRAND }}
-                aria-label="Search product"
+      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+        <ol className="m-0 flex min-w-0 list-none items-center text-[13px]">
+          {trail.map((crumb, index) => {
+            const isLast = index === trail.length - 1;
+            return (
+              <li
+                key={`${crumb.label}-${index}`}
+                className={`m-0 items-center ${
+                  isLast ? "flex min-w-0" : "hidden shrink-0 md:flex"
+                }`}
               >
-                GO
-              </button>
-            </div>
+                {isLast ? (
+                  <span
+                    aria-current="page"
+                    className="truncate font-medium text-gray-900"
+                  >
+                    {crumb.label}
+                  </span>
+                ) : (
+                  <>
+                    {crumb.to ? (
+                      <Link
+                        to={crumb.to}
+                        className="rounded text-gray-500 hover:text-gray-900"
+                      >
+                        {crumb.label}
+                      </Link>
+                    ) : (
+                      <span className="text-gray-500">{crumb.label}</span>
+                    )}
+                    <span aria-hidden className="mx-2 text-gray-300">
+                      /
+                    </span>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
 
-            <div className="group relative">
-              <FaMagnifyingGlass className="pointer-events-none absolute top-1/2 left-3 size-3 -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search order phone"
-                value={orderPhoneSearch}
-                onChange={(e) => setOrderPhoneSearch(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleOrderSearch()}
-                className="w-[190px] rounded-full bg-white/95 py-1.5 pr-14 pl-8 text-xs text-gray-800 shadow-sm ring-1 ring-white/40 outline-none transition focus:w-[220px] focus:bg-white focus:ring-2 focus:ring-white"
-              />
-              <button
-                type="button"
-                onClick={handleOrderSearch}
-                className="absolute top-1/2 right-1 -translate-y-1/2 cursor-pointer rounded-full px-2.5 py-1 text-[10px] font-bold text-white transition hover:opacity-90"
-                style={{ backgroundColor: BRAND }}
-                aria-label="Search order by phone"
-              >
-                GO
-              </button>
-            </div>
+      <HeaderSearch
+        defaultScope={defaultScope}
+        className="hidden w-[320px] shrink xl:flex 2xl:w-[380px]"
+      />
+      <IconButton
+        label="Search products or orders"
+        aria-expanded={isSearchOpen}
+        onClick={() => setIsSearchOpen(true)}
+        className="xl:hidden"
+      >
+        <FiSearch aria-hidden className="size-4" />
+      </IconButton>
+
+      {isOrderRole && (
+        <>
+          <HeaderCount
+            label="Incomplete"
+            value={incompleteCount}
+            icon={<FiAlertTriangle className="size-3.5" />}
+            tone={incompleteCount > 0 ? "alert" : "neutral"}
+            to={ROUTES.ORDERS.INCOMPLETE({ status: "Pending" })}
+          />
+          <HeaderCount
+            label="Pending"
+            value={pendingCount}
+            icon={<FiClock className="size-3.5" />}
+            tone={pendingCount > 0 ? "warning" : "neutral"}
+            to={ROUTES.ORDERS.FILTER({ orderStatus: "Pending" })}
+          />
+          <HeaderCount
+            label="SMS"
+            value={smsBalanceText}
+            icon={<FiMessageSquare className="size-3.5" />}
+            tone={isSmsBalanceLow ? "danger" : "neutral"}
+            to={ROUTES.ELIT_BUZZ()}
+            className="hidden sm:inline-flex"
+          />
+        </>
+      )}
+
+      {isContentManager && (
+        <HeaderCount
+          label="Products"
+          value={(overAllCount?.result?.totalProductCount ?? 0).toLocaleString()}
+          icon={<FiShoppingBag className="size-3.5" />}
+          to={ROUTES.PRODUCTS.FILTER({})}
+        />
+      )}
+
+      <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:block" />
+
+      <a
+        href={siteUrl}
+        target="_blank"
+        rel="noreferrer"
+        title="Visit site"
+        aria-label="Visit site"
+        className="hidden size-8 shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors duration-150 hover:bg-gray-100 hover:text-gray-900 sm:inline-flex"
+      >
+        <FiExternalLink aria-hidden className="size-4" />
+      </a>
+
+      {/* notifications (admins only) */}
+      {NOTIFICATION_ROLES.includes(userDetails?.role ?? "") && (
+        <NotificationBell />
+      )}
+
+      <Menu>
+        <MenuButton
+          aria-label={`Account menu${userDetails?.name ? `, ${userDetails.name}` : ""}`}
+          className="flex h-9 shrink-0 items-center gap-1 rounded-md px-1 transition-colors duration-150 hover:bg-gray-100 data-open:bg-gray-100"
+        >
+          <Avatar
+            name={userDetails?.name}
+            picture={userDetails?.profilePicture}
+            className="size-7 text-2xs"
+          />
+          <FiChevronDown
+            aria-hidden
+            className="hidden size-3.5 text-gray-400 sm:block"
+          />
+        </MenuButton>
+        <MenuItems
+          transition
+          anchor={{ to: "bottom end", gap: 8, padding: 8 }}
+          className="z-50 w-60 origin-top-right rounded-lg bg-white p-1 shadow-popover transition duration-150 outline-none data-closed:scale-98 data-closed:opacity-0"
+        >
+          <div className="px-2.5 py-2">
+            <p className="truncate text-sm font-semibold text-gray-900">
+              {userDetails?.name}
+            </p>
+            <p className="text-xs text-gray-500 first-letter:uppercase">
+              {(userDetails?.role ?? "admin").replace("-", " ")}
+            </p>
           </div>
-        </div>
-
-        {/* ----------------------------- right side ----------------------------- */}
-        <div className="flex items-center gap-1.5 md:gap-2">
-          {isOrderRole && (
-            <>
-              {/* Highest priority: always first, always blinking. */}
-              <PriorityAlertChip
-                label="Incomplete"
-                value={incompleteCount}
-                onClick={() =>
-                  navigate(ROUTES.ORDERS.INCOMPLETE({ status: "Pending" }))
-                }
-              />
-
-              <CountChip
-                label="Pending"
-                value={pendingCount}
-                icon={<FiClock className="size-3.5" />}
-                tone={TONES.red}
-                alert={pendingCount > 0}
-                onClick={() =>
-                  navigate(ROUTES.ORDERS.FILTER({ orderStatus: "Pending" }))
-                }
-              />
-
-
-              <CountChip
-                label="SMS Balance"
-                value={smsBalance.toLocaleString()}
-                icon={<FiMessageSquare className="size-3.5" />}
-                tone={isSmsBalanceLow ? TONES.red : TONES.green}
-                alert={isSmsBalanceLow}
-                onClick={() => navigate(ROUTES.ELIT_BUZZ())}
-                className="hidden sm:flex"
-              />
-            </>
-          )}
-
-          {isContentManager && (
-            <CountChip
-              label="Products"
-              value={overAllCount?.result?.totalProductCount ?? 0}
-              icon={<FiShoppingBag className="size-3.5" />}
-              tone={TONES.green}
-              onClick={() => navigate(ROUTES.PRODUCTS.FILTER({}))}
-            />
-          )}
-
-          {/* visit site */}
-          <a
-            href={CLIENT_SIDE_URL || "/"}
-            target="_blank"
-            rel="noreferrer"
-            title="Visit site"
-            className="group hidden cursor-pointer items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-white hover:shadow-md sm:inline-flex"
-          >
-            <FiExternalLink className="size-3.5 transition group-hover:text-[#8a1538]" />
-            <span className="hidden transition group-hover:text-[#8a1538] lg:inline">
-              Visit Site
-            </span>
-          </a>
-
-          {/* notifications (admins only) */}
-          {NOTIFICATION_ROLES.includes(userDetails?.role ?? "") && (
-            <NotificationBell />
-          )}
-
-          {/* profile pill */}
-          <div className="relative flex items-center" ref={menuRef}>
+          <MenuSeparator className="my-1 h-px bg-line" />
+          <MenuItem>
+            <Link to={ROUTES.PROFILE} className={MENU_ITEM}>
+              <FiUser aria-hidden className="size-4 text-gray-400" /> Profile
+            </Link>
+          </MenuItem>
+          <MenuItem>
+            <Link to={ROUTES.CHANGE_PASSWORD} className={MENU_ITEM}>
+              <FiKey aria-hidden className="size-4 text-gray-400" /> Change
+              password
+            </Link>
+          </MenuItem>
+          {isOrderRole ? (
+            <MenuItem>
+              <Link
+                to={ROUTES.ELIT_BUZZ()}
+                className={`${MENU_ITEM} sm:hidden`}
+              >
+                <FiMessageSquare aria-hidden className="size-4 text-gray-400" />
+                SMS balance
+                <span
+                  className={`ml-auto tabular-nums ${
+                    isSmsBalanceLow ? "font-semibold text-red-700" : ""
+                  }`}
+                >
+                  {smsBalanceText}
+                </span>
+              </Link>
+            </MenuItem>
+          ) : null}
+          <MenuItem>
+            <a
+              href={siteUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={`${MENU_ITEM} sm:hidden`}
+            >
+              <FiExternalLink aria-hidden className="size-4 text-gray-400" />
+              Visit site
+            </a>
+          </MenuItem>
+          <MenuSeparator className="my-1 h-px bg-line" />
+          <MenuItem>
             <button
               type="button"
-              onClick={() => setIsMenuOpen((prev) => !prev)}
-              className="flex cursor-pointer items-center gap-2 rounded-full bg-white/15 py-1 pr-2 pl-1 ring-1 ring-white/30 backdrop-blur transition hover:bg-white/25"
+              onClick={logOut}
+              className="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-red-700 data-focus:bg-red-50"
             >
-              <img
-                src={getProfileImage()}
-                alt="profile"
-                className="size-7 rounded-full object-cover ring-2 ring-white/70"
-              />
-              <span className="hidden max-w-[130px] flex-col items-start leading-none lg:flex">
-                <span className="w-full truncate text-xs font-semibold text-white">
-                  {userDetails?.name}
-                </span>
-                <span className="text-[10px] text-white/70 capitalize">
-                  {userDetails?.role ?? "admin"}
-                </span>
-              </span>
-              <FiChevronDown
-                className={`size-3.5 text-white/80 transition-transform duration-200 ${
-                  isMenuOpen ? "rotate-180" : ""
-                }`}
-              />
+              <FiLogOut aria-hidden className="size-4" /> Log out
             </button>
+          </MenuItem>
+        </MenuItems>
+      </Menu>
 
-            {isMenuOpen && (
-              <div className="absolute top-12 right-0 z-50 w-60 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl">
-                <div className="flex items-center gap-3 border-b border-gray-100 bg-gray-50/80 px-4 py-3">
-                  <img
-                    src={getProfileImage()}
-                    alt="profile"
-                    className="size-10 rounded-full object-cover ring-2 ring-[#8a1538]/30"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-gray-800">
-                      {userDetails?.name}
-                    </p>
-                    <p className="mt-0.5 inline-block rounded-full bg-[#8a1538]/10 px-2 py-0.5 text-[10px] font-medium text-[#8a1538] capitalize">
-                      {userDetails?.role ?? "admin"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-1.5">
-                  <Link
-                    to={ROUTES.PROFILE}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-[#8a1538]/10 hover:text-[#8a1538]"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    <FiUser className="size-4" /> Profile
-                  </Link>
-                  <Link
-                    to={ROUTES.CHANGE_PASSWORD}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-[#8a1538]/10 hover:text-[#8a1538]"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    <BiKey className="size-4" /> Change Password
-                  </Link>
-                  <a
-                    href={CLIENT_SIDE_URL || "/"}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-[#8a1538]/10 hover:text-[#8a1538] sm:hidden"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    <FiExternalLink className="size-4" /> Visit Site
-                  </a>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={logOut}
-                  className="flex w-full cursor-pointer items-center gap-2.5 border-t border-gray-100 px-4 py-2.5 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
-                >
-                  <FiLogOut className="size-4" /> Logout
-                </button>
-              </div>
-            )}
-          </div>
+      {isSearchOpen ? (
+        <div className="absolute inset-0 flex items-center bg-white px-2 sm:px-4 xl:hidden">
+          <HeaderSearch
+            defaultScope={defaultScope}
+            autoFocus
+            onClose={() => setIsSearchOpen(false)}
+            className="flex-1"
+          />
         </div>
-      </div>
-    </nav>
+      ) : null}
+    </header>
   );
 };
 

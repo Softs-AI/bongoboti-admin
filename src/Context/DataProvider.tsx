@@ -32,11 +32,15 @@ const DataProviderHook = () => {
       accessTokenOverride || Cookies.get("pathao_access_token") || "";
     if (!pathaoAccessToken) return;
 
-    const response = await axios.post(
-      `${BASE_URL_ADMIN}/pathao/getPathaoCities`,
-      { access_token: pathaoAccessToken },
-    );
-    setPathaoCities(response?.data?.results ?? []);
+    try {
+      const response = await axios.post(
+        `${BASE_URL_ADMIN}/pathao/getPathaoCities`,
+        { access_token: pathaoAccessToken },
+      );
+      setPathaoCities(response?.data?.results ?? []);
+    } catch {
+      setPathaoCities([]);
+    }
   }, []);
 
   const { api, getKey } = getUserDetailsApi();

@@ -1,5 +1,4 @@
 import { AdminSession, AdminSessionUser } from "@/Types/adminSessionTypes";
-import { AWS_IMAGE_URL } from "@/environment/environment";
 import { readCookie } from "@/services/apiResource";
 import {
   getAllAdminSessionsApi,
@@ -10,18 +9,10 @@ import { logoutAdmin } from "@/utils/adminAuth";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import {
-  FiClock,
-  FiLogOut,
-  FiMapPin,
-  FiMonitor,
-  FiRefreshCw,
-  FiShield,
-  FiSmartphone,
-  FiUsers,
-} from "react-icons/fi";
+import { FiRefreshCw } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { dialogOptions, escapeHtml } from "../utils/commonModal";
 import {
   AdminColumn,
   AdminDataTable,
@@ -29,7 +20,9 @@ import {
   AdminListHeader,
   DateCell,
 } from "../ReusableComponents/AdminListPage";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import { Button, ErrorState, TableSkeleton } from "@/Components/ui";
+import { UserAvatar } from "./AdminRoleBits";
+import { roleMeta } from "./adminRoles";
 
 /** A session counts as online if it reported activity this recently. */
 const ONLINE_WINDOW_MS = 5 * 60 * 1000;
@@ -83,28 +76,13 @@ const formatRelative = (value?: string) => {
   return formatter.format(-Math.floor(diffSeconds / matched[0]), matched[1]);
 };
 
-const avatarSrc = (user: AdminSessionUser | null) => {
-  if (!user?.profilePicture) return "";
-  return user.profilePicture.includes("http")
-    ? user.profilePicture
-    : `${AWS_IMAGE_URL}/${user.profilePicture}`;
-};
-
-const initials = (name?: string) =>
-  (name ?? "?")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("") || "?";
-
 const AdminSessionsOverview = () => {
   const navigate = useNavigate();
   const currentSessionId = getSessionIdFromToken(String(readCookie() || ""));
   const [search, setSearch] = useState("");
 
   const { api, getKey } = getAllAdminSessionsApi();
-  const { data, isLoading, isFetching, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
     refetchInterval: 30_000,
   });
@@ -179,16 +157,14 @@ const AdminSessionsOverview = () => {
 
     const user = getSessionUser(session);
     const confirmed = await Swal.fire({
+      ...dialogOptions(true),
       title: "Terminate session?",
-      html: `End the session for <strong>${
-        user?.name ?? "this admin"
-      }</strong> on <strong>${session.deviceName}</strong> (${
-        session.browser
-      })?`,
-      icon: "warning",
-      showCancelButton: true,
+      html: `End the session for <strong>${escapeHtml(
+        user?.name ?? "this admin",
+      )}</strong> on <strong>${escapeHtml(
+        session.deviceName,
+      )}</strong> (${escapeHtml(session.browser)})?`,
       confirmButtonText: "Terminate",
-      confirmButtonColor: "#dc2626",
     });
 
     if (!confirmed.isConfirmed) return;
@@ -204,39 +180,24 @@ const AdminSessionsOverview = () => {
     {
       key: "admin",
       label: "Admin",
-      width: "w-60",
       render: (session) => {
         const user = getSessionUser(session);
         const isCurrent = session.sessionId === currentSessionId;
-        const src = avatarSrc(user);
 
         return (
-          <div className="flex items-center gap-2.5">
-            {src ? (
-              <img
-                src={src}
-                alt={user?.name}
-                className="size-9 shrink-0 rounded-full object-cover ring-2 ring-gray-100"
-              />
-            ) : (
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#8a1538]/10 text-[11px] font-bold text-[#8a1538]">
-                {initials(user?.name)}
-              </span>
-            )}
+          <div className="flex items-center gap-3">
+            <UserAvatar name={user?.name} picture={user?.profilePicture} />
             <div className="min-w-0">
-              <p className="flex items-center gap-1.5 truncate text-xs font-semibold text-gray-800">
-                {user?.name ?? "—"}
+              <p className="truncate font-medium text-gray-900">
+                {user?.name ?? "–"}
                 {isCurrent ? (
-                  <span className="rounded-full bg-[#8a1538]/10 px-1.5 py-0.5 text-[9px] font-bold text-[#8a1538]">
-                    YOU
-                  </span>
+                  <span className="font-normal text-gray-500"> (you)</span>
                 ) : null}
               </p>
-              <p className="truncate text-[11px] text-gray-500">
-                {user?.email ?? "—"}
-              </p>
-              <p className="mt-0.5 text-[10px] text-gray-400 capitalize">
-                {user?.role ?? "—"}
+              <p className="truncate text-xs text-gray-500">
+                {[roleMeta(user?.role).label, user?.email]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
             </div>
           </div>
@@ -246,31 +207,25 @@ const AdminSessionsOverview = () => {
     {
       key: "status",
       label: "Status",
-      width: "w-32",
+      width: "w-36",
       render: (session) => {
         const online = isSessionOnline(session);
         return (
-          <div>
+          <div className="whitespace-nowrap">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${
-                online
-                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                  : "bg-gray-100 text-gray-500 ring-gray-200"
+              className={`inline-flex items-center gap-1.5 ${
+                online ? "text-gray-900" : "text-gray-500"
               }`}
             >
-              <span className="relative flex size-1.5">
-                {online ? (
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                ) : null}
-                <span
-                  className={`relative inline-flex size-1.5 rounded-full ${
-                    online ? "bg-emerald-500" : "bg-gray-400"
-                  }`}
-                />
-              </span>
+              <span
+                aria-hidden
+                className={`size-1.5 rounded-full ${
+                  online ? "bg-emerald-500" : "bg-gray-300"
+                }`}
+              />
               {online ? "Active now" : "Idle"}
             </span>
-            <p className="mt-1 text-[10px] text-gray-400">
+            <p className="text-xs text-gray-500">
               {formatRelative(session.lastActiveAt)}
             </p>
           </div>
@@ -278,55 +233,27 @@ const AdminSessionsOverview = () => {
       },
     },
     {
-      key: "activeFor",
-      label: "Active for",
-      width: "w-28",
-      render: (session) => (
-        <div className="leading-tight">
-          <p className="flex items-center gap-1 text-xs font-bold text-gray-800">
-            <FiClock className="size-3 text-gray-400" />
-            {formatDuration(getActiveDuration(session))}
-          </p>
-          <p className="text-[10px] text-gray-400">since login</p>
-        </div>
-      ),
-    },
-    {
       key: "device",
       label: "Device",
-      width: "w-44",
+      width: "w-52",
       render: (session) => (
-        <div className="flex items-center gap-2">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500">
-            {session.deviceType?.toLowerCase() === "mobile" ? (
-              <FiSmartphone className="size-3.5" />
-            ) : (
-              <FiMonitor className="size-3.5" />
-            )}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-gray-800">
-              {session.deviceName}
-            </p>
-            <p className="truncate text-[10px] text-gray-400">
-              {session.browser} · {session.deviceType}
-            </p>
-          </div>
+        <div className="min-w-0">
+          <p className="truncate">{session.deviceName}</p>
+          <p className="truncate text-xs text-gray-500">
+            {session.browser} · {session.deviceType}
+          </p>
         </div>
       ),
     },
     {
       key: "location",
       label: "Location",
-      width: "w-40",
+      width: "w-44",
       render: (session) => (
-        <div className="leading-tight">
-          <p className="flex items-center gap-1 text-xs text-gray-700">
-            <FiMapPin className="size-3 shrink-0 text-gray-400" />
-            {session.locationLabel || "Unknown"}
-          </p>
-          <p className="font-mono text-[10px] text-gray-400">
-            {session.ipAddress || "—"}
+        <div>
+          <p>{session.locationLabel || "Unknown"}</p>
+          <p className="text-xs text-gray-500 tabular-nums">
+            {session.ipAddress || "–"}
           </p>
         </div>
       ),
@@ -334,42 +261,52 @@ const AdminSessionsOverview = () => {
     {
       key: "loggedIn",
       label: "Logged in",
-      width: "w-28",
+      width: "w-32",
       render: (session) => DateCell(session.createdAt),
+    },
+    {
+      key: "activeFor",
+      label: "Active for",
+      width: "w-28",
+      align: "right",
+      render: (session) => (
+        <span title="From login to last activity" className="whitespace-nowrap">
+          {formatDuration(getActiveDuration(session))}
+        </span>
+      ),
     },
     {
       key: "actions",
       label: "Actions",
-      width: "w-28",
-      align: "center",
+      width: "w-32",
+      align: "right",
       render: (session) => {
         const isCurrent = session.sessionId === currentSessionId;
         return isCurrent ? (
           <span
             title="You cannot terminate the session you are signed in with"
-            className="inline-flex cursor-not-allowed items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-medium text-gray-400"
+            className="text-xs whitespace-nowrap text-gray-500"
           >
-            <FiShield className="size-3" /> Protected
+            This session
           </span>
         ) : (
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="danger-soft"
             onClick={() => handleTerminate(session)}
             disabled={isTerminating}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-[11px] font-semibold text-gray-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <FiLogOut className="size-3" /> Terminate
-          </button>
+            Terminate
+          </Button>
         );
       },
     },
   ];
 
   return (
-    <div className="flex flex-col gap-3 pb-6">
+    <div className="flex flex-col md:h-full md:min-h-0">
       <AdminListHeader
-        title="Admin Sessions"
-        icon={<FiShield />}
+        title="Admin sessions"
         count={sessions.length}
         countLabel="sessions"
         matchCount={filteredSessions.length}
@@ -377,101 +314,77 @@ const AdminSessionsOverview = () => {
         onSearchChange={setSearch}
         searchPlaceholder="Search admin, device, IP"
         extra={
-          <button
+          <Button
             onClick={() => refetch()}
             disabled={isLoading}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
+            icon={
+              <FiRefreshCw
+                aria-hidden
+                className={isFetching ? "animate-spin" : undefined}
+              />
+            }
           >
-            <FiRefreshCw className={isFetching ? "animate-spin" : undefined} />
             Refresh
-          </button>
+          </Button>
         }
       />
 
       {/* ------------------------------ who is online ------------------------------ */}
-      <div className="grid grid-cols-12 gap-3">
-        <div className="col-span-12 md:col-span-4 xl:col-span-3">
-          <div className="flex h-full flex-col justify-between rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-gray-500">
-                Active right now
-              </span>
-              <FiUsers className="text-gray-300" />
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-3xl leading-none font-bold text-gray-900">
-                {onlineAdmins.length}
-              </span>
-              <span className="relative flex size-2">
-                {onlineAdmins.length ? (
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                ) : null}
-                <span
-                  className={`relative inline-flex size-2 rounded-full ${
-                    onlineAdmins.length ? "bg-emerald-500" : "bg-gray-300"
-                  }`}
+      <section
+        aria-label="Active now"
+        className="mb-4 flex shrink-0 flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border border-line bg-surface px-4 py-3"
+      >
+        <div>
+          <p className="text-sm text-gray-900">
+            <span className="text-lg font-semibold tabular-nums">
+              {onlineAdmins.length}
+            </span>{" "}
+            active now
+          </p>
+          <p className="text-xs text-gray-500">
+            {onlineSessions.length} live session
+            {onlineSessions.length === 1 ? "" : "s"} in the last 5 minutes
+          </p>
+        </div>
+        {onlineAdmins.length ? (
+          <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2">
+            {onlineAdmins.map((entry, index) => (
+              <li
+                key={entry.user?._id ?? index}
+                className="m-0 flex items-center gap-2"
+              >
+                <UserAvatar
+                  name={entry.user?.name}
+                  picture={entry.user?.profilePicture}
+                  className="size-7 text-2xs"
                 />
-              </span>
-            </div>
-            <p className="mt-1 text-[10px] text-gray-400">
-              {onlineSessions.length} live session
-              {onlineSessions.length === 1 ? "" : "s"} · active in the last 5
-              minutes
-            </p>
-          </div>
-        </div>
-
-        <div className="col-span-12 md:col-span-8 xl:col-span-9">
-          <div className="h-full rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p className="mb-2.5 text-[11px] font-semibold tracking-wide text-gray-400 uppercase">
-              Who is active now
-            </p>
-            {onlineAdmins.length ? (
-              <div className="flex flex-wrap gap-2">
-                {onlineAdmins.map((entry, index) => {
-                  const src = avatarSrc(entry.user);
-                  return (
-                    <div
-                      key={entry.user?._id ?? index}
-                      className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/60 py-1 pr-3 pl-1"
-                    >
-                      {src ? (
-                        <img
-                          src={src}
-                          alt={entry.user?.name}
-                          className="size-7 rounded-full object-cover"
-                        />
-                      ) : (
-                        <span className="flex size-7 items-center justify-center rounded-full bg-white text-[10px] font-bold text-emerald-700">
-                          {initials(entry.user?.name)}
-                        </span>
-                      )}
-                      <div className="leading-tight">
-                        <p className="text-[11px] font-semibold text-gray-800">
-                          {entry.user?.name ?? "Unknown"}
-                        </p>
-                        <p className="text-[10px] text-emerald-700">
-                          {entry.sessions} session
-                          {entry.sessions === 1 ? "" : "s"} ·{" "}
-                          {formatRelative(entry.lastActiveAt)}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="py-2 text-xs text-gray-400 italic">
-                Nobody has been active in the last 5 minutes.
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
+                <div>
+                  <p className="text-[13px] leading-4 font-medium text-gray-900">
+                    {entry.user?.name ?? "Unknown"}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {entry.sessions} session{entry.sessions === 1 ? "" : "s"} ·{" "}
+                    {formatRelative(entry.lastActiveAt)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
 
       {/* --------------------------------- table --------------------------------- */}
       {isLoading ? (
-        <SpinnerLoader />
+        <div className="rounded-lg border border-line bg-surface">
+          <TableSkeleton rows={6} />
+        </div>
+      ) : isError ? (
+        <div className="rounded-lg border border-line bg-surface">
+          <ErrorState
+            message="Sessions could not be loaded."
+            onRetry={() => refetch()}
+          />
+        </div>
       ) : filteredSessions.length ? (
         <AdminDataTable
           columns={columns}
@@ -481,7 +394,6 @@ const AdminSessionsOverview = () => {
         />
       ) : (
         <AdminListEmptyState
-          icon={<FiShield />}
           title={
             search.trim() ? "No sessions match your search" : "No active sessions"
           }

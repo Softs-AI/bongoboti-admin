@@ -3,7 +3,7 @@ import OrderCreateForm from "./OrderCreateForm";
 const AddOrderManually = () => (
   <OrderCreateForm
     variant="page"
-    title="Add New Order"
+    title="Add order"
     createdFrom="admin panel"
     lookupCustomerByPhone
   />

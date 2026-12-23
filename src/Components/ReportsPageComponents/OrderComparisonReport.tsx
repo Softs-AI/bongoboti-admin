@@ -1,3 +1,11 @@
+import {
+  Button,
+  Delta,
+  ErrorState,
+  PageHeader,
+  Panel,
+  Segmented,
+} from "@/Components/ui";
 import { getOrdersComparisonReportApi } from "@/services/dashboardServices";
 import {
   ComparisonChange,
@@ -7,23 +15,27 @@ import {
 } from "@/Types/orderComparisonTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import ReactApexChart from "react-apexcharts";
-import { BiTrendingDown, BiTrendingUp } from "react-icons/bi";
-import { FaEquals } from "react-icons/fa6";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
-
-const CURRENT_COLOR = "#2563eb";
-const COMPARE_COLOR = "#f59e0b";
+import {
+  axisChartOptions,
+  CHART_COLORS,
+} from "../ReusableComponents/Graphs/chartOptions";
+import ChartFigure from "../ReusableComponents/Graphs/ChartFigure";
+import {
+  formatCompact,
+  formatNumber,
+  formatTaka,
+  toInputValue,
+} from "../ReusableComponents/ReportsUI/reportFormatters";
+import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
+import {
+  reportControlClass,
+  reportRowClass,
+  reportTdClass,
+  reportThClass,
+} from "../ReusableComponents/ReportsUI/reportStyles";
+import ReportTabs from "./ReportTabs";
 
 type ChartMetric = "amount" | "orders";
-
-// Local date parts on purpose: toISOString() shifts the day backwards for
-// anything east of UTC, which would silently pick the wrong date in Dhaka.
-const toInputValue = (date: Date) => {
-  const month = `${date.getMonth() + 1}`.padStart(2, "0");
-  const day = `${date.getDate()}`.padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-};
 
 const addDays = (value: string, days: number) => {
   const date = new Date(`${value}T00:00:00`);
@@ -37,67 +49,47 @@ const daysBetween = (start: string, end: string) => {
   return Math.floor((to - from) / 86400000) + 1;
 };
 
-const formatAmount = (value?: number) =>
-  new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(
-    Number(value ?? 0)
-  );
-
-const formatNumber = (value?: number) =>
-  new Intl.NumberFormat("en-IN").format(Number(value ?? 0));
-
 const firstDayOfMonth = () => {
   const now = new Date();
   return toInputValue(new Date(now.getFullYear(), now.getMonth(), 1));
 };
 
-const ChangeBadge = ({
-  change,
-  className = "",
-}: {
-  change?: ComparisonChange;
-  className?: string;
-}) => {
-  if (!change) return null;
-
-  const tone =
-    change.direction === "up"
-      ? "bg-green-100 text-green-700"
-      : change.direction === "down"
-        ? "bg-red-100 text-red-600"
-        : "bg-gray-100 text-gray-600";
-
-  const Icon =
-    change.direction === "up"
-      ? BiTrendingUp
-      : change.direction === "down"
-        ? BiTrendingDown
-        : FaEquals;
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${tone} ${className}`}
-    >
-      <Icon size={13} />
-      {change.percentage > 0 ? "+" : ""}
-      {change.percentage}%
-    </span>
-  );
+/** A plain signed difference, e.g. "+৳1,200". */
+const formatDifference = (
+  change: ComparisonChange | undefined,
+  format: (value: number) => string,
+) => {
+  const difference = change?.difference ?? 0;
+  if (!difference) return format(0);
+  return `${difference > 0 ? "+" : "−"}${format(Math.abs(difference))}`;
 };
 
-const PeriodHeading = ({
+const PeriodFigure = ({
   period,
-  dotColor,
+  color,
 }: {
   period?: ComparisonPeriodReport;
-  dotColor: string;
+  color: string;
 }) => (
-  <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
-    <span
-      className="inline-block h-2.5 w-2.5 rounded-full"
-      style={{ backgroundColor: dotColor }}
-    />
-    <span>{period?.label ?? "-"}</span>
-    <span className="text-gray-400">· {period?.dayCount ?? 0} days</span>
+  <div className="min-w-0 bg-surface px-4 py-4">
+    <p className="flex items-center gap-1.5 text-xs text-gray-500">
+      <span
+        aria-hidden
+        className="size-2 shrink-0 rounded-full"
+        style={{ backgroundColor: color }}
+      />
+      <span className="truncate font-medium text-gray-700">
+        {period?.label ?? "–"}
+      </span>
+      <span className="shrink-0">{period?.dayCount ?? 0} days</span>
+    </p>
+    <p className="mt-1 text-2xl font-semibold tracking-tight text-gray-900 tabular-nums">
+      {formatTaka(period?.summary?.totalOrderAmount)}
+    </p>
+    <p className="mt-0.5 text-xs text-gray-500 tabular-nums">
+      {formatNumber(period?.summary?.totalOrderCount)} orders, average{" "}
+      {formatTaka(period?.summary?.averageOrderValue)}
+    </p>
   </div>
 );
 
@@ -142,7 +134,7 @@ const OrderComparisonReport = () => {
 
   const { api, getKey } = getOrdersComparisonReportApi(appliedRange);
 
-  const { data, isLoading, isFetching } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
     keepPreviousData: true,
     refetchOnWindowFocus: false,
   });
@@ -185,69 +177,54 @@ const OrderComparisonReport = () => {
     };
   }, [result, metric]);
 
-  const chartOptions = useMemo(
-    () => ({
-      chart: {
-        toolbar: { show: true },
-        fontFamily: "inherit",
-      },
-      colors: [CURRENT_COLOR, COMPARE_COLOR],
-      plotOptions: {
-        bar: { columnWidth: "70%", borderRadius: 3 },
-      },
-      dataLabels: { enabled: false },
-      stroke: { show: true, width: 2, colors: ["transparent"] },
-      grid: { borderColor: "#e5e7eb", strokeDashArray: 4 },
-      xaxis: { categories },
-      yaxis: {
-        labels: {
-          formatter: (value: number) => formatAmount(value),
+  const isAmount = metric === "amount";
+  const baseOptions = axisChartOptions({
+    categories,
+    exportable: true,
+    formatAxis: (value) =>
+      isAmount
+        ? `৳${formatCompact(value)}`
+        : Number.isInteger(value)
+          ? formatNumber(value)
+          : "",
+    formatValue: (value) =>
+      isAmount ? formatTaka(value) : `${formatNumber(value)} orders`,
+  });
+  const chartOptions = {
+    ...baseOptions,
+    plotOptions: { bar: { columnWidth: "65%", borderRadius: 2 } },
+    stroke: { show: true, width: 1, colors: ["transparent"] },
+    tooltip: {
+      ...baseOptions.tooltip,
+      x: {
+        formatter: (
+          _: number,
+          { dataPointIndex }: { dataPointIndex: number },
+        ) => {
+          const point = result?.timeline?.[dataPointIndex];
+          if (!point) return "";
+          return `${point.label}: ${point.current?.label ?? "–"} vs ${
+            point.previous?.label ?? "–"
+          }`;
         },
       },
-      legend: {
-        position: "bottom" as const,
-        markers: { shape: "circle" as const },
-      },
-      tooltip: {
-        shared: true,
-        intersect: false,
-        y: {
-          formatter: (value: number) =>
-            metric === "amount"
-              ? `৳ ${formatAmount(value)}`
-              : `${formatNumber(value)} orders`,
-        },
-        x: {
-          formatter: (
-            _: number,
-            { dataPointIndex }: { dataPointIndex: number }
-          ) => {
-            const point = result?.timeline?.[dataPointIndex];
-            if (!point) return "";
-            return `${point.label} — ${point.current?.label ?? "-"} vs ${
-              point.previous?.label ?? "-"
-            }`;
-          },
-        },
-      },
-    }),
-    [categories, metric, result]
-  );
+    },
+  };
 
   const metricRows: {
     label: string;
     key: ComparisonChangeKey;
     type: "amount" | "count";
   }[] = [
-    { label: "Total Sales", key: "totalOrderAmount", type: "amount" },
-    { label: "Total Orders", key: "totalOrderCount", type: "count" },
-    { label: "Delivered Sales", key: "deliveredOrderAmount", type: "amount" },
-    { label: "Delivered Orders", key: "deliveredOrderCount", type: "count" },
-    { label: "Cancelled Orders", key: "cancelledOrderCount", type: "count" },
-    { label: "Average Order Value", key: "averageOrderValue", type: "amount" },
-    { label: "Ordered Products", key: "totalOrderedProducts", type: "count" },
+    { label: "Total sales", key: "totalOrderAmount", type: "amount" },
+    { label: "Total orders", key: "totalOrderCount", type: "count" },
+    { label: "Delivered sales", key: "deliveredOrderAmount", type: "amount" },
+    { label: "Delivered orders", key: "deliveredOrderCount", type: "count" },
+    { label: "Cancelled orders", key: "cancelledOrderCount", type: "count" },
+    { label: "Average order value", key: "averageOrderValue", type: "amount" },
+    { label: "Ordered products", key: "totalOrderedProducts", type: "count" },
     {
-      label: "Profit On Delivered",
+      label: "Profit on delivered",
       key: "totalProfitOnDeliveredProducts",
       type: "amount",
     },
@@ -257,233 +234,219 @@ const OrderComparisonReport = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-bold">Order Comparison Report</h2>
-        <div className="flex items-center gap-1 rounded-lg bg-gray-100 p-1">
-          {(["amount", "orders"] as ChartMetric[]).map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => setMetric(option)}
-              className={`rounded-md px-4 py-1 text-sm font-semibold capitalize transition ${
-                metric === option
-                  ? "bg-white text-blue-600 shadow"
-                  : "text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              {option === "amount" ? "Sales (৳)" : "Orders"}
-            </button>
-          ))}
-        </div>
-      </div>
+      <PageHeader
+        title="Sales reports"
+        description="Orders, sales and profit for any period."
+      />
+      <ReportTabs active="comparison" />
 
-      <div className="flex flex-wrap items-end gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div>
-          <p className="mb-2 text-xs font-bold tracking-wide text-blue-600">
-            CURRENT PERIOD
-          </p>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <fieldset className="min-w-0">
+          <legend className="mb-1.5 text-xs font-medium text-gray-700">
+            Current period
+          </legend>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="date"
+              aria-label="Current period, start"
               value={currentStart}
               max={currentEnd || today}
               onChange={(e) => setRangeField("currentStart", e.target.value)}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className={reportControlClass}
             />
-            <span className="text-gray-400">-</span>
+            <span className="text-sm text-gray-500">to</span>
             <input
               type="date"
+              aria-label="Current period, end"
               value={currentEnd}
               min={currentStart}
               onChange={(e) => setRangeField("currentEnd", e.target.value)}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className={reportControlClass}
             />
           </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={applyPreviousPeriod}
-          className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-blue-500 hover:text-blue-600"
-        >
-          Use previous period
-        </button>
-
-        <div>
-          <p className="mb-2 text-xs font-bold tracking-wide text-amber-500">
-            COMPARE WITH
-          </p>
+        </fieldset>
+        <fieldset className="min-w-0">
+          <legend className="mb-1.5 text-xs font-medium text-gray-700">
+            Compare with
+          </legend>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="date"
+              aria-label="Compare with, start"
               value={compareStart}
               max={compareEnd}
               onChange={(e) => setRangeField("compareStart", e.target.value)}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+              className={reportControlClass}
             />
-            <span className="text-gray-400">-</span>
+            <span className="text-sm text-gray-500">to</span>
             <input
               type="date"
+              aria-label="Compare with, end"
               value={compareEnd}
               min={compareStart}
               onChange={(e) => setRangeField("compareEnd", e.target.value)}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+              className={reportControlClass}
             />
           </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
+        </fieldset>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={applyPreviousPeriod}>Use previous period</Button>
+          <Button
+            variant="primary"
             onClick={runComparison}
-            disabled={!isRangeValid || isFetching}
-            className="rounded-lg bg-blue-600 px-6 py-2 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+            disabled={!isRangeValid}
+            loading={isFetching}
           >
-            {isFetching ? "Comparing..." : "Compare"}
-          </button>
-          {hasPendingChanges && isRangeValid && !isFetching && (
-            <span className="text-xs font-semibold text-amber-600">
-              Dates changed - press Compare to update
+            Compare
+          </Button>
+          {hasPendingChanges && isRangeValid && !isFetching ? (
+            <span role="status" className="text-xs text-amber-800">
+              Not applied yet
             </span>
-          )}
+          ) : null}
         </div>
       </div>
 
-      {!isRangeValid && (
-        <p className="rounded-lg bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">
+      {!isRangeValid ? (
+        <p role="alert" className="text-xs text-red-600">
           End date cannot be before start date. Please correct the range.
         </p>
-      )}
+      ) : null}
 
       {isLoading ? (
-        <SpinnerLoader />
+        <ReportSkeleton />
+      ) : isError ? (
+        <div className="rounded-lg border border-line bg-surface">
+          <ErrorState
+            message="The comparison could not be loaded."
+            onRetry={() => refetch()}
+          />
+        </div>
       ) : !result ? null : (
-        <div className={isFetching ? "opacity-60 transition" : "transition"}>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
-              <PeriodHeading period={result.current} dotColor={CURRENT_COLOR} />
-              <p className="mt-2 text-3xl font-bold text-blue-600">
-                {formatAmount(result.current?.summary?.totalOrderAmount)}
-                <span className="ml-1 text-base font-semibold">TK</span>
+        <div
+          aria-busy={isFetching}
+          className={`space-y-4 transition-opacity duration-150 ${isFetching ? "opacity-60" : ""}`}
+        >
+          <section
+            aria-label="Period totals"
+            className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <PeriodFigure period={result.current} color={CHART_COLORS.current} />
+            <PeriodFigure
+              period={result.previous}
+              color={CHART_COLORS.comparison}
+            />
+            <div className="min-w-0 bg-surface px-4 py-4">
+              <p className="text-xs font-medium text-gray-500">Sales change</p>
+              <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-2xl font-semibold tracking-tight text-gray-900 tabular-nums">
+                {formatDifference(totalAmountChange, formatTaka)}
+                {totalAmountChange ? (
+                  <Delta value={totalAmountChange.percentage} />
+                ) : null}
               </p>
-              <p className="mt-1 text-sm font-semibold text-gray-500">
-                {formatNumber(result.current?.summary?.totalOrderCount)} orders ·
-                AOV {formatAmount(result.current?.summary?.averageOrderValue)} TK
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-amber-100 bg-amber-50 p-4">
-              <PeriodHeading period={result.previous} dotColor={COMPARE_COLOR} />
-              <p className="mt-2 text-3xl font-bold text-amber-500">
-                {formatAmount(result.previous?.summary?.totalOrderAmount)}
-                <span className="ml-1 text-base font-semibold">TK</span>
-              </p>
-              <p className="mt-1 text-sm font-semibold text-gray-500">
-                {formatNumber(result.previous?.summary?.totalOrderCount)} orders
-                · AOV{" "}
-                {formatAmount(result.previous?.summary?.averageOrderValue)} TK
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-bold tracking-wide text-gray-500">
-                CHANGE
-              </p>
-              <div className="mt-2 flex items-center gap-2">
-                <ChangeBadge change={totalAmountChange} className="text-sm" />
-              </div>
-              <p className="mt-2 text-sm font-semibold text-gray-600">
-                {(totalAmountChange?.difference ?? 0) >= 0 ? "+" : "-"}
-                {formatAmount(Math.abs(totalAmountChange?.difference ?? 0))} TK
-                vs compare period
-              </p>
-              <p className="mt-1 text-xs font-semibold text-gray-500">
+              <p className="mt-0.5 text-xs text-gray-500">
                 Orders{" "}
-                {(result.change?.totalOrderCount?.percentage ?? 0) > 0
-                  ? "+"
-                  : ""}
-                {result.change?.totalOrderCount?.percentage ?? 0}%
+                <Delta value={result.change?.totalOrderCount?.percentage ?? 0} />
               </p>
             </div>
-
-            <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-bold tracking-wide text-gray-500">
-                PEAK · {result.current?.label}
+            <div className="min-w-0 bg-surface px-4 py-4">
+              <p className="text-xs font-medium text-gray-500">Peak</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-gray-900">
+                {result.peak?.current?.label ?? "–"}
               </p>
-              <p className="mt-2 text-2xl font-bold">
-                {result.peak?.current?.label ?? "-"}
-              </p>
-              <p className="text-sm font-semibold text-gray-500">
-                {result.peak?.current?.date ?? "-"}
-              </p>
-              <p className="mt-1 text-sm font-semibold text-blue-600">
-                {formatAmount(result.peak?.current?.totalOrderAmount)} TK ·{" "}
+              <p className="mt-0.5 text-xs text-gray-700 tabular-nums">
+                {result.peak?.current?.date
+                  ? `${result.peak.current.date}, `
+                  : ""}
+                {formatTaka(result.peak?.current?.totalOrderAmount)} from{" "}
                 {formatNumber(result.peak?.current?.totalOrderCount)} orders
               </p>
-              <p className="mt-1 text-xs font-semibold text-amber-500">
-                Compare peak: {result.peak?.previous?.label ?? "-"} ·{" "}
-                {formatAmount(result.peak?.previous?.totalOrderAmount)} TK
+              <p className="text-xs text-gray-500 tabular-nums">
+                Before: {result.peak?.previous?.label ?? "–"},{" "}
+                {formatTaka(result.peak?.previous?.totalOrderAmount)}
               </p>
             </div>
-          </div>
+          </section>
 
-          <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <ReactApexChart
+          <Panel
+            title={isAmount ? "Sales side by side" : "Orders side by side"}
+            description="Each period lined up from its first day"
+            actions={
+              <Segmented
+                label="Chart figure"
+                value={metric}
+                onChange={setMetric}
+                options={[
+                  { value: "amount", label: "Sales" },
+                  { value: "orders", label: "Orders" },
+                ]}
+              />
+            }
+          >
+            <ChartFigure
+              label={`${isAmount ? "Sales" : "Orders"}, ${result.current?.label ?? "current period"} against ${result.previous?.label ?? "compare period"}`}
+              type="bar"
               options={chartOptions}
               series={series}
-              type="bar"
-              height={420}
+              height={360}
             />
-          </div>
+          </Panel>
 
-          <div className="mt-4 overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr>
-                  <th className="px-4 py-3 font-bold">Metric</th>
-                  <th className="px-4 py-3 text-right font-bold text-blue-600">
-                    {result.current?.label}
-                  </th>
-                  <th className="px-4 py-3 text-right font-bold text-amber-500">
-                    {result.previous?.label}
-                  </th>
-                  <th className="px-4 py-3 text-right font-bold">Difference</th>
-                  <th className="px-4 py-3 text-right font-bold">Change</th>
-                </tr>
-              </thead>
-              <tbody>
-                {metricRows.map((row) => {
-                  const change = result.change?.[row.key];
-                  const format =
-                    row.type === "amount" ? formatAmount : formatNumber;
+          <Panel title="All figures" flush>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className={reportThClass}>Figure</th>
+                    <th className={`${reportThClass} text-right`}>
+                      {result.current?.label}
+                    </th>
+                    <th className={`${reportThClass} text-right`}>
+                      {result.previous?.label}
+                    </th>
+                    <th className={`${reportThClass} text-right`}>
+                      Difference
+                    </th>
+                    <th className={`${reportThClass} text-right`}>Change</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {metricRows.map((row) => {
+                    const change = result.change?.[row.key];
+                    const format =
+                      row.type === "amount" ? formatTaka : formatNumber;
 
-                  return (
-                    <tr key={row.key} className="border-t border-gray-100">
-                      <td className="px-4 py-3 font-semibold text-gray-700">
-                        {row.label}
-                      </td>
-                      <td className="px-4 py-3 text-right font-bold">
-                        {format(change?.current)}
-                        {row.type === "amount" && " TK"}
-                      </td>
-                      <td className="px-4 py-3 text-right font-semibold text-gray-600">
-                        {format(change?.previous)}
-                        {row.type === "amount" && " TK"}
-                      </td>
-                      <td className="px-4 py-3 text-right font-semibold text-gray-600">
-                        {(change?.difference ?? 0) >= 0 ? "+" : "-"}
-                        {format(Math.abs(change?.difference ?? 0))}
-                        {row.type === "amount" && " TK"}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <ChangeBadge change={change} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                    return (
+                      <tr key={row.key} className={reportRowClass}>
+                        <td className={reportTdClass}>{row.label}</td>
+                        <td
+                          className={`${reportTdClass} text-right font-medium text-gray-900`}
+                        >
+                          {format(change?.current)}
+                        </td>
+                        <td className={`${reportTdClass} text-right`}>
+                          {format(change?.previous)}
+                        </td>
+                        <td className={`${reportTdClass} text-right`}>
+                          {formatDifference(change, format)}
+                        </td>
+                        <td className={`${reportTdClass} text-right`}>
+                          {change ? (
+                            <Delta
+                              value={change.percentage}
+                              invert={row.key === "cancelledOrderCount"}
+                            />
+                          ) : (
+                            "–"
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
         </div>
       )}
     </div>

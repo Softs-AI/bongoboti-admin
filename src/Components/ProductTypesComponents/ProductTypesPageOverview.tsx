@@ -18,14 +18,13 @@ import {
   DateCell,
   IdCell,
   IndexCell,
-  NameCell,
+  NameSlugCell,
   RowActions,
-  SlugCell,
   TagCell,
 } from "@/Components/ReusableComponents/AdminListPage";
+import { adminListPageClass } from "@/Components/ReusableComponents/AdminTable/AdminTable";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
 import Modal from "../ReusableComponents/Modal/Modal";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
 import { deleteModal } from "../utils/commonModal";
 import { handleDeleteImageFromAws } from "../utils/deleteImage";
 import AddOrEditProductTypeModal from "./AddOrEditProductTypeModal";
@@ -64,7 +63,7 @@ const ProductTypesPageOverview = ({
   const [search, setSearch] = useState<string>("");
 
   const { api, getKey } = getAdminProductTypesApi({ categoryType });
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
@@ -115,8 +114,11 @@ const ProductTypesPageOverview = ({
       width: "w-16",
       render: (row) => IdCell(row.id),
     },
-    { key: "name", label: "Name", render: (row) => NameCell(row.name) },
-    { key: "slug", label: "Slug", render: (row) => SlugCell(row.slug) },
+    {
+      key: "name",
+      label: "Name",
+      render: (row) => NameSlugCell(row.name, row.slug),
+    },
     {
       key: "linked",
       label: "Linked type",
@@ -140,7 +142,7 @@ const ProductTypesPageOverview = ({
       key: "actions",
       label: "Actions",
       width: "w-24",
-      align: "center",
+      align: "right",
       render: (row) => (
         <RowActions
           onEdit={() => {
@@ -156,12 +158,11 @@ const ProductTypesPageOverview = ({
   ];
 
   return (
-    <div className="flex flex-col gap-3 pb-6">
+    <div className={adminListPageClass}>
       <AdminListHeader
-        title="Product Types"
-        icon={<FiGrid />}
+        title="Product types"
         count={rows.length}
-        countLabel="product types"
+        countLabel={rows.length === 1 ? "product type" : "product types"}
         matchCount={filteredRows.length}
         search={search}
         onSearchChange={setSearch}
@@ -170,34 +171,33 @@ const ProductTypesPageOverview = ({
         onAction={() => setIsAddBannerModalOpen(true)}
       />
 
-      {isLoading ? (
-        <SpinnerLoader />
-      ) : filteredRows.length ? (
-        <AdminDataTable
-          columns={columns}
-          rows={filteredRows}
-          rowKey={(row: SingleCategory, index: number) => row.id ?? index}
-          minWidth="min-w-[820px]"
-        />
-      ) : (
-        <AdminListEmptyState
-          icon={<FiGrid />}
-          title={
-            search.trim()
-              ? "Nothing matches your search"
-              : "No product types yet"
-          }
-          message={
-            search.trim()
-              ? "Try a different name or slug."
-              : "Add the first entry to start organising the catalogue."
-          }
-          actionLabel={search.trim() ? undefined : "Add product type"}
-          onAction={
-            search.trim() ? undefined : () => setIsAddBannerModalOpen(true)
-          }
-        />
-      )}
+      <AdminDataTable
+        columns={columns}
+        rows={filteredRows}
+        rowKey={(row: SingleCategory, index: number) => row.id ?? index}
+        minWidth="min-w-[760px]"
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={refetch}
+        empty={
+          search.trim() ? (
+            <AdminListEmptyState
+              title="Nothing matches your search"
+              message="Try a different name or slug."
+              actionLabel="Clear search"
+              onAction={() => setSearch("")}
+            />
+          ) : (
+            <AdminListEmptyState
+              icon={<FiGrid />}
+              title="No product types yet"
+              message="Add the first entry to start organising the catalogue."
+              actionLabel="Add product type"
+              onAction={() => setIsAddBannerModalOpen(true)}
+            />
+          )
+        }
+      />
 
       <Modal
         setShowModal={setIsAddBannerModalOpen}

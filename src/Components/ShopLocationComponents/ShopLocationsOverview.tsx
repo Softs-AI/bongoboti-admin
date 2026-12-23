@@ -1,4 +1,4 @@
-import { BASE_URL_ADMIN } from "@/environment/environment";
+import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
 import { SubCategory } from "@/services/adminBannerBrandAndXategoryServices";
 import {
   getAdminStoreLocationListApi,
@@ -8,15 +8,33 @@ import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { FaRegTrashAlt } from "react-icons/fa";
-import { FiEdit } from "react-icons/fi";
-import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
+import { FiEdit2, FiImage, FiMapPin, FiPlus, FiTrash2 } from "react-icons/fi";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  PageHeader,
+  buttonClass,
+} from "../ui";
 import Modal from "../ReusableComponents/Modal/Modal";
 import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
 import { deleteModal } from "../utils/commonModal";
 import { handleDeleteImageFromAws } from "../utils/deleteImage";
 import AddOrEditShopLocationModal from "./AddOrEditShopLocationModal";
 import { Link } from "react-router-dom";
+
+const formatDate = (value?: string) => {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-US", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+};
 
 export interface GetBrandsResponse {
   message: string;
@@ -47,7 +65,7 @@ const ShopLocationsOverview = () => {
   const [editBannerData, setEditBannerData] = useState<SingleStoreLocation>();
 
   const { api, getKey } = getAdminStoreLocationListApi();
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
@@ -70,134 +88,109 @@ const ShopLocationsOverview = () => {
     setIsAddBannerModalOpen(false);
   };
 
+  const locations = data?.results ?? [];
+
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <h2>Store Locations</h2>
-        <button
-          onClick={() => setIsAddBannerModalOpen(true)}
-          className="bg-primary rounded px-8 py-1 text-white"
-        >
-          Add New Store Location
-        </button>
-      </div>
-      {!isLoading ? (
-        <div className="mt-4">
-          {data?.results?.length ? (
-            <table className="relative w-full  border border-black ">
-              <thead className="mt-[-1px]  bg-gray-100">
-                <tr>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    No
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Image
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Branch Name
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Address
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Location
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Created At
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Updated At
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y bg-slate-200">
-                {data?.results?.map((brand: SingleStoreLocation, index) => (
-                  <tr
-                    className={index % 2 === 0 ? "bg-gray-50" : ""}
-                    key={brand._id}
-                  >
-                    <td className="w-[50px] border border-gray-300 p-0 text-center text-xs font-normal">
-                      {index + 1}
-                    </td>
-                    <td className="w-[60px] border border-gray-300 text-center text-xs font-normal">
-                      <ImageViewer imageUrl={brand.imageUrl} />
-                    </td>
-                    <td className="w-[50px] border border-gray-300 p-1 text-center text-xs font-normal">
-                      {brand.branchName}
-                    </td>
-                    <td className="w-[300px] border border-gray-300 p-1 text-xs font-normal">
-                      {brand.address}
-                    </td>
-                    <td className="w-[90px] border border-gray-300 p-1 text-center text-xs font-normal">
-                      <Link
-                        to={brand?.mapLink}
-                        target="_blank"
-                        className="rounded bg-orange-600 px-4 py-2 font-bold text-white"
-                      >
-                        VIEW
-                      </Link>
-                    </td>
-                    <td className="w-[90px] border border-gray-300 p-1 text-center text-xs font-normal">
-                      {new Intl.DateTimeFormat("en-US", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      }).format(new Date(brand.createdAt))}
-                      <br />
-                      {new Intl.DateTimeFormat("en-US", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      }).format(new Date(brand.createdAt))}
-                    </td>
-                    <td className="w-[90px] border border-gray-300 p-1 text-center text-xs font-normal">
-                      {new Intl.DateTimeFormat("en-US", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      }).format(new Date(brand.updatedAt))}
-                      <br />
-                      {new Intl.DateTimeFormat("en-US", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      }).format(new Date(brand.updatedAt))}
-                    </td>
-                    <td className="w-[120px] border border-gray-300 pr-1 text-xs font-normal">
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          className="rounded bg-yellow-500 px-3 py-1 text-white hover:bg-yellow-700"
-                          onClick={() => {
-                            setEditBannerData(brand);
-                            setIsEditBannerModalOpen(true);
-                          }}
-                        >
-                          <FiEdit className="text-sm" />
-                        </button>
-                        <button
-                          className="rounded bg-red-500 px-3 py-1 text-white hover:bg-red-700"
-                          onClick={() =>
-                            deleteModal("Location", () =>
-                              handleDeleteCategory(brand._id, brand.imageUrl)
-                            )
-                          }
-                        >
-                          <FaRegTrashAlt className="text-sm" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p>No Location Found</p>
-          )}
-        </div>
-      ) : (
+      <PageHeader
+        title="Store locations"
+        count={
+          isLoading || isError
+            ? undefined
+            : `${locations.length} ${locations.length === 1 ? "store" : "stores"}`
+        }
+        actions={
+          <Button
+            variant="primary"
+            icon={<FiPlus />}
+            onClick={() => setIsAddBannerModalOpen(true)}
+          >
+            Add store location
+          </Button>
+        }
+      />
+
+      {isLoading ? (
         <SpinnerLoader />
+      ) : isError ? (
+        <ErrorState onRetry={refetch} />
+      ) : locations.length ? (
+        <ul className="m-0 grid list-none grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {locations.map((location: SingleStoreLocation) => (
+            <li
+              key={location._id}
+              className="m-0 flex flex-col overflow-hidden rounded-lg border border-line bg-surface"
+            >
+              <div className="aspect-[2/1] overflow-hidden border-b border-line bg-gray-50">
+                {location.imageUrl ? (
+                  <img
+                    src={`${AWS_IMAGE_URL}/${location.imageUrl}`}
+                    alt={location.branchName}
+                    loading="lazy"
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <span className="flex size-full items-center justify-center gap-2 text-xs text-gray-500">
+                    <FiImage aria-hidden className="size-4" /> No photo
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-1 flex-col p-4">
+                <h2 className="text-sm font-semibold text-gray-900">
+                  {location.branchName}
+                </h2>
+                <p className="mt-1 text-sm whitespace-pre-line text-gray-600">
+                  {location.address}
+                </p>
+                <p className="mt-2 text-xs text-gray-500">
+                  Created {formatDate(location.createdAt)}
+                  <br />
+                  Updated {formatDate(location.updatedAt)}
+                </p>
+                <div className="mt-auto flex items-center gap-1 pt-4">
+                  <Link
+                    to={location?.mapLink ?? ""}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={buttonClass("secondary", "sm", "mr-auto")}
+                  >
+                    <FiMapPin aria-hidden /> View on map
+                  </Link>
+                  <IconButton
+                    label={`Edit ${location.branchName}`}
+                    onClick={() => {
+                      setEditBannerData(location);
+                      setIsEditBannerModalOpen(true);
+                    }}
+                  >
+                    <FiEdit2 className="size-3.5" />
+                  </IconButton>
+                  <IconButton
+                    label={`Delete ${location.branchName}`}
+                    tone="danger"
+                    onClick={() =>
+                      deleteModal("Location", () =>
+                        handleDeleteCategory(location._id, location.imageUrl)
+                      )
+                    }
+                  >
+                    <FiTrash2 className="size-3.5" />
+                  </IconButton>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="rounded-lg border border-line bg-surface">
+          <EmptyState
+            icon={<FiMapPin />}
+            title="No store locations yet"
+            message="Add a branch so customers can find it on the website."
+          />
+        </div>
       )}
+
       <Modal
         setShowModal={setIsAddBannerModalOpen}
         showModal={isAddBannerModalOpen}

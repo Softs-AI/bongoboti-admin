@@ -1,83 +1,199 @@
+import { lazy, Suspense } from "react";
 import { Route, BrowserRouter as Router, Routes } from "react-router-dom";
 import "./App.css";
-import AffiliateDashboard from "./Components/AffiliateComponents/AffiliateDashboard";
-import AffiliatePaymentsPageOverview from "./Components/AffiliateComponents/AffiliatePaymentsPageOverview";
-import AffiliateUsersPageOverview from "./Components/AffiliateComponents/AffiliateUsersPageOverview";
-import LoginPageOverview from "./Components/Authentication/LoginPageComponents/LoginPageOverview";
-import BannersPageOverview from "./Components/BannersComponents/BannersPageOverview";
-import BlogsOverview from "./Components/BlogsComponents/BlogsOverview";
-import BrandsPageOverview from "./Components/BrandComponents/BrandsPageOverview";
-import CategoriesPageOverview from "./Components/CategoriesComponents/CategoriesPageOverview";
-import CouponPageOverview from "./Components/CouponPageComponents/CouponPageOverview";
-import AboutUs from "./Components/GeneralContentPages/AboutUs";
-import Privacy from "./Components/GeneralContentPages/Privacy";
-import ReturnComponent from "./Components/GeneralContentPages/ReturnComponent";
-import Shipping from "./Components/GeneralContentPages/Shipping";
-import TermsAndConditions from "./Components/GeneralContentPages/TermsAndConditions";
-import HistoryPageOverview from "./Components/HistoryPageComponents/HistoryPageOverview";
-import SystemHealthPage from "./pages/SystemHealthPage";
-import NotificationsPage from "./pages/NotificationsPage";
-import NotificationDetailsPage from "./pages/NotificationDetailsPage";
-import SearchQueriesPage from "./pages/SearchQueriesPage";
-import BongobotikaChatsPage from "./pages/BongobotikaChatsPage";
-import BongobotikaChatDetailsPage from "./pages/BongobotikaChatDetailsPage";
-import HomepageContentManageOverview from "./Components/HomepageContentManage/HomepageContentManageOverview";
-import LandingPageProductsList from "./Components/LandingPageProducts/LandingPageProductsList";
-import ManageAdminOverview from "./Components/ManageAdminComponents/ManageAdminOverview";
-import AddOrderManually from "./Components/Orders/AddOrderManually";
-import CouponOrdersList from "./Components/Orders/CouponOrdersList";
-import OrdersList from "./Components/Orders/OrdersList";
-import OriginPageOverview from "./Components/OriginPageComponents/OriginPageOverview";
-import AdvancePaymentsListOverview from "./Components/PaymentsComponents/AdvancePaymentsListOverview";
-import PaymentsListOverview from "./Components/PaymentsComponents/PaymentsListOverview";
-import ProductTypesPageOverview from "./Components/ProductTypesComponents/ProductTypesPageOverview";
-import ReelsPageOverview from "./Components/ReelsComponents/ReelsPageOverview";
 import SocketNotificationToast from "./Components/ReusableComponents/Toast/SocketNotificationToast";
-import ShopLocationsOverview from "./Components/ShopLocationComponents/ShopLocationsOverview";
-import FabricOverview from "./Components/FabricComponents/FabricOverview";
-import OccasionOverview from "./Components/OccasionComponents/OccasionOverview";
-import SmsDashboard from "./Components/SmsComponents/SmsDashboard";
-import SubCategoriesPageOverview from "./Components/SubCategoriesComponents/SubCategoriesOverview";
-import UnsuccessCartComponent from "./Components/UnsuccessComponents/UnsuccessCartComponent";
-import UnsuccessCheckoutComponent from "./Components/UnsuccessComponents/UnsuccessCheckoutComponent";
-import UnsuccessWishlistComponent from "./Components/UnsuccessComponents/UnsuccessWishlistComponent";
-import ChangePasswordOverview from "./Components/UserProfile/ChangePasswordOverview";
-import UserProfile from "./Components/UserProfile/UserProfile";
-import UsersOverview from "./Components/Users/UsersOverview";
 import AdminLayout from "./Layouts/AdminLayout";
-import AddOrEditHomepageContentPage from "./pages/AddOrEditHomepageContentPage";
-import AddOrEditOfferSectionPage from "./pages/AddOrEditHomePageOffers";
-import AffiliatePaymentDetailsPage from "./pages/AffiliatePaymentDetailsPage";
-import AffiliateUserDetailsPage from "./pages/AffiliateUserDetailsPage";
-import CreateOrEditBlogPage from "./pages/CreateOrEditBlogPage";
-import BlogAuthorsPage from "./pages/BlogAuthorsPage";
-import CreateOrEditLandingPage from "./pages/CreateOrEditLandingPage";
-import CreateOrEditProductPage from "./pages/CreateOrEditProductPage";
-import CustomerDetailsPage from "./pages/CustomerDetailsPage";
-import DashboardPage from "./pages/DashboardPage";
-import FraudCheckPage from "./pages/FraudCheckPage";
-import HomepageOfferSectionsPage from "./pages/HomepageOfferSectionsPage";
-import IncompleteOrdersPage from "./pages/IncompleteOrdersPage";
-import MediaCenterFilesOfSingleFolder from "./pages/MediaCenterFilesOfSingleFolder";
-import MediaCenterPage from "./pages/MediaCenterPage";
-import OrderComparisonReportPage from "./pages/OrderComparisonReportPage";
-import OrderDetailsPage from "./pages/OrderDetailsPage";
-import ProductReviewsPage from "./pages/ProductReviewsPage";
-import ProductSortingPage from "./pages/ProductSortingPage";
-import ProductsPage from "./pages/ProductsPage";
-import ProductWiseSalesReportPage from "./pages/ProductWiseSalesReportPage";
-import CouriersPage from "./pages/CouriersPage";
-import ReportsPage from "./pages/ReportsPage";
-import AdminSessionsPage from "./pages/AdminSessionsPage";
-import SettingsPage from "./pages/SettingsPage";
-import SingleProductSalesReportPage from "./pages/SingleProductSalesReportPage";
+
+// Each page is its own chunk; AdminLayout holds the Suspense boundary.
+const NotFoundPage = lazy(
+  () =>
+    import("./Components/ReusableComponents/NotFoundPageComponent/NotFoundPage"),
+);
+const AffiliateDashboard = lazy(
+  () => import("./Components/AffiliateComponents/AffiliateDashboard"),
+);
+const AffiliatePaymentsPageOverview = lazy(
+  () => import("./Components/AffiliateComponents/AffiliatePaymentsPageOverview"),
+);
+const AffiliateUsersPageOverview = lazy(
+  () => import("./Components/AffiliateComponents/AffiliateUsersPageOverview"),
+);
+const ForgotPasswordPage = lazy(
+  () => import("./Components/Authentication/ForgotPasswordPage"),
+);
+const LoginPageOverview = lazy(
+  () => import("./Components/Authentication/LoginPageComponents/LoginPageOverview"),
+);
+const BannersPageOverview = lazy(
+  () => import("./Components/BannersComponents/BannersPageOverview"),
+);
+const BlogsOverview = lazy(
+  () => import("./Components/BlogsComponents/BlogsOverview"),
+);
+const BrandsPageOverview = lazy(
+  () => import("./Components/BrandComponents/BrandsPageOverview"),
+);
+const CategoriesPageOverview = lazy(
+  () => import("./Components/CategoriesComponents/CategoriesPageOverview"),
+);
+const CouponPageOverview = lazy(
+  () => import("./Components/CouponPageComponents/CouponPageOverview"),
+);
+const AboutUs = lazy(() => import("./Components/GeneralContentPages/AboutUs"));
+const Privacy = lazy(() => import("./Components/GeneralContentPages/Privacy"));
+const ReturnComponent = lazy(
+  () => import("./Components/GeneralContentPages/ReturnComponent"),
+);
+const Shipping = lazy(
+  () => import("./Components/GeneralContentPages/Shipping"),
+);
+const TermsAndConditions = lazy(
+  () => import("./Components/GeneralContentPages/TermsAndConditions"),
+);
+const HistoryPageOverview = lazy(
+  () => import("./Components/HistoryPageComponents/HistoryPageOverview"),
+);
+const SystemHealthPage = lazy(() => import("./pages/SystemHealthPage"));
+const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
+const NotificationDetailsPage = lazy(
+  () => import("./pages/NotificationDetailsPage"),
+);
+const SearchQueriesPage = lazy(() => import("./pages/SearchQueriesPage"));
+const BongobotikaChatsPage = lazy(() => import("./pages/BongobotikaChatsPage"));
+const BongobotikaChatDetailsPage = lazy(
+  () => import("./pages/BongobotikaChatDetailsPage"),
+);
+const HomepageContentManageOverview = lazy(
+  () => import("./Components/HomepageContentManage/HomepageContentManageOverview"),
+);
+const LandingPageProductsList = lazy(
+  () => import("./Components/LandingPageProducts/LandingPageProductsList"),
+);
+const ManageAdminOverview = lazy(
+  () => import("./Components/ManageAdminComponents/ManageAdminOverview"),
+);
+const AddOrderManually = lazy(
+  () => import("./Components/Orders/AddOrderManually"),
+);
+const CouponOrdersList = lazy(
+  () => import("./Components/Orders/CouponOrdersList"),
+);
+const OrdersList = lazy(() => import("./Components/Orders/OrdersList"));
+const OriginPageOverview = lazy(
+  () => import("./Components/OriginPageComponents/OriginPageOverview"),
+);
+const AdvancePaymentsListOverview = lazy(
+  () => import("./Components/PaymentsComponents/AdvancePaymentsListOverview"),
+);
+const PaymentsListOverview = lazy(
+  () => import("./Components/PaymentsComponents/PaymentsListOverview"),
+);
+const ProductTypesPageOverview = lazy(
+  () => import("./Components/ProductTypesComponents/ProductTypesPageOverview"),
+);
+const ReelsPageOverview = lazy(
+  () => import("./Components/ReelsComponents/ReelsPageOverview"),
+);
+const ShopLocationsOverview = lazy(
+  () => import("./Components/ShopLocationComponents/ShopLocationsOverview"),
+);
+const FabricOverview = lazy(
+  () => import("./Components/FabricComponents/FabricOverview"),
+);
+const OccasionOverview = lazy(
+  () => import("./Components/OccasionComponents/OccasionOverview"),
+);
+const SmsDashboard = lazy(
+  () => import("./Components/SmsComponents/SmsDashboard"),
+);
+const SubCategoriesPageOverview = lazy(
+  () => import("./Components/SubCategoriesComponents/SubCategoriesOverview"),
+);
+const UnsuccessCartComponent = lazy(
+  () => import("./Components/UnsuccessComponents/UnsuccessCartComponent"),
+);
+const UnsuccessCheckoutComponent = lazy(
+  () => import("./Components/UnsuccessComponents/UnsuccessCheckoutComponent"),
+);
+const UnsuccessWishlistComponent = lazy(
+  () => import("./Components/UnsuccessComponents/UnsuccessWishlistComponent"),
+);
+const ChangePasswordOverview = lazy(
+  () => import("./Components/UserProfile/ChangePasswordOverview"),
+);
+const UserProfile = lazy(() => import("./Components/UserProfile/UserProfile"));
+const UsersOverview = lazy(() => import("./Components/Users/UsersOverview"));
+const AddOrEditHomepageContentPage = lazy(
+  () => import("./pages/AddOrEditHomepageContentPage"),
+);
+const AddOrEditOfferSectionPage = lazy(
+  () => import("./pages/AddOrEditHomePageOffers"),
+);
+const AffiliatePaymentDetailsPage = lazy(
+  () => import("./pages/AffiliatePaymentDetailsPage"),
+);
+const AffiliateUserDetailsPage = lazy(
+  () => import("./pages/AffiliateUserDetailsPage"),
+);
+const CreateOrEditBlogPage = lazy(() => import("./pages/CreateOrEditBlogPage"));
+const BlogAuthorsPage = lazy(() => import("./pages/BlogAuthorsPage"));
+const CreateOrEditLandingPage = lazy(
+  () => import("./pages/CreateOrEditLandingPage"),
+);
+const CreateOrEditProductPage = lazy(
+  () => import("./pages/CreateOrEditProductPage"),
+);
+const CustomerDetailsPage = lazy(() => import("./pages/CustomerDetailsPage"));
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const FraudCheckPage = lazy(() => import("./pages/FraudCheckPage"));
+const HomepageOfferSectionsPage = lazy(
+  () => import("./pages/HomepageOfferSectionsPage"),
+);
+const IncompleteOrdersPage = lazy(() => import("./pages/IncompleteOrdersPage"));
+const MediaCenterFilesOfSingleFolder = lazy(
+  () => import("./pages/MediaCenterFilesOfSingleFolder"),
+);
+const MediaCenterPage = lazy(() => import("./pages/MediaCenterPage"));
+const OrderComparisonReportPage = lazy(
+  () => import("./pages/OrderComparisonReportPage"),
+);
+const OrderDetailsPage = lazy(() => import("./pages/OrderDetailsPage"));
+const ProductReviewsPage = lazy(() => import("./pages/ProductReviewsPage"));
+const ProductSortingPage = lazy(() => import("./pages/ProductSortingPage"));
+const ProductsPage = lazy(() => import("./pages/ProductsPage"));
+const ProductWiseSalesReportPage = lazy(
+  () => import("./pages/ProductWiseSalesReportPage"),
+);
+const CouriersPage = lazy(() => import("./pages/CouriersPage"));
+const ReportsPage = lazy(() => import("./pages/ReportsPage"));
+const AdminSessionsPage = lazy(() => import("./pages/AdminSessionsPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const SingleProductSalesReportPage = lazy(
+  () => import("./pages/SingleProductSalesReportPage"),
+);
+
 function App() {
   return (
     <>
       <SocketNotificationToast />
       <Router>
         <Routes>
-          <Route path="/login" element={<LoginPageOverview />} />
+          <Route
+            path="/login"
+            element={
+              <Suspense fallback={null}>
+                <LoginPageOverview />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <Suspense fallback={null}>
+                <ForgotPasswordPage />
+              </Suspense>
+            }
+          />
           <Route path="/" element={<AdminLayout />}>
             <Route path="" element={<DashboardPage />} />
             <Route path="dashboard" element={<DashboardPage />} />
@@ -256,6 +372,7 @@ function App() {
               path="special-offers/edit/:id"
               element={<AddOrEditOfferSectionPage type="edit" />}
             />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
       </Router>

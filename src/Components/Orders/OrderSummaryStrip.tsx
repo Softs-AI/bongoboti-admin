@@ -1,18 +1,5 @@
+import { Skeleton, Tabs } from "@/Components/ui";
 import { AdminOrderListSummary } from "@/services/adminOrdersServices";
-
-const STATUS_TONE: Record<string, string> = {
-  Pending: "bg-amber-50 text-amber-700 ring-amber-200",
-  Confirmed: "bg-sky-50 text-sky-700 ring-sky-200",
-  Delivered: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  Completed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  Cancelled: "bg-rose-50 text-rose-700 ring-rose-200",
-  "Duplicate Order": "bg-rose-50 text-rose-700 ring-rose-200",
-  "Delivery Failed": "bg-violet-50 text-violet-700 ring-violet-200",
-  Refunded: "bg-violet-50 text-violet-700 ring-violet-200",
-  Return: "bg-violet-50 text-violet-700 ring-violet-200",
-  "Paid Return": "bg-violet-50 text-violet-700 ring-violet-200",
-};
-const DEFAULT_TONE = "bg-slate-50 text-slate-700 ring-slate-200";
 
 const compactTaka = (value: number) => {
   const n = Number(value || 0);
@@ -29,41 +16,39 @@ interface Props {
 }
 
 /**
- * One-line, horizontally scrollable status summary for the order list's
- * current filters. Clicking a chip filters the list to that status.
+ * Status tabs with the count and amount for the list's current filters.
+ * Choosing the active status again clears it.
  */
 const OrderSummaryStrip = ({ summary, activeStatus, onSelect }: Props) => {
   if (!summary) {
-    return <div className="mb-2 h-7 animate-pulse rounded-md bg-gray-100" />;
+    return (
+      <div className="mb-3 flex h-[37px] items-center gap-5 border-b border-line">
+        <Skeleton className="h-3.5 w-16" />
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-3.5 w-24" />
+      </div>
+    );
   }
 
   const total = summary.total;
-  const chip = (
-    key: string,
-    label: string,
-    count: number,
-    amount: number,
-    tone: string
-  ) => {
-    const active = (activeStatus || "") === key;
-    return (
-      <button
-        key={label}
-        type="button"
-        onClick={() => onSelect(active && key ? "" : key)}
-        title={`${label}: ${count.toLocaleString()} orders · ৳${Math.round(
-          amount
+  const tab = (value: string, label: string, count: number, amount: number) => ({
+    value,
+    label: (
+      <span
+        title={`${label}: ${count.toLocaleString()} orders, ৳${Math.round(
+          amount,
         ).toLocaleString()}`}
-        className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] ring-1 ring-inset transition ${tone} ${
-          active ? "font-semibold ring-2 ring-orange-500" : "hover:opacity-80"
-        }`}
       >
-        <span>{label}</span>
-        <span className="font-bold">{count.toLocaleString()}</span>
-        <span className="opacity-60">· {compactTaka(amount)}</span>
-      </button>
-    );
-  };
+        {label}{" "}
+        <span className="text-gray-900 tabular-nums">
+          {count.toLocaleString()}
+        </span>{" "}
+        <span className="text-xs font-normal text-gray-500 tabular-nums">
+          {compactTaka(amount)}
+        </span>
+      </span>
+    ),
+  });
 
   const percent = (count: number) =>
     total.count ? Math.round((count / total.count) * 100) : 0;
@@ -74,14 +59,24 @@ const OrderSummaryStrip = ({ summary, activeStatus, onSelect }: Props) => {
     .reduce((n, s) => n + s.count, 0);
 
   return (
-    <div className="mb-2 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:thin]">
-      {chip("", "All", total.count, total.amount, "bg-gray-900 text-white ring-gray-900")}
-      {summary.statuses.map((s) =>
-        chip(s.status, s.status || "Unknown", s.count, s.amount, STATUS_TONE[s.status] ?? DEFAULT_TONE)
-      )}
-      <span className="ml-1 shrink-0 text-[11px] text-gray-500">
-        Delivered {percent(delivered)}% · Cancelled {percent(cancelled)}%
-      </span>
+    <div className="mb-3 flex items-end border-b border-line">
+      <Tabs
+        label="Order status"
+        className="min-w-0 flex-1 border-b-0! [scrollbar-width:none]"
+        value={activeStatus || ""}
+        onChange={(status) =>
+          onSelect(status && status === activeStatus ? "" : status)
+        }
+        options={[
+          tab("", "All", total.count, total.amount),
+          ...summary.statuses.map((s) =>
+            tab(s.status, s.status || "Unknown", s.count, s.amount),
+          ),
+        ]}
+      />
+      <p className="hidden shrink-0 py-2.5 pl-6 text-xs text-gray-500 tabular-nums lg:block">
+        {percent(delivered)}% delivered, {percent(cancelled)}% cancelled
+      </p>
     </div>
   );
 };

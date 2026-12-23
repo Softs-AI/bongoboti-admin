@@ -2,6 +2,7 @@ import JoditEditor from "jodit-react";
 import { useMemo, useRef } from "react";
 import { FormikProps } from "formik";
 import * as Yup from "yup";
+import { fieldLabelClass } from "./formFieldStyles";
 
 interface Props {
   value: string;
@@ -70,17 +71,19 @@ const CustomTextEditorTwo = ({
   const config = useMemo(
     () => ({
       readonly: false,
-      placeholder: placeholder || "Start typings...",
+      placeholder: placeholder || "Start typing…",
     }),
     [placeholder]
   );
 
   return (
-    <div>
-      <h2 className="mb-2 font-bold">
-        {label}
-        {fieldIsRequired && <span className="text-red-500 ml-1">*</span>}
-      </h2>
+    <div className="[&_.jodit-container]:!rounded-md [&_.jodit-container]:!border-gray-300">
+      {label ? (
+        <p className={fieldLabelClass}>
+          {label}
+          {fieldIsRequired ? <span className="text-red-600">*</span> : null}
+        </p>
+      ) : null}
       <JoditEditor
         ref={editor}
         value={value}

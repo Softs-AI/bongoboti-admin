@@ -1,8 +1,29 @@
-import CustomDropdown from "@/Components/ReusableComponents/CustomDropdown/CustomDropdown";
-import CustomPagination from "@/Components/ReusableComponents/PaginationComponent/CustomPagination";
-import ReusableFilterInput from "@/Components/ReusableComponents/ReusableFilterInput/ReusableFilterInput";
-import SpinnerLoader from "@/Components/ReusableComponents/SpinnerLoader/SpinnerLoader";
+import {
+  AdminListFooter,
+  AdminTable,
+  AdminTableWrap,
+  adminListPageClass,
+  adminRowClass,
+  adminTd,
+  adminTdRight,
+  adminTh,
+  adminThRight,
+} from "@/Components/ReusableComponents/AdminTable/AdminTable";
+import {
+  SearchField,
+  SelectField,
+} from "@/Components/ReusableComponents/FilterControls/FilterControls";
 import StatusViewer from "@/Components/ReusableComponents/StatusViewer";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  PageHeader,
+  TableSkeleton,
+  Tabs,
+  Toolbar,
+} from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import {
   deleteAdvancePaymentApi,
@@ -13,10 +34,10 @@ import {
 } from "@/services/adminAdvancePaymentsServices";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
-import { BiTrash } from "react-icons/bi";
-import { FaCheck, FaTimes } from "react-icons/fa";
+import { FiCreditCard, FiTrash2 } from "react-icons/fi";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { dialogOptions, escapeHtml } from "../utils/commonModal";
 
 /**
  * Review queue for advance bKash/Nagad payments customers report themselves.
@@ -53,10 +74,6 @@ const STATEMENT_LABEL: Record<string, string> = {
   bank: "Bank transfer",
 };
 
-const th =
-  "sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold";
-const td = "border border-gray-300 p-1 text-center text-xs font-normal";
-
 const formatDateTime = (value: string) => {
   const date = new Date(value);
   return (
@@ -66,11 +83,12 @@ const formatDateTime = (value: string) => {
         month: "short",
         year: "numeric",
       }).format(date)}
-      <br />
-      {new Intl.DateTimeFormat("en-US", {
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(date)}
+      <span className="block text-xs text-gray-500">
+        {new Intl.DateTimeFormat("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(date)}
+      </span>
     </>
   );
 };
@@ -96,7 +114,7 @@ const AdvancePaymentsListOverview = () => {
     paymentMethod,
   });
 
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: true,
   });
 
@@ -138,28 +156,25 @@ const AdvancePaymentsListOverview = () => {
 
   const handleConfirm = (payment: SingleAdvancePayment) => {
     Swal.fire({
+      ...dialogOptions(),
       title: "Confirm this payment?",
       html: `<div style="text-align:left;font-size:13px">
-        <div><b>TrxID:</b> ${payment.transactionId}</div>
-        <div><b>Amount:</b> ৳${payment.amount}</div>
-        <div><b>From:</b> ${payment.accountNumber} (${
-          METHOD_LABEL[payment.paymentMethod] ?? payment.paymentMethod
-        })</div>
-        <div><b>Order:</b> ${payment.orderId}</div>
+        <div><b>TrxID:</b> ${escapeHtml(payment.transactionId)}</div>
+        <div><b>Amount:</b> ৳${escapeHtml(payment.amount)}</div>
+        <div><b>From:</b> ${escapeHtml(payment.accountNumber)} (${escapeHtml(
+          METHOD_LABEL[payment.paymentMethod] ?? payment.paymentMethod,
+        )})</div>
+        <div><b>Order:</b> ${escapeHtml(payment.orderId)}</div>
         <hr style="margin:8px 0" />
         <div>Check this transaction in your ${
           STATEMENT_LABEL[payment.paymentMethod] ?? "account"
-        } statement first. Confirming adds ৳${
-          payment.amount
-        } to the order's paid amount.</div>
+        } statement first. Confirming adds ৳${escapeHtml(
+          payment.amount,
+        )} to the order's paid amount.</div>
       </div>`,
-      icon: "question",
       input: "text",
       inputLabel: "Note (optional)",
-      showCancelButton: true,
-      confirmButtonColor: "#3085d6",
-      cancelButtonColor: "#d33",
-      confirmButtonText: "Yes, confirm payment",
+      confirmButtonText: "Confirm payment",
     }).then((result) => {
       if (!result.isConfirmed) return;
       toast.promise(
@@ -180,19 +195,16 @@ const AdvancePaymentsListOverview = () => {
 
   const handleReject = (payment: SingleAdvancePayment) => {
     Swal.fire({
+      ...dialogOptions(true),
       title: "Reject this payment?",
       text:
         payment.status === "confirmed"
           ? `This payment is currently confirmed. Rejecting it removes ৳${payment.amount} from the order's paid amount.`
           : "Tell the customer why, so support can explain it if they call.",
-      icon: "warning",
       input: "text",
       inputLabel: "Reason",
       inputPlaceholder: "e.g. TrxID not found in statement",
-      showCancelButton: true,
-      confirmButtonColor: "#d33",
-      cancelButtonColor: "#3085d6",
-      confirmButtonText: "Yes, reject",
+      confirmButtonText: "Reject payment",
       inputValidator: (value) =>
         value?.trim() ? undefined : "Please give a reason",
     }).then((result) => {
@@ -215,13 +227,10 @@ const AdvancePaymentsListOverview = () => {
 
   const handleDelete = (payment: SingleAdvancePayment) => {
     Swal.fire({
+      ...dialogOptions(true),
       title: "Delete this submission?",
-      text: "You won't be able to revert this!",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#3085d6",
-      cancelButtonColor: "#d33",
-      confirmButtonText: "Yes, delete it!",
+      text: "This can't be undone.",
+      confirmButtonText: "Delete",
     }).then((result) => {
       if (!result.isConfirmed) return;
       toast.promise(
@@ -239,242 +248,213 @@ const AdvancePaymentsListOverview = () => {
   const counts = data?.counts;
 
   return (
-    <div>
-      <div className="mb-2 flex flex-wrap items-center gap-3">
-        {/* Status tabs, with the queue depth on each so "what is waiting on me"
-            is answered without opening the dropdown. */}
-        <div className="flex flex-wrap gap-1">
-          {[{ label: "All", value: "" }, ...STATUS_FILTERS].map((tab) => {
-            const isActive = status === tab.value;
-            const count =
+    <div className={`${adminListPageClass} max-lg:h-auto`}>
+      <PageHeader
+        title="Advance payments"
+        count={data?.totalCount}
+        description="Customers report these themselves. Match the transaction ID in your statement before confirming."
+      />
+
+      {/* Queue depth on each tab, so what is waiting shows at a glance. */}
+      <Tabs
+        label="Status"
+        className="mb-3"
+        value={status}
+        options={[{ label: "All", value: "" }, ...STATUS_FILTERS].map(
+          (tab) => ({
+            ...tab,
+            count:
               tab.value && counts
                 ? counts[tab.value as AdvancePaymentStatus]
-                : undefined;
-            return (
-              <button
-                key={tab.value || "all"}
-                type="button"
-                onClick={() => handleFilter(tab.value, "status")}
-                className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
-                  isActive
-                    ? "border-primary bg-primary text-white"
-                    : "border-gray-300 bg-white text-gray-700 hover:border-gray-500"
-                }`}
-              >
-                {tab.label}
-                {count !== undefined ? ` (${count})` : ""}
-              </button>
-            );
-          })}
-        </div>
+                : undefined,
+          }),
+        )}
+        onChange={(value) => handleFilter(value, "status")}
+      />
 
-        <div className="w-[150px]">
-          <ReusableFilterInput
-            previousValue={orderId}
-            handleClick={(value: string) => handleFilter(value, "orderId")}
-            placeholder="Order Id"
-          />
-        </div>
-        <div className="w-[150px]">
-          <ReusableFilterInput
-            previousValue={phoneNumber}
-            handleClick={(value: string) => handleFilter(value, "phoneNumber")}
-            placeholder="Mobile Number"
-          />
-        </div>
-        <div className="w-[150px]">
-          <ReusableFilterInput
-            previousValue={transactionId}
-            handleClick={(value: string) =>
-              handleFilter(value, "transactionId")
-            }
-            placeholder="Transaction Id"
-          />
-        </div>
-        <CustomDropdown
-          options={METHOD_FILTERS}
-          selectedValue={paymentMethod}
-          onSelect={(value: string) => handleFilter(value, "paymentMethod")}
-          width="160px"
-          placeholder="select method"
+      <Toolbar>
+        <SearchField
+          placeholder="Transaction ID"
+          value={transactionId}
+          onSubmit={(value) => handleFilter(value, "transactionId")}
+          className="w-full sm:w-48"
         />
-      </div>
+        <SearchField
+          placeholder="Mobile number"
+          value={phoneNumber}
+          onSubmit={(value) => handleFilter(value, "phoneNumber")}
+          className="w-full sm:w-44"
+        />
+        <SearchField
+          placeholder="Order ID"
+          value={orderId}
+          onSubmit={(value) => handleFilter(value, "orderId")}
+          className="w-full sm:w-40"
+        />
+        <SelectField
+          allLabel="All methods"
+          value={paymentMethod}
+          options={METHOD_FILTERS}
+          onChange={(value) => handleFilter(value, "paymentMethod")}
+          className="w-full sm:w-40"
+        />
+      </Toolbar>
 
-      {!isLoading ? (
-        <>
-          <div className="h-[67vh] overflow-auto xl:h-[69vh] 2xl:h-[81vh]">
-            <table className="relative w-full border border-black">
-              <thead className="mt-[-1px] bg-gray-100">
-                <tr>
-                  <th className={th}>No</th>
-                  <th className={th}>Submitted</th>
-                  <th className={th}>Order Id</th>
-                  <th className={th}>Customer</th>
-                  <th className={th}>Method</th>
-                  <th className={th}>Paid From</th>
-                  <th className={th}>Transaction ID</th>
-                  <th className={th}>Amount</th>
-                  <th className={th}>Order Total / Paid / Due</th>
-                  <th className={th}>Status</th>
-                  <th className={th}>Reviewed</th>
-                  <th className={th}>Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y bg-slate-200">
-                {data?.results?.map(
-                  (payment: SingleAdvancePayment, index: number) => (
-                    <tr className="bg-gray-50" key={payment._id}>
-                      <td className={td}>
-                        {(Number(page) - 1) * PAGE_SIZE + index + 1}
-                      </td>
-                      <td className={`${td} w-[90px]`}>
-                        {formatDateTime(payment.createdAt)}
-                      </td>
-                      <td className={td}>
-                        {payment.order?._id ? (
-                          <Link
-                            to={ROUTES.ORDERS.VIEW(payment.order._id)}
-                            className="font-semibold text-blue-600 hover:underline"
-                          >
-                            {payment.orderId}
-                          </Link>
-                        ) : (
-                          payment.orderId
-                        )}
-                      </td>
-                      <td className={td}>
-                        {payment.customerName}
-                        <br />
-                        <span className="text-gray-500">
-                          {payment.customerPhone}
-                        </span>
-                      </td>
-                      <td className={td}>
-                        {METHOD_LABEL[payment.paymentMethod] ??
-                          payment.paymentMethod}
-                      </td>
-                      <td className={`${td} font-mono`}>
-                        {payment.accountNumber}
-                      </td>
-                      <td className={`${td} font-mono font-semibold`}>
+      <AdminTableWrap>
+        {isLoading ? (
+          <TableSkeleton />
+        ) : isError ? (
+          <ErrorState
+            message="Advance payments could not be loaded."
+            onRetry={() => refetch()}
+          />
+        ) : data?.results?.length ? (
+          <AdminTable minWidth="min-w-[1120px]">
+            <thead>
+              <tr>
+                <th className={`${adminThRight} w-12`}>No.</th>
+                <th className={adminTh}>Transaction</th>
+                <th className={adminThRight}>Amount (৳)</th>
+                <th className={adminTh}>Order</th>
+                <th className={adminTh}>Customer</th>
+                <th className={adminThRight}>Order total (৳)</th>
+                <th className={adminTh}>Submitted</th>
+                <th className={adminTh}>Status</th>
+                <th className={adminThRight}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.results.map(
+                (payment: SingleAdvancePayment, index: number) => (
+                  <tr className={adminRowClass(index)} key={payment._id}>
+                    <td className={`${adminTdRight} text-xs! text-gray-500!`}>
+                      {(Number(page) - 1) * PAGE_SIZE + index + 1}
+                    </td>
+                    <td className={adminTd}>
+                      <p className="font-medium break-all text-gray-900">
                         {payment.transactionId}
-                      </td>
-                      <td className={`${td} font-semibold`}>
-                        ৳{payment.amount}
-                      </td>
-                      <td className={td}>
-                        {payment.order ? (
-                          <>
-                            ৳{payment.order.totalAmount} / ৳
-                            {payment.order.paidAmount ?? 0} /{" "}
-                            <span className="font-semibold text-red-600">
-                              ৳{payment.order.dueAmount ?? 0}
+                      </p>
+                      <p className="text-xs text-gray-500 tabular-nums">
+                        {METHOD_LABEL[payment.paymentMethod] ??
+                          payment.paymentMethod}{" "}
+                        from {payment.accountNumber}
+                      </p>
+                    </td>
+                    <td
+                      className={`${adminTdRight} font-semibold text-gray-900!`}
+                    >
+                      {payment.amount?.toLocaleString()}
+                    </td>
+                    <td className={`${adminTd} whitespace-nowrap tabular-nums`}>
+                      {payment.order?._id ? (
+                        <Link
+                          to={ROUTES.ORDERS.VIEW(payment.order._id)}
+                          className="font-medium text-gray-900 underline decoration-gray-300 underline-offset-4 hover:text-brand-600"
+                        >
+                          {payment.orderId}
+                        </Link>
+                      ) : (
+                        payment.orderId
+                      )}
+                    </td>
+                    <td className={adminTd}>
+                      <p className="text-gray-900">{payment.customerName}</p>
+                      <p className="text-xs text-gray-500 tabular-nums">
+                        {payment.customerPhone}
+                      </p>
+                    </td>
+                    <td className={`${adminTdRight} whitespace-nowrap`}>
+                      {payment.order ? (
+                        <>
+                          <p className="text-gray-900">
+                            {payment.order.totalAmount}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            Paid {payment.order.paidAmount ?? 0}, due{" "}
+                            <span
+                              className={
+                                (payment.order.dueAmount ?? 0) > 0
+                                  ? "text-red-700"
+                                  : ""
+                              }
+                            >
+                              {payment.order.dueAmount ?? 0}
                             </span>
-                          </>
-                        ) : (
-                          "-"
-                        )}
-                      </td>
-                      <td className={td}>
-                        <StatusViewer status={payment.status} />
-                      </td>
-                      <td className={td}>
-                        {payment.reviewedByName ? (
-                          <>
-                            {payment.reviewedByName}
-                            {payment.reviewNote ? (
-                              <>
-                                <br />
-                                <span
-                                  className="text-gray-500"
-                                  title={payment.reviewNote}
-                                >
-                                  {payment.reviewNote.length > 24
-                                    ? `${payment.reviewNote.slice(0, 24)}…`
-                                    : payment.reviewNote}
-                                </span>
-                              </>
-                            ) : null}
-                          </>
-                        ) : (
-                          "-"
-                        )}
-                      </td>
-                      <td className={td}>
-                        <div className="flex items-center justify-center gap-1">
-                          {payment.status !== "confirmed" ? (
-                            <button
-                              type="button"
-                              title="Confirm payment"
-                              onClick={() => handleConfirm(payment)}
-                              className="rounded bg-green-600 p-1.5 text-white transition hover:bg-green-700"
-                            >
-                              <FaCheck size={11} />
-                            </button>
-                          ) : null}
-                          {payment.status !== "rejected" ? (
-                            <button
-                              type="button"
-                              title="Reject payment"
-                              onClick={() => handleReject(payment)}
-                              className="rounded bg-red-600 p-1.5 text-white transition hover:bg-red-700"
-                            >
-                              <FaTimes size={11} />
-                            </button>
-                          ) : null}
-                          {payment.status !== "confirmed" ? (
-                            <button
-                              type="button"
-                              title="Delete submission"
-                              onClick={() => handleDelete(payment)}
-                              className="rounded bg-gray-600 p-1.5 text-white transition hover:bg-gray-700"
-                            >
-                              <BiTrash size={11} />
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  ),
-                )}
-              </tbody>
-            </table>
-
-            {!data?.results?.length ? (
-              <p className="py-10 text-center text-sm text-gray-500">
-                No advance payment submissions found.
-              </p>
-            ) : null}
-          </div>
-
-          <div className="grid w-full grid-cols-12 items-center">
-            <div className="col-span-2">
-              {data?.totalCount ? (
-                <span className="text-xs">
-                  Showing {(Number(page) - 1) * PAGE_SIZE + 1}-
-                  {Number(page) * PAGE_SIZE < data.totalCount
-                    ? Number(page) * PAGE_SIZE
-                    : data.totalCount}{" "}
-                  out of {data.totalCount}
-                </span>
-              ) : (
-                ""
+                          </p>
+                        </>
+                      ) : (
+                        <span className="text-xs text-gray-500">No order</span>
+                      )}
+                    </td>
+                    <td className={`${adminTd} whitespace-nowrap`}>
+                      {formatDateTime(payment.createdAt)}
+                    </td>
+                    <td className={`${adminTd} max-w-52`}>
+                      <StatusViewer status={payment.status} />
+                      {payment.reviewedByName ? (
+                        <p
+                          className="mt-1 line-clamp-2 text-xs text-gray-500"
+                          title={payment.reviewNote || undefined}
+                        >
+                          By {payment.reviewedByName}
+                          {payment.reviewNote ? `: ${payment.reviewNote}` : ""}
+                        </p>
+                      ) : null}
+                    </td>
+                    <td className={`${adminTd} text-right!`}>
+                      <div className="flex items-center justify-end gap-1">
+                        {payment.status !== "confirmed" ? (
+                          <Button
+                            size="sm"
+                            title="Confirm payment"
+                            onClick={() => handleConfirm(payment)}
+                          >
+                            Confirm
+                          </Button>
+                        ) : null}
+                        {payment.status !== "rejected" ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            title="Reject payment"
+                            onClick={() => handleReject(payment)}
+                          >
+                            Reject
+                          </Button>
+                        ) : null}
+                        {payment.status !== "confirmed" ? (
+                          <IconButton
+                            label="Delete submission"
+                            tone="danger"
+                            onClick={() => handleDelete(payment)}
+                          >
+                            <FiTrash2 className="size-3.5" />
+                          </IconButton>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                ),
               )}
-            </div>
-            <div className="col-span-10">
-              <CustomPagination
-                currentPage={Number(page)}
-                totalPages={data?.totalPage ? data.totalPage : 1}
-                handlePageChange={(value: number) =>
-                  handleFilter(value.toString(), "page")
-                }
-              />
-            </div>
-          </div>
-        </>
-      ) : (
-        <SpinnerLoader />
-      )}
+            </tbody>
+          </AdminTable>
+        ) : (
+          <EmptyState
+            icon={<FiCreditCard />}
+            title="No advance payments found"
+            message="Payments that customers report for their orders appear here for review."
+          />
+        )}
+      </AdminTableWrap>
+
+      <AdminListFooter
+        totalCount={data?.totalCount ?? 0}
+        page={Number(page)}
+        pageSize={PAGE_SIZE}
+        totalPages={data?.totalPage ? data.totalPage : 1}
+        onPageChange={(value: number) => handleFilter(value.toString(), "page")}
+        emptyLabel="No submissions"
+      />
     </div>
   );
 };

@@ -3,7 +3,11 @@ import { sendOrderToPosApi } from "@/services/adminOrdersServices";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { FiAlertTriangle, FiMapPin, FiMessageSquare, FiPhone, FiSend, FiUser, FiX } from "react-icons/fi";
+import AdminFormModal, {
+  FormSection,
+} from "@/Components/ReusableComponents/AdminFormModal";
+import { Badge, Button } from "@/Components/ui";
+import { FiAlertTriangle, FiSend } from "react-icons/fi";
 
 interface Props {
   orderDetails: AdminSingleOrderDetails;
@@ -54,169 +58,141 @@ const OrderSentToPosModal = ({ orderDetails: order, handleClose }: Props) => {
     );
 
   return (
-    <div className="flex max-h-[90vh] w-[min(760px,94vw)] flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
-      {/* header */}
-      <header className="flex items-start justify-between gap-4 border-b border-gray-100 px-6 py-4">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900">Send order to POS</h2>
-          <p className="mt-0.5 text-sm text-gray-500">
-            <span className="font-semibold text-gray-700">{order?.orderId}</span> · {products.length} item
-            {products.length === 1 ? "" : "s"}, {pcs} pcs · {order?.paymentMethod || "—"}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleClose}
-          className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
-          aria-label="Close"
-        >
-          <FiX className="text-lg" />
-        </button>
-      </header>
+    <AdminFormModal
+      title="Send order to POS"
+      subtitle={`${order?.orderId}, ${products.length} item${
+        products.length === 1 ? "" : "s"
+      }, ${pcs} pcs, ${order?.paymentMethod || "payment not set"}`}
+      maxWidth="max-w-2xl"
+      onClose={handleClose}
+      footer={
+        <>
+          <Button onClick={handleClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            icon={<FiSend aria-hidden />}
+            onClick={send}
+            loading={isLoading}
+          >
+            {isLoading ? "Sending..." : alreadySent ? "Send again" : "Send to POS"}
+          </Button>
+        </>
+      }
+    >
+      {alreadySent ? (
+        <p className="flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+          <FiAlertTriangle aria-hidden className="mt-0.5 shrink-0" />
+          <span>
+            This order is already in the POS
+            {order?.posOrderSerialNo ? ` (#${order.posOrderSerialNo})` : ""}.
+            Sending it again may create a duplicate.
+          </span>
+        </p>
+      ) : null}
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-        {alreadySent ? (
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            <FiAlertTriangle className="mt-0.5 shrink-0" />
-            <p>
-              This order is already in the POS{order?.posOrderSerialNo ? ` (#${order.posOrderSerialNo})` : ""}. Sending it again
-              may create a duplicate.
-            </p>
+      <FormSection title="Customer">
+        <dl className="space-y-1.5 text-sm">
+          <Detail label="Name" value={order?.name} />
+          <Detail label="Phone" value={order?.phoneNumber} />
+          <Detail label="Address" value={address} />
+          {note ? <Detail label="Note" value={note} /> : null}
+        </dl>
+      </FormSection>
+
+      <FormSection title="Items">
+        <ul className="m-0 list-none divide-y divide-line">
+          {products.map((p, i) => {
+            const unit = Number(p.discountPrice) || Number(p.price) || 0;
+            return (
+              <li
+                key={`${p._id ?? p.productId}-${i}`}
+                className="mb-0 flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+              >
+                <span className="block size-10 shrink-0 overflow-hidden rounded-md border border-line bg-gray-50">
+                  {p.image || p.mainImageUrl ? (
+                    <img
+                      src={imageUrl(p.image || p.mainImageUrl)}
+                      alt=""
+                      className="size-full object-contain"
+                    />
+                  ) : null}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-gray-900">
+                    {p.name}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {[p.brand, p.size].filter(Boolean).join(", ")}
+                    {p.isPreOrder ? (
+                      <Badge tone="info" className="ml-1.5">
+                        Pre-order
+                      </Badge>
+                    ) : null}
+                  </p>
+                </div>
+                <p className="text-right text-sm font-medium text-gray-900 tabular-nums">
+                  {taka(unit * p.quantity)}
+                  <span className="block text-xs font-normal text-gray-500">
+                    {p.quantity} × {taka(unit)}
+                  </span>
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </FormSection>
+
+      <FormSection title="Payment">
+        <dl className="space-y-1.5 text-sm">
+          <Line label="Products" value={taka(productTotal)} />
+          <Line label="Delivery" value={`+${taka(delivery)}`} />
+          {totalDiscount > 0 ? (
+            <Line
+              label={`Discounts${
+                adminDiscount > 0
+                  ? ` (including admin ${taka(adminDiscount)})`
+                  : ""
+              }`}
+              value={`−${taka(totalDiscount)}`}
+            />
+          ) : null}
+          <Line label="Total" value={taka(order?.totalAmount)} strong />
+          <Line label="Paid" value={taka(order?.paidAmount)} />
+          <div className="flex items-baseline justify-between gap-4 border-t border-line pt-2.5 font-semibold text-gray-900">
+            <dt>Cash to collect</dt>
+            <dd className="text-lg tabular-nums">{taka(order?.dueAmount)}</dd>
           </div>
-        ) : null}
-
-        <div className="grid gap-4 md:grid-cols-[1fr_260px]">
-          {/* left: customer + items */}
-          <div className="space-y-4">
-            <section className="rounded-xl border border-gray-200 p-4">
-              <h3 className="mb-3 text-[11px] font-semibold tracking-wide text-gray-400 uppercase">Customer</h3>
-              <ul className="space-y-2.5 text-sm">
-                <li className="flex items-center gap-2.5">
-                  <FiUser className="shrink-0 text-gray-400" />
-                  <span className="font-medium text-gray-900">{order?.name || "—"}</span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <FiPhone className="shrink-0 text-gray-400" />
-                  <span className="text-gray-700 tabular-nums">{order?.phoneNumber || "—"}</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <FiMapPin className="mt-0.5 shrink-0 text-gray-400" />
-                  <span className="whitespace-pre-line text-gray-700">{address || "—"}</span>
-                </li>
-                {note ? (
-                  <li className="flex items-start gap-2.5 rounded-lg bg-amber-50 px-2.5 py-2 text-amber-900">
-                    <FiMessageSquare className="mt-0.5 shrink-0 text-amber-500" />
-                    <span>{note}</span>
-                  </li>
-                ) : null}
-              </ul>
-            </section>
-
-            <section className="rounded-xl border border-gray-200">
-              <h3 className="border-b border-gray-100 px-4 py-2.5 text-[11px] font-semibold tracking-wide text-gray-400 uppercase">
-                Items
-              </h3>
-              <ul className="divide-y divide-gray-100">
-                {products.map((p, i) => {
-                  const unit = Number(p.discountPrice) || Number(p.price) || 0;
-                  return (
-                    <li key={`${p._id ?? p.productId}-${i}`} className="flex items-center gap-3 px-4 py-2.5">
-                      <span className="block h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-gray-100 bg-gray-50">
-                        {p.image || p.mainImageUrl ? (
-                          <img src={imageUrl(p.image || p.mainImageUrl)} alt="" className="h-full w-full object-contain" />
-                        ) : null}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-gray-800">{p.name}</p>
-                        <p className="text-xs text-gray-500">
-                          {[p.brand, p.size].filter(Boolean).join(" · ")}
-                          {p.isPreOrder ? <span className="ml-1.5 font-semibold text-amber-600">Pre-order</span> : null}
-                        </p>
-                      </div>
-                      <span className="text-xs text-gray-500 tabular-nums">
-                        {p.quantity} × {taka(unit)}
-                      </span>
-                      <span className="w-16 text-right text-sm font-semibold text-gray-900 tabular-nums">
-                        {taka(unit * p.quantity)}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          </div>
-
-          {/* right: amounts */}
-          <section className="h-fit rounded-xl bg-[#faf5f6] p-4 ring-1 ring-[#eddadf]">
-            <h3 className="mb-3 text-[11px] font-semibold tracking-wide text-[#8a1538] uppercase">Payment</h3>
-            <dl className="space-y-2 text-sm">
-              <Line label="Products" value={taka(productTotal)} />
-              <Line label="Delivery" value={`+ ${taka(delivery)}`} />
-              {totalDiscount > 0 ? (
-                <Line
-                  label="Discounts"
-                  value={`− ${taka(totalDiscount)}`}
-                  tone="text-emerald-700"
-                  hint={adminDiscount > 0 ? `incl. admin ${taka(adminDiscount)}` : undefined}
-                />
-              ) : null}
-              <div className="border-t border-[#eddadf] pt-2">
-                <Line label="Total" value={taka(order?.totalAmount)} strong />
-              </div>
-              <Line label="Paid" value={taka(order?.paidAmount)} />
-            </dl>
-            <div className="mt-4 rounded-lg bg-white px-3 py-2.5 ring-1 ring-[#eddadf]">
-              <p className="text-[11px] font-medium text-gray-500">Cash to collect</p>
-              <p className={`text-xl font-bold tabular-nums ${order?.dueAmount > 0 ? "text-gray-900" : "text-emerald-600"}`}>
-                {taka(order?.dueAmount)}
-              </p>
-            </div>
-          </section>
-        </div>
-      </div>
-
-      {/* footer */}
-      <footer className="flex items-center justify-end gap-2 border-t border-gray-100 bg-gray-50/60 px-6 py-3">
-        <button
-          type="button"
-          onClick={handleClose}
-          className="h-10 rounded-lg px-4 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={send}
-          disabled={isLoading}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#8a1538] px-5 text-sm font-semibold text-white transition hover:bg-[#6b1030] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <FiSend />
-          {isLoading ? "Sending…" : alreadySent ? "Send again" : "Send to POS"}
-        </button>
-      </footer>
-    </div>
+        </dl>
+      </FormSection>
+    </AdminFormModal>
   );
 };
+
+const Detail = ({ label, value }: { label: string; value?: string }) => (
+  <div className="flex gap-4">
+    <dt className="w-16 shrink-0 text-gray-500">{label}</dt>
+    <dd className="min-w-0 break-words whitespace-pre-line text-gray-900">
+      {value || "Not given"}
+    </dd>
+  </div>
+);
 
 const Line = ({
   label,
   value,
   strong,
-  tone,
-  hint,
 }: {
   label: string;
   value: string;
   strong?: boolean;
-  tone?: string;
-  hint?: string;
 }) => (
-  <div>
-    <div className="flex justify-between gap-3">
-      <dt className={strong ? "font-semibold text-gray-900" : "text-gray-500"}>{label}</dt>
-      <dd className={`tabular-nums ${strong ? "text-base font-bold text-gray-900" : tone ?? "text-gray-800"}`}>{value}</dd>
-    </div>
-    {hint ? <p className="text-right text-[11px] text-gray-400">{hint}</p> : null}
+  <div
+    className={`flex justify-between gap-4 ${
+      strong ? "font-semibold text-gray-900" : "text-gray-700"
+    }`}
+  >
+    <dt>{label}</dt>
+    <dd className="tabular-nums">{value}</dd>
   </div>
 );
 

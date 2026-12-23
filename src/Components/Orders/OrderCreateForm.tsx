@@ -3,6 +3,7 @@ import {
   SingleIncompleteOrderDetails,
 } from "@/Types/adminOrdersTypes";
 import { AdminSingleProductType } from "@/Types/adminProductsTypes";
+import { ROUTES } from "@/Routes";
 import { createNewOrderWithoutUserApi } from "@/services/adminOrdersServices";
 import { getAdminProductListApi } from "@/services/adminProductsServices";
 import { getAdminSingleUserDetailsByMobileApi } from "@/services/adminUsersServices";
@@ -12,13 +13,7 @@ import { ReactNode, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
   FiCheckCircle,
-  FiCreditCard,
-  FiFileText,
-  FiPackage,
   FiSearch,
-  FiShoppingBag,
-  FiTruck,
-  FiUser,
   FiX,
 } from "react-icons/fi";
 import * as Yup from "yup";
@@ -27,7 +22,14 @@ import {
   fieldLabelClass,
   getFieldClass,
 } from "../ReusableComponents/formFieldStyles";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import {
+  Button,
+  IconButton,
+  PageHeader,
+  Panel,
+  Segmented,
+  TableSkeleton,
+} from "../ui";
 import { deleteModal } from "../utils/commonModal";
 import ProductListToSelectForOrder from "./ProductListToSelectForOrder";
 import SelectedProductsForOrder, {
@@ -43,11 +45,11 @@ import SelectedProductsForOrder, {
 const DELIVERY_OPTIONS = [
   { value: "inside dhaka", label: "Inside Dhaka", charge: 80 },
   { value: "outside dhaka", label: "Outside Dhaka", charge: 150 },
-  { value: "free", label: "Free Delivery", charge: 0 },
+  { value: "free", label: "Free delivery", charge: 0 },
 ];
 
 const PAYMENT_OPTIONS = [
-  { value: "COD", label: "Cash on Delivery", hint: "Collect at the door" },
+  { value: "COD", label: "Cash on delivery", hint: "Collect at the door" },
   { value: "BKASH", label: "bKash", hint: "Paid online" },
 ];
 
@@ -318,64 +320,48 @@ const OrderCreateForm = ({
 
   const selectedIds = selectedProducts.map((product) => product._id);
   const isModal = variant === "modal";
+  const description = initialOrder
+    ? "Review the customer and cart, then place the order."
+    : "Fill in the customer, add products and place the order.";
 
   return (
     <div
       className={
         isModal
-          ? "flex h-[94vh] w-[96vw] max-w-[1440px] flex-col overflow-hidden rounded-2xl bg-gray-50 text-left shadow-2xl"
+          ? "flex h-[94dvh] w-[96vw] max-w-[1440px] flex-col overflow-hidden rounded-2xl bg-canvas text-left"
           : "w-full"
       }
     >
-      {/* header */}
-      <div
-        className={`flex items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-3 sm:px-6 ${
-          isModal ? "" : "mb-4 rounded-xl border"
-        }`}
-      >
-        <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold text-gray-900 sm:text-xl">
-            {title}
-          </h2>
-          <p className="text-xs text-gray-500">
-            {initialOrder
-              ? "Review the customer and cart, then place the order"
-              : "Fill in the customer, add products and place the order"}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => formik.handleSubmit()}
-            disabled={!canPlaceOrder}
-            className="hidden items-center gap-2 rounded-lg bg-[#8a1538] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#881733] disabled:cursor-not-allowed disabled:bg-gray-300 sm:inline-flex"
-          >
-            <FiCheckCircle />
-            {isPlacing ? "Placing..." : `Place Order · ${money(total)}`}
-          </button>
+      {isModal ? (
+        <header className="flex items-start justify-between gap-4 border-b border-line bg-surface py-3 pr-3 pl-5">
+          <div className="min-w-0 py-1">
+            <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+            <p className="text-xs text-gray-500">{description}</p>
+          </div>
           {handleClose ? (
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label="Close"
-              className="flex size-9 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-            >
-              <FiX />
-            </button>
+            <IconButton label="Close" onClick={handleClose}>
+              <FiX className="size-4" />
+            </IconButton>
           ) : null}
-        </div>
-      </div>
+        </header>
+      ) : (
+        <PageHeader
+          title={title}
+          description={description}
+          back={{ to: ROUTES.ORDERS.HOME, label: "Orders" }}
+        />
+      )}
 
       {/* body */}
       <div
         className={
-          isModal ? "flex-1 overflow-y-auto px-3 py-4 sm:px-6" : "pb-24 sm:pb-0"
+          isModal ? "flex-1 overflow-y-auto p-4 sm:p-5" : "pb-20 sm:pb-0"
         }
       >
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
           {/* left column */}
           <div className="min-w-0 space-y-4">
-            <Section icon={<FiUser />} title="Customer">
+            <Panel title="Customer">
               <form
                 onSubmit={formik.handleSubmit}
                 className="grid grid-cols-1 gap-4 md:grid-cols-2"
@@ -399,9 +385,9 @@ const OrderCreateForm = ({
                     )}
                   />
                   {lookupCustomerByPhone && existingCustomer?.result ? (
-                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-emerald-600">
-                      <FiCheckCircle className="size-3" /> Existing customer —
-                      details filled in
+                    <p className="mt-1.5 flex items-center gap-1 text-xs text-emerald-700">
+                      <FiCheckCircle aria-hidden /> Existing customer, details
+                      filled in
                     </p>
                   ) : null}
                 </Field>
@@ -446,11 +432,11 @@ const OrderCreateForm = ({
                   />
                 </Field>
               </form>
-            </Section>
+            </Panel>
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <Section icon={<FiTruck />} title="Delivery">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1 2xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
+              <Panel title="Delivery">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {DELIVERY_OPTIONS.map((option) => (
                     <ChoiceCard
                       key={option.value}
@@ -462,9 +448,9 @@ const OrderCreateForm = ({
                     />
                   ))}
                 </div>
-              </Section>
+              </Panel>
 
-              <Section icon={<FiCreditCard />} title="Payment">
+              <Panel title="Payment">
                 <div className="grid grid-cols-2 gap-2">
                   {PAYMENT_OPTIONS.map((option) => (
                     <ChoiceCard
@@ -510,37 +496,29 @@ const OrderCreateForm = ({
                     />
                   </Field>
                 </div>
-              </Section>
+              </Panel>
             </div>
 
-            <Section
-              icon={<FiPackage />}
+            <Panel
               title="Add products"
-              aside={
-                <span className="text-xs text-gray-400">
+              actions={
+                <span className="text-xs text-gray-500 tabular-nums">
                   {products?.results?.length ?? 0} shown
                 </span>
               }
             >
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="flex shrink-0 rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs font-semibold">
-                  {(["name", "sku"] as const).map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setSearchBy(key)}
-                      className={`flex-1 rounded-md px-3 py-1.5 transition sm:flex-none ${
-                        searchBy === key
-                          ? "bg-white text-[#8a1538] shadow-sm"
-                          : "text-gray-500 hover:text-gray-700"
-                      }`}
-                    >
-                      {key === "name" ? "Name" : "SKU"}
-                    </button>
-                  ))}
-                </div>
-                <div className="relative flex-1">
-                  <FiSearch className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400" />
+              <div className="flex flex-wrap items-center gap-2">
+                <Segmented
+                  label="Search products by"
+                  value={searchBy}
+                  onChange={setSearchBy}
+                  options={[
+                    { value: "name", label: "Name" },
+                    { value: "sku", label: "SKU" },
+                  ]}
+                />
+                <div className="relative min-w-44 flex-1">
+                  <FiSearch aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400" />
                   <input
                     type="text"
                     value={searchText}
@@ -551,6 +529,9 @@ const OrderCreateForm = ({
                         runSearch();
                       }
                     }}
+                    aria-label={
+                      searchBy === "name" ? "Product name" : "Product SKU"
+                    }
                     placeholder={
                       searchBy === "name"
                         ? "Search by product name..."
@@ -559,17 +540,11 @@ const OrderCreateForm = ({
                     className={getFieldClass(false, "py-2 pr-3 pl-9")}
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={runSearch}
-                  className="rounded-lg bg-[#8a1538] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#881733]"
-                >
-                  Search
-                </button>
+                <Button onClick={runSearch}>Search</Button>
               </div>
-              <div className="mt-3 max-h-[480px] overflow-auto">
+              <div className="relative mt-3 max-h-[480px] overflow-auto rounded-lg border border-line">
                 {!isLoading ? (
-                  <div className="min-w-[560px]">
+                  <div className="min-w-[440px]">
                     <ProductListToSelectForOrder
                       products={products?.results}
                       handleSelectProduct={handleSelectProduct}
@@ -577,20 +552,19 @@ const OrderCreateForm = ({
                     />
                   </div>
                 ) : (
-                  <SpinnerLoader />
+                  <TableSkeleton rows={6} />
                 )}
               </div>
-            </Section>
+            </Panel>
           </div>
 
           {/* right column: cart + summary */}
           <div className="min-w-0">
-            <div className="space-y-4 xl:sticky xl:top-4">
-              <Section
-                icon={<FiShoppingBag />}
+            <div className="space-y-4 lg:sticky lg:top-0">
+              <Panel
                 title="Order items"
-                aside={
-                  <span className="rounded-full bg-[#8a1538]/10 px-2.5 py-0.5 text-xs font-semibold text-[#8a1538]">
+                actions={
+                  <span className="text-xs text-gray-500 tabular-nums">
                     {totalQuantity} item{totalQuantity === 1 ? "" : "s"}
                   </span>
                 }
@@ -601,9 +575,9 @@ const OrderCreateForm = ({
                   handleUpdateProductQuantity={handleUpdateProductQuantity}
                   hideTitle
                 />
-              </Section>
+              </Panel>
 
-              <Section icon={<FiFileText />} title="Summary">
+              <Panel title="Summary">
                 <dl className="space-y-2 text-sm">
                   <SummaryRow
                     label="Product price"
@@ -612,45 +586,39 @@ const OrderCreateForm = ({
                   <SummaryRow
                     label="Product discount"
                     value={`-${money(totalDiscount)}`}
-                    tone="discount"
                   />
                   <SummaryRow label="Subtotal" value={money(subtotal)} />
                   <SummaryRow
                     label="Admin discount"
                     value={`-${money(adminDiscount)}`}
-                    tone="discount"
                   />
                   <SummaryRow
                     label="Delivery charge"
                     value={money(deliveryCharge)}
                   />
-                  <div className="my-2 border-t border-dashed border-gray-200" />
-                  <SummaryRow label="Total" value={money(total)} tone="total" />
+                  <div className="border-t border-line" />
+                  <SummaryRow label="Total" value={money(total)} strong />
                   <SummaryRow label="Paid" value={`-${money(paidAmount)}`} />
+                  <div className="flex items-baseline justify-between border-t border-line pt-3 font-semibold text-gray-900">
+                    <dt>Due on delivery</dt>
+                    <dd className="text-lg tabular-nums">{money(due)}</dd>
+                  </div>
                 </dl>
-                <div className="mt-3 flex items-center justify-between rounded-lg bg-[#8a1538]/10 px-3 py-2.5">
-                  <span className="text-sm font-semibold text-[#8a1538]">
-                    Due on delivery
-                  </span>
-                  <span className="text-lg font-bold text-[#8a1538]">
-                    {money(due)}
-                  </span>
-                </div>
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  className="mt-4 hidden w-full sm:inline-flex"
                   onClick={() => formik.handleSubmit()}
                   disabled={!canPlaceOrder}
-                  className="mt-4 hidden w-full items-center justify-center gap-2 rounded-lg bg-[#8a1538] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#881733] disabled:cursor-not-allowed disabled:bg-gray-300 sm:flex"
+                  loading={isPlacing}
                 >
-                  <FiCheckCircle />
-                  {isPlacing ? "Placing order..." : "Place Order"}
-                </button>
+                  {isPlacing ? "Placing order..." : "Place order"}
+                </Button>
                 {!selectedProducts.length ? (
-                  <p className="mt-2 text-center text-[11px] text-gray-400">
+                  <p className="mt-2 text-center text-xs text-gray-500">
                     Add at least one product to place the order.
                   </p>
                 ) : null}
-              </Section>
+              </Panel>
             </div>
           </div>
         </div>
@@ -658,58 +626,32 @@ const OrderCreateForm = ({
 
       {/* mobile action bar */}
       <div
-        className={`flex items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 sm:hidden ${
-          isModal
-            ? ""
-            : "fixed inset-x-0 bottom-0 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
+        className={`flex items-center justify-between gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden ${
+          isModal ? "" : "fixed inset-x-0 bottom-0 z-30"
         }`}
       >
         <div>
-          <p className="text-[11px] text-gray-500">
-            {totalQuantity} item{totalQuantity === 1 ? "" : "s"} · Due
+          <p className="text-xs text-gray-500">
+            {totalQuantity} item{totalQuantity === 1 ? "" : "s"}, due
           </p>
-          <p className="text-base font-bold text-gray-900">{money(due)}</p>
+          <p className="text-base font-semibold text-gray-900 tabular-nums">
+            {money(due)}
+          </p>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="primary"
           onClick={() => formik.handleSubmit()}
           disabled={!canPlaceOrder}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#8a1538] px-5 py-2.5 text-sm font-semibold text-white disabled:bg-gray-300"
+          loading={isPlacing}
         >
-          <FiCheckCircle />
-          {isPlacing ? "Placing..." : "Place Order"}
-        </button>
+          {isPlacing ? "Placing..." : "Place order"}
+        </Button>
       </div>
     </div>
   );
 };
 
 export default OrderCreateForm;
-
-const Section = ({
-  icon,
-  title,
-  aside,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  aside?: ReactNode;
-  children: ReactNode;
-}) => (
-  <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-    <div className="mb-4 flex items-center justify-between gap-2">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-[#8a1538]/10 text-[#8a1538]">
-          {icon}
-        </span>
-        {title}
-      </h3>
-      {aside}
-    </div>
-    {children}
-  </section>
-);
 
 const Field = ({
   label,
@@ -725,12 +667,16 @@ const Field = ({
   children: ReactNode;
 }) => (
   <div className="w-full">
-    <label className={fieldLabelClass}>
-      {label}
-      {required ? <span className="text-rose-500">*</span> : null}
-      {hint ? <span className="font-normal text-gray-400">{hint}</span> : null}
+    <label className="block">
+      <span className={fieldLabelClass}>
+        {label}
+        {required ? <span className="text-red-600">*</span> : null}
+        {hint ? (
+          <span className="font-normal text-gray-500">{hint}</span>
+        ) : null}
+      </span>
+      {children}
     </label>
-    {children}
     {error ? <p className={fieldErrorClass}>{error}</p> : null}
   </div>
 );
@@ -749,10 +695,10 @@ const ChoiceCard = ({
   meta: string;
 }) => (
   <label
-    className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition ${
+    className={`flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2 transition-colors ${
       checked
-        ? "border-[#8a1538] bg-[#8a1538]/5 ring-1 ring-[#8a1538]"
-        : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+        ? "border-brand-600 bg-brand-50"
+        : "border-gray-300 hover:bg-gray-50"
     }`}
   >
     <input
@@ -760,10 +706,10 @@ const ChoiceCard = ({
       name={name}
       checked={checked}
       onChange={onSelect}
-      className="size-4 accent-[#8a1538]"
+      className="size-4 accent-brand-600"
     />
     <span className="min-w-0">
-      <span className="block truncate text-sm font-semibold text-gray-800">
+      <span className="block truncate text-sm font-medium text-gray-900">
         {label}
       </span>
       <span className="block truncate text-xs text-gray-500">{meta}</span>
@@ -774,30 +720,18 @@ const ChoiceCard = ({
 const SummaryRow = ({
   label,
   value,
-  tone,
+  strong,
 }: {
   label: string;
   value: string;
-  tone?: "discount" | "total";
+  strong?: boolean;
 }) => (
-  <div className="flex items-center justify-between">
-    <dt
-      className={
-        tone === "total" ? "font-semibold text-gray-900" : "text-gray-500"
-      }
-    >
-      {label}
-    </dt>
-    <dd
-      className={
-        tone === "total"
-          ? "text-base font-bold text-gray-900"
-          : tone === "discount"
-            ? "font-medium text-emerald-600"
-            : "font-medium text-gray-800"
-      }
-    >
-      {value}
-    </dd>
+  <div
+    className={`flex items-baseline justify-between gap-4 ${
+      strong ? "font-semibold text-gray-900" : "text-gray-700"
+    }`}
+  >
+    <dt>{label}</dt>
+    <dd className="tabular-nums">{value}</dd>
   </div>
 );

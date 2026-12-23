@@ -1,16 +1,22 @@
-import ImageViewer from "@/Components/ReusableComponents/ImageViewer/ImageViewer";
 import { GetUnsuccessGroupedItemsResponse } from "@/services/unsuccessItemsServices";
+import {
+  AdminTable,
+  adminRowClass,
+  adminTd,
+  adminTdRight,
+  adminTh,
+  adminThRight,
+} from "../ReusableComponents/AdminTable/AdminTable";
 import {
   CustomerCell,
   OrderSummaryCell,
+  ProductLine,
   RowActions,
   UnsuccessPageLayout,
 } from "./UnsuccessShared";
 import {
   formatAmount,
   formatDate,
-  tdClasses,
-  thClasses,
   toOrderDraft,
   usePageParams,
 } from "./unsuccessUtils";
@@ -21,6 +27,7 @@ interface Props {
   source: "cart" | "wishlist";
   data?: GetUnsuccessGroupedItemsResponse;
   isLoading: boolean;
+  isError: boolean;
   /** Called after an order is created so the list can refresh. */
   onOrderCreated: () => void;
 }
@@ -31,6 +38,7 @@ const UnsuccessGroupedItemsTable = ({
   source,
   data,
   isLoading,
+  isError,
   onOrderCreated,
 }: Props) => {
   const { page, size } = usePageParams();
@@ -40,122 +48,85 @@ const UnsuccessGroupedItemsTable = ({
     <UnsuccessPageLayout
       title={title}
       summary={
-        data && `${data.totalCount} customers · ${data.totalItems} items`
+        data ? `${data.totalItems} items left by ${data.totalCount} customers` : undefined
       }
       isLoading={isLoading}
+      isError={isError}
+      onRetry={onOrderCreated}
       totalCount={data?.totalCount ?? 0}
-      unit="customers"
     >
-      <table className="min-w-full">
+      <AdminTable minWidth="min-w-[1100px]">
         <thead>
           <tr>
-            <th className={thClasses}>#</th>
-            <th className={thClasses}>Customer</th>
-            <th className={thClasses}>Products</th>
-            <th className={thClasses}>Items</th>
-            <th className={thClasses}>Value</th>
-            <th className={thClasses}>Last Added</th>
-            <th className={thClasses}>Order History</th>
-            <th className={thClasses}>Actions</th>
+            <th className={`${adminTh} w-10`}>#</th>
+            <th className={adminTh}>Customer</th>
+            <th className={adminTh}>Products</th>
+            <th className={adminThRight}>Items</th>
+            <th className={adminThRight}>Value</th>
+            <th className={adminTh}>Last added</th>
+            <th className={adminTh}>Past orders</th>
+            <th className={adminThRight}>
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
-          {data?.results?.length ? (
-            data.results.map((group, idx) => (
-              <tr
-                key={group.user?._id ?? `deleted-${idx}`}
-                className={idx % 2 === 0 ? "bg-gray-50" : "bg-white"}
-              >
-                <td className={`${tdClasses} w-[40px] text-center`}>
-                  {(page - 1) * size + idx + 1}
-                </td>
-                <td className={`${tdClasses} w-[200px]`}>
-                  <CustomerCell user={group.user} />
-                </td>
-                <td className={tdClasses}>
-                  <ul className="ml-0 list-none space-y-1.5">
-                    {group.items.map((item) => (
-                      <li key={item._id} className="flex items-center gap-2">
-                        <div className="w-[44px] shrink-0">
-                          <ImageViewer imageUrl={item.product?.mainImageUrl} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium">
-                            {item.product?.name ?? (
-                              <span className="text-slate-400">
-                                Deleted product
-                              </span>
-                            )}
-                          </p>
-                          <p className="text-[11px] text-slate-500">
-                            {item.product && (
-                              <>
-                                {formatAmount(item.product.discountPrice)}
-                                {item.product.price !==
-                                  item.product.discountPrice && (
-                                  <span className="ml-1 line-through">
-                                    {formatAmount(item.product.price)}
-                                  </span>
-                                )}
-                                {" · "}
-                              </>
-                            )}
-                            {showQuantity && `Qty ${item.quantity} · `}
-                            {formatDate(item.createdAt)}
-                            {item.product?.isAvailable === false && (
-                              <span className="ml-1 font-semibold text-red-600">
-                                Out of stock
-                              </span>
-                            )}
-                          </p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </td>
-                <td className={`${tdClasses} w-[60px] text-center`}>
-                  {group.itemCount}
-                  {showQuantity && group.totalQuantity !== group.itemCount && (
-                    <span className="block text-[10px] text-slate-500">
-                      {group.totalQuantity} pcs
-                    </span>
-                  )}
-                </td>
-                <td className={`${tdClasses} w-[80px] text-center font-semibold`}>
-                  {formatAmount(group.totalValue)}
-                </td>
-                <td className={`${tdClasses} w-[95px] text-center`}>
-                  {formatDate(group.lastAddedAt)}
-                </td>
-                <td className={`${tdClasses} w-[190px]`}>
-                  <OrderSummaryCell summary={group.orderSummary} />
-                </td>
-                <td className={`${tdClasses} w-[110px]`}>
-                  {group.user && (
-                    <RowActions
-                      user={group.user}
-                      source={source}
-                      buildDraft={() =>
-                        toOrderDraft(group.user!, group.lastAddedAt, group.items)
-                      }
-                      onOrderCreated={onOrderCreated}
+          {data?.results?.map((group, idx) => (
+            <tr
+              key={group.user?._id ?? `deleted-${idx}`}
+              className={`${adminRowClass()} *:align-top`}
+            >
+              <td className={`${adminTd} text-xs text-gray-500`}>
+                {(page - 1) * size + idx + 1}
+              </td>
+              <td className={adminTd}>
+                <CustomerCell user={group.user} />
+              </td>
+              <td className={adminTd}>
+                <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                  {group.items.map((item) => (
+                    <ProductLine
+                      key={item._id}
+                      product={item.product}
+                      quantity={showQuantity ? item.quantity : undefined}
+                      date={item.createdAt}
                     />
-                  )}
-                </td>
-              </tr>
-            ))
-          ) : (
-            <tr>
-              <td
-                colSpan={8}
-                className="border border-slate-300 px-2 py-4 text-center text-sm"
-              >
-                No data found.
+                  ))}
+                </ul>
+              </td>
+              <td className={adminTdRight}>
+                {group.itemCount}
+                {showQuantity && group.totalQuantity !== group.itemCount ? (
+                  <span className="block text-xs text-gray-500">
+                    {group.totalQuantity} pcs
+                  </span>
+                ) : null}
+              </td>
+              <td className={`${adminTdRight} font-medium text-gray-900`}>
+                {formatAmount(group.totalValue)}
+              </td>
+              <td className={`${adminTd} whitespace-nowrap`}>
+                {formatDate(group.lastAddedAt)}
+              </td>
+              <td className={adminTd}>
+                <OrderSummaryCell summary={group.orderSummary} />
+              </td>
+              <td className={adminTdRight}>
+                {group.user ? (
+                  <RowActions
+                    user={group.user}
+                    source={source}
+                    buildDraft={() =>
+                      toOrderDraft(group.user!, group.lastAddedAt, group.items)
+                    }
+                    onOrderCreated={onOrderCreated}
+                  />
+                ) : null}
               </td>
             </tr>
-          )}
+          ))}
         </tbody>
-      </table>
+      </AdminTable>
     </UnsuccessPageLayout>
   );
 };

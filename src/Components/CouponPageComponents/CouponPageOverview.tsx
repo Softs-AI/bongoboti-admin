@@ -4,17 +4,40 @@ import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useContext, useState } from "react";
 import toast from "react-hot-toast";
-import { FaRegTrashAlt } from "react-icons/fa";
-import { FiEdit } from "react-icons/fi";
+import { FiTag } from "react-icons/fi";
+import { Badge } from "../ui";
+import {
+  AdminColumn,
+  AdminDataTable,
+  AdminListEmptyState,
+  AdminListHeader,
+  DateCell,
+  IndexCell,
+  RowActions,
+} from "../ReusableComponents/AdminListPage";
+import { adminListPageClass } from "../ReusableComponents/AdminTable/AdminTable";
 import Modal from "../ReusableComponents/Modal/Modal";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
 import { deleteModal } from "../utils/commonModal";
 
 import {
   getAdminCouponListApi,
   SingleCouponDetails,
 } from "@/services/couponServices";
+import { getApiErrorMessage } from "@/utils/apiError";
 import AddOrEditCouponModal from "./AddOrEditCouponModal";
+
+const formatDate = (value?: string) => {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "No expiry";
+  return new Intl.DateTimeFormat("en-US", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+};
+
+const isExpired = (value?: string) =>
+  Boolean(value) && new Date(value as string).getTime() < Date.now();
 
 const CouponPageOverview = () => {
   const { userDetails }: ContextDataType = useContext(DataContext);
@@ -22,22 +45,22 @@ const CouponPageOverview = () => {
     useState<boolean>(false);
   const [isEditBannerModalOpen, setIsEditBannerModalOpen] =
     useState<boolean>(false);
-  const [editBannerData, setEditBannerData] = useState<any>();
+  const [editBannerData, setEditBannerData] = useState<SingleCouponDetails>();
 
   const { api, getKey } = getAdminCouponListApi({
     couponType: userDetails?.role === "super-admin" ? "all" : "only-me",
   });
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
-  const handleDeleteBrand = async (id: string | number) => {
+  const handleDeleteCoupon = async (id: string | number) => {
     try {
-      await axios.delete(`${BASE_URL_ADMIN}/brands/delete/${id}`);
-      toast.success("Brand deleted successfully");
+      await axios.delete(`${BASE_URL_ADMIN}/coupons/delete/${id}`);
+      toast.success("Coupon deleted successfully");
       handleUpdateBrands();
     } catch (error) {
-      toast.error("Error on delete Brand");
+      toast.error(getApiErrorMessage(error, "Could not delete the coupon"));
     }
   };
 
@@ -45,145 +68,134 @@ const CouponPageOverview = () => {
     refetch();
     setIsAddBannerModalOpen(false);
   };
+
+  const coupons = data?.results ?? [];
+
+  const columns: AdminColumn<SingleCouponDetails>[] = [
+    {
+      key: "no",
+      label: "No",
+      width: "w-12",
+      render: (_coupon, index) => IndexCell(index),
+    },
+    {
+      key: "code",
+      label: "Coupon code",
+      render: (coupon) => (
+        <span className="font-medium text-gray-900">{coupon.couponCode}</span>
+      ),
+    },
+    {
+      key: "name",
+      label: "Name",
+      render: (coupon) => (
+        <span className="line-clamp-2 min-w-40">
+          {coupon.userDetails?.name ?? "—"}
+        </span>
+      ),
+    },
+    {
+      key: "discount",
+      label: "Discount",
+      align: "right",
+      width: "w-32",
+      render: (coupon) => {
+        const isPercentage = coupon.discountType === "PERCENTAGE";
+        return (
+          <>
+            <span className="block font-medium text-gray-900">
+              {isPercentage
+                ? `${coupon.discountAmount}%`
+                : `৳${(coupon.discountAmount ?? 0).toLocaleString()}`}
+            </span>
+            <span className="block text-xs text-gray-500">
+              {isPercentage ? "Percentage" : "Fixed"}
+            </span>
+          </>
+        );
+      },
+    },
+    {
+      key: "minimum",
+      label: "Minimum order",
+      align: "right",
+      width: "w-32",
+      render: (coupon) =>
+        `৳${(coupon.minimumOrderAmount ?? 0).toLocaleString()}`,
+    },
+    {
+      key: "expiry",
+      label: "Expires",
+      width: "w-44",
+      render: (coupon) => (
+        <span className="flex items-center gap-2 whitespace-nowrap">
+          {formatDate(coupon.expiryDate)}
+          {isExpired(coupon.expiryDate) ? <Badge>Expired</Badge> : null}
+        </span>
+      ),
+    },
+    {
+      key: "createdAt",
+      label: "Created",
+      width: "w-32",
+      render: (coupon) => DateCell(coupon.createdAt),
+    },
+    {
+      key: "updatedAt",
+      label: "Updated",
+      width: "w-32",
+      render: (coupon) => DateCell(coupon.updatedAt),
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      width: "w-24",
+      align: "right",
+      render: (coupon) => (
+        <RowActions
+          editTitle="Edit coupon"
+          deleteTitle="Delete coupon"
+          onEdit={() => {
+            setEditBannerData(coupon);
+            setIsEditBannerModalOpen(true);
+          }}
+          onDelete={() =>
+            deleteModal("Coupon", () => handleDeleteCoupon(coupon._id))
+          }
+        />
+      ),
+    },
+  ];
+
   return (
-    <div>
-      <div className="flex items-center justify-between">
-        <h2>Coupons</h2>
-        <button
-          onClick={() => setIsAddBannerModalOpen(true)}
-          className="bg-primary rounded px-8 py-1 text-white"
-        >
-          Add New Coupon
-        </button>
-      </div>
-      {!isLoading ? (
-        <div className="mt-4 h-[67vh] overflow-auto xl:h-[69vh] 2xl:h-[81vh]">
-          {data?.results?.length ? (
-            <table className="relative w-full  border border-black ">
-              <thead className="mt-[-1px]  bg-gray-100">
-                <tr>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    No
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Name
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Coupon Code
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Discount Type
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Discount Amount
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Minimum Order Amount
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Expiry Date
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Created At
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Updated At
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y bg-slate-200">
-                {data?.results?.map((brand: SingleCouponDetails, index) => (
-                  <tr
-                    className={index % 2 === 0 ? "bg-gray-50" : ""}
-                    key={brand._id}
-                  >
-                    <td className="w-[50px] border border-gray-300 p-0 text-center text-xs font-normal">
-                      {index + 1}
-                    </td>
-                    <td className="w-[300px] border border-gray-300 p-1 text-xs font-normal">
-                      {brand.userDetails?.name}
-                    </td>
-                    <td className="w-[300px] border border-gray-300 p-1 text-center text-xs font-normal">
-                      {brand.couponCode}
-                    </td>
-                    <td className="w-[300px] border border-gray-300 p-1 text-center text-xs font-normal">
-                      {brand.discountType}
-                    </td>
-                    <td className="w-[300px] border border-gray-300 p-1 text-center text-xs font-normal">
-                      {brand.discountAmount}
-                    </td>
-                    <td className="w-[300px] border border-gray-300 p-1 text-center text-xs font-normal">
-                      {brand.minimumOrderAmount}
-                    </td>
-                    <td className="w-[90px] border border-gray-300 p-1 text-center text-xs font-normal">
-                      {new Intl.DateTimeFormat("en-US", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      }).format(new Date(brand.expiryDate))}
-                    </td>
-                    <td className="w-[90px] border border-gray-300 p-1 text-center text-xs font-normal">
-                      {new Intl.DateTimeFormat("en-US", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      }).format(new Date(brand.createdAt))}
-                      <br />
-                      {new Intl.DateTimeFormat("en-US", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      }).format(new Date(brand.createdAt))}
-                    </td>
-                    <td className="w-[90px] border border-gray-300 p-1 text-center text-xs font-normal">
-                      {new Intl.DateTimeFormat("en-US", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      }).format(new Date(brand.updatedAt))}
-                      <br />
-                      {new Intl.DateTimeFormat("en-US", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      }).format(new Date(brand.updatedAt))}
-                    </td>
-                    <td className="w-[120px] border border-gray-300 pr-1 text-xs font-normal">
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          className="rounded bg-yellow-500 px-3 py-1 text-white hover:bg-yellow-700"
-                          onClick={() => {
-                            setEditBannerData(brand);
-                            setIsEditBannerModalOpen(true);
-                          }}
-                        >
-                          <FiEdit className="text-sm" />
-                        </button>
-                        <button
-                          className="rounded bg-red-500 px-3 py-1 text-white hover:bg-red-700"
-                          // onClick={() => handleDeleteFromCart(product.id)}
-                          onClick={() =>
-                            deleteModal("Brand", () =>
-                              handleDeleteBrand(brand._id)
-                            )
-                          }
-                        >
-                          <FaRegTrashAlt className="text-sm" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p>No Coupons Found</p>
-          )}
-        </div>
-      ) : (
-        <SpinnerLoader />
-      )}
+    <div className={adminListPageClass}>
+      <AdminListHeader
+        title="Coupons"
+        count={coupons.length}
+        countLabel={coupons.length === 1 ? "coupon" : "coupons"}
+        actionLabel="Add coupon"
+        onAction={() => setIsAddBannerModalOpen(true)}
+      />
+
+      <AdminDataTable
+        columns={columns}
+        rows={coupons}
+        rowKey={(coupon) => coupon._id}
+        minWidth="min-w-[980px]"
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={refetch}
+        empty={
+          <AdminListEmptyState
+            icon={<FiTag />}
+            title="No coupons yet"
+            message="Create a code that customers can apply at checkout."
+            actionLabel="Add coupon"
+            onAction={() => setIsAddBannerModalOpen(true)}
+          />
+        }
+      />
+
       <Modal
         setShowModal={setIsAddBannerModalOpen}
         showModal={isAddBannerModalOpen}

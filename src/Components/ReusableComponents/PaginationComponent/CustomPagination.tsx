@@ -1,5 +1,6 @@
+import { IconButton } from "@/Components/ui";
 import React from "react";
-import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
+import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 interface PaginationProps {
   currentPage: number;
@@ -8,7 +9,14 @@ interface PaginationProps {
   handlePageChange: (page: number) => void;
   handleLimitChange?: (limit: number) => void;
   showSize?: boolean;
+  /** Placement of the bar; pass "" when a footer already aligns it. */
+  className?: string;
 }
+
+const LIMITS = [10, 20, 50, 100];
+
+const selectClass =
+  "h-8 cursor-pointer rounded-md border border-gray-300 bg-white px-1.5 text-xs text-gray-900 tabular-nums transition-colors hover:border-gray-400";
 
 const CustomPagination: React.FC<PaginationProps> = ({
   currentPage,
@@ -17,73 +25,64 @@ const CustomPagination: React.FC<PaginationProps> = ({
   handlePageChange,
   handleLimitChange,
   showSize,
+  className = "mt-3 w-full justify-end",
 }) => {
+  const lastPage = Math.max(1, totalPages || 1);
+
   return (
-    <div className="mt-3 flex w-full items-center justify-center md:mt-4 md:justify-end">
-      <nav className="flex w-full flex-wrap items-center justify-center gap-2 rounded-md md:w-auto md:justify-end">
-        {showSize && handleLimitChange ? (
-          <>
-            <span className="text-xs md:text-sm">Limit :</span>
-            <select
-              value={currentSize}
-              onChange={(e) => handleLimitChange(Number(e.target.value))}
-              className="rounded-2xl bg-gray-200 px-2 py-1 text-xs font-normal text-gray-800 hover:bg-gray-400 md:px-3 md:py-2 md:text-sm"
-            >
-              <option value={10} className="bg-white py-2">
-                10
+    <nav
+      aria-label="Pagination"
+      className={`flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500 ${className}`}
+    >
+      {showSize && handleLimitChange ? (
+        <label className="flex items-center gap-1.5">
+          Rows per page
+          <select
+            value={currentSize}
+            onChange={(e) => handleLimitChange(Number(e.target.value))}
+            className={selectClass}
+          >
+            {LIMITS.map((limit) => (
+              <option key={limit} value={limit}>
+                {limit}
               </option>
-              <option value={20} className="bg-white py-2">
-                20
+            ))}
+          </select>
+        </label>
+      ) : null}
+
+      <div className="flex items-center gap-1">
+        <label className="mr-1 flex items-center gap-1.5 whitespace-nowrap">
+          Page
+          <select
+            value={currentPage}
+            onChange={(e) => handlePageChange(Number(e.target.value))}
+            className={selectClass}
+          >
+            {Array.from({ length: lastPage }, (_, index) => (
+              <option key={index} value={index + 1}>
+                {index + 1}
               </option>
-              <option value={50} className="bg-white py-2">
-                50
-              </option>
-              <option value={100} className="bg-white py-2">
-                100
-              </option>
-            </select>
-          </>
-        ) : (
-          ""
-        )}
-        <span className="text-xs md:text-sm">Page :</span>
-        <select
-          value={currentPage}
-          onChange={(e) => handlePageChange(Number(e.target.value))}
-          className="rounded-2xl bg-gray-200 px-2 py-1 text-xs font-normal text-gray-800 hover:bg-gray-400 md:px-3 md:py-2 md:text-sm"
-        >
-          {Array.from({ length: totalPages }, (_, index) => (
-            <option key={index} value={index + 1} className="bg-white py-2">
-              {index + 1}
-            </option>
-          ))}
-        </select>
-        <button
+            ))}
+          </select>
+          <span className="tabular-nums">of {lastPage}</span>
+        </label>
+        <IconButton
+          label="Previous page"
           onClick={() => handlePageChange(currentPage - 1)}
-          disabled={currentPage === 1}
-          className={`flex items-center gap-1 rounded-2xl px-2 py-1 text-xs md:gap-2 md:rounded-l-2xl md:px-3 md:py-2 ${
-            currentPage === 1
-              ? "cursor-not-allowed bg-gray-200 text-gray-400"
-              : "bg-gray-300 text-gray-800 hover:bg-gray-400"
-          }`}
+          disabled={currentPage <= 1}
         >
-          <FaChevronLeft className="text-[10px] md:text-xs" />
-          <span className="text-[11px] md:text-xs">Prev</span>
-        </button>
-        <button
+          <FiChevronLeft className="size-4" />
+        </IconButton>
+        <IconButton
+          label="Next page"
           onClick={() => handlePageChange(currentPage + 1)}
-          disabled={currentPage === totalPages}
-          className={`flex items-center gap-1 rounded-2xl px-2 py-1 text-xs md:gap-2 md:rounded-r-2xl md:px-3 md:py-2 cursor-pointer hover:bg-amber-600 ${
-            currentPage === totalPages
-              ? "cursor-not-allowed bg-gray-200 text-gray-400"
-              : "bg-primary text-white hover:bg-gray-400"
-          }`}
+          disabled={currentPage >= lastPage}
         >
-          <span className="text-[11px] md:text-xs">Next</span>
-          <FaChevronRight className="text-[10px] md:text-xs" />
-        </button>
-      </nav>
-    </div>
+          <FiChevronRight className="size-4" />
+        </IconButton>
+      </div>
+    </nav>
   );
 };
 

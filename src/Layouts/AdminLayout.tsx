@@ -6,108 +6,155 @@ import { getOverallCountApi } from "@/services/dashboardServices";
 import { OverAllCountResponseType } from "@/Types/dashboardTypes";
 import { useQuery } from "@tanstack/react-query";
 import Cookies from "js-cookie";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import PageBoundary from "./PageBoundary";
+import { useMediaQuery } from "./useMediaQuery";
+
+const RAIL_KEY = "bb-admin-sidebar-collapsed";
+
+const readRailPreference = () => {
+  try {
+    return localStorage.getItem(RAIL_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
 
 export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { userDetails }: ContextDataType = useContext(DataContext);
 
-  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Enter" || event.key === " ") {
-      setIsSidebarOpen(false);
-    }
-  };
+  const isDesktop = useMediaQuery("(min-width: 48rem)");
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isRail, setIsRail] = useState(readRailPreference);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLElement>(null);
 
   const accessToken = Cookies.get("GMK-ADMIN");
-  if (!accessToken?.length) {
-    console.log("i am logout");
-    window.location.href = ROUTES.LOG_IN;
-    navigate(ROUTES.LOG_IN);
-    return null;
-  }
+  const isLoggedOut = !accessToken?.length;
 
   useEffect(() => {
-    setIsSidebarOpen(false);
-  }, [location]);
+    if (!isLoggedOut) return;
+    window.location.href = ROUTES.LOG_IN;
+    navigate(ROUTES.LOG_IN);
+  }, [isLoggedOut, navigate]);
+
+  useEffect(() => {
+    setIsDrawerOpen(false);
+  }, [location, isDesktop]);
+
+  useEffect(() => {
+    contentRef.current?.scrollTo(0, 0);
+  }, [location.pathname]);
+
+  // Drawer: move focus in, close on Escape, give focus back on close.
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    sidebarRef.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsDrawerOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document
+        .querySelector<HTMLElement>('[aria-controls="app-sidebar"]')
+        ?.focus();
+    };
+  }, [isDrawerOpen]);
 
   const { api, getKey } = getOverallCountApi();
   const { data } = useQuery(getKey(), api, {
     refetchOnWindowFocus: userDetails?.role === "super-admin" ? true : false,
+    enabled: !isLoggedOut,
   });
 
+  if (isLoggedOut) return null;
+
+  const setRail = (next: boolean) => {
+    setIsRail(next);
+    try {
+      localStorage.setItem(RAIL_KEY, next ? "1" : "0");
+    } catch {
+      // Private mode: the choice lasts for this visit only.
+    }
+  };
+
+  const isModalDrawer = !isDesktop && isDrawerOpen;
+  const collapsed = isDesktop && isRail;
+
   return (
-    <section
-      style={{
-        height: "100vh",
-        overflowY: "hidden",
-        width: "100vw",
-      }}
-    >
-      <div className="flex h-full overflow-hidden w-full">
-        <div className="bg-primary text-white h-full md:w-[220px] hidden sm:hidden md:block">
-          <DashboardMenu
-            accessToken={accessToken ? accessToken : ""}
-            isSidebarOpen={isSidebarOpen}
-            setIsSidebarOpen={setIsSidebarOpen}
-            overAllCount={data as OverAllCountResponseType}
-          />
-        </div>
-        <div className="z-50">
-          <div
-            className={`fixed inset-y-0 top-[0px] z-30 h-sidebar w-[240px] transform overflow-y-auto bg-primary text-white transition-transform delay-200 duration-200 md:relative md:top-0 md:translate-x-0 lg:w-[220px] xl:w-[240px] ${
-              isSidebarOpen
-                ? "md:translate-x-0 fixed"
-                : "-translate-x-full hidden"
-            }`}
-          >
-            <DashboardMenu
-              accessToken={accessToken ? accessToken : ""}
-              isSidebarOpen={isSidebarOpen}
-              setIsSidebarOpen={setIsSidebarOpen}
-              overAllCount={data as OverAllCountResponseType}
-            />
-          </div>
-        </div>
-        {isSidebarOpen && (
-          <div
-            className="absolute z-40 h-full w-full cursor-pointer bg-[#28243d5e]"
-            onClick={() => setIsSidebarOpen(false)}
-            onKeyDown={handleKeyDown}
-            role="button"
-            tabIndex={0}
-            aria-label="Close sidebar"
-          />
-        )}
-        <div className="w-full md:w-[calc(100vw-220px)] lg:w-[calc(100vw-220px)] xl:w-[calc(100vw-220px)] h-full">
-          <div
-            style={{
-              position: "sticky",
-              width: "100%",
-              // zIndex: 999,
-              height: "50px",
-              top: 0,
-            }}
-          >
-            <Navbar
-              isSidebarOpen={isSidebarOpen}
-              setIsSidebarOpen={setIsSidebarOpen}
-              overAllCount={data as OverAllCountResponseType}
-            />
-          </div>
-          <div
-            className="w-full overflow-auto overflow-y-auto px-2 pt-2"
-            style={{
-              height: "calc(100vh - 60px)",
-            }}
-          >
+    <div className="flex h-dvh w-full overflow-hidden bg-canvas">
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-md bg-white px-3 py-2 text-sm font-medium text-gray-900 shadow-popover focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
+
+      <aside
+        id="app-sidebar"
+        ref={sidebarRef}
+        inert={!isDesktop && !isDrawerOpen}
+        role={isModalDrawer ? "dialog" : undefined}
+        aria-modal={isModalDrawer || undefined}
+        aria-label={isModalDrawer ? "Menu" : undefined}
+        className={
+          isDesktop
+            ? `h-full shrink-0 bg-brand-700 ${collapsed ? "w-16" : "w-60"}`
+            : `fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-brand-700 transition-[translate] duration-200 ease-out ${
+                isDrawerOpen ? "translate-x-0" : "-translate-x-full"
+              }`
+        }
+      >
+        <DashboardMenu
+          accessToken={accessToken}
+          overAllCount={data as OverAllCountResponseType}
+          collapsed={collapsed}
+          onExpand={() =>
+            isDesktop ? setRail(false) : setIsDrawerOpen(true)
+          }
+          onClose={isDesktop ? undefined : () => setIsDrawerOpen(false)}
+        />
+      </aside>
+
+      {!isDesktop ? (
+        <div
+          aria-hidden
+          onClick={() => setIsDrawerOpen(false)}
+          className={`fixed inset-0 z-40 bg-gray-900/50 transition-opacity duration-200 ${
+            isDrawerOpen ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
+        />
+      ) : null}
+
+      <div
+        inert={isModalDrawer}
+        className="flex h-full min-w-0 flex-1 flex-col"
+      >
+        <Navbar
+          isDesktop={isDesktop}
+          isSidebarOpen={isDesktop ? !isRail : isDrawerOpen}
+          onToggleSidebar={() =>
+            isDesktop ? setRail(!isRail) : setIsDrawerOpen(true)
+          }
+          overAllCount={data as OverAllCountResponseType}
+        />
+        {/* Definite height: pages that use h-full fill this area exactly.
+            Relative: absolutely placed content scrolls here, not the document. */}
+        <main
+          id="main-content"
+          ref={contentRef}
+          tabIndex={-1}
+          className="relative min-h-0 flex-1 overflow-auto bg-canvas p-4 outline-none lg:p-6"
+        >
+          <PageBoundary resetKey={location.pathname}>
             <Outlet />
-          </div>
-        </div>
+          </PageBoundary>
+        </main>
       </div>
-    </section>
+    </div>
   );
 }

@@ -3,8 +3,9 @@ import { getAdminProductListApi } from "@/services/adminProductsServices";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import ProductListToSelectForOrder from "../Orders/ProductListToSelectForOrder";
+import AdminFormModal from "../ReusableComponents/AdminFormModal";
 import ReusableFilterInput from "../ReusableComponents/ReusableFilterInput/ReusableFilterInput";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import { TableSkeleton } from "../ui";
 
 interface CombinerProductType {
   slug: string;
@@ -45,17 +46,12 @@ const SelectCombineProductModal = ({
     refetchOnWindowFocus: false,
   });
   return (
-    <div className="h-[500px] w-[500px] rounded-lg bg-white p-2">
-      <div className="flex items-center justify-between">
-        <h2>Select Combined Product</h2>
-        <button
-          className="rounded-lg bg-red-600 px-4 py-1 text-white"
-          onClick={() => handleClose()}
-        >
-          X
-        </button>
-      </div>
-      <div className="my-2 flex items-center gap-4">
+    <AdminFormModal
+      title="Select combined product"
+      maxWidth="max-w-2xl"
+      onClose={() => handleClose()}
+    >
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <ReusableFilterInput
           previousValue=""
           handleClick={(value: string) => setProductId(value)}
@@ -64,10 +60,10 @@ const SelectCombineProductModal = ({
         <ReusableFilterInput
           previousValue=""
           handleClick={(value: string) => setProductName(value)}
-          placeholder="Product Name"
+          placeholder="Product name"
         />
       </div>
-      <div className="h-[400px] overflow-auto">
+      <div className="relative h-[50dvh] overflow-auto rounded-lg border border-line">
         {!isLoading ? (
           <ProductListToSelectForOrder
             products={products?.results}
@@ -82,10 +78,10 @@ const SelectCombineProductModal = ({
             }}
           />
         ) : (
-          <SpinnerLoader />
+          <TableSkeleton rows={6} />
         )}
       </div>
-    </div>
+    </AdminFormModal>
   );
 };
 

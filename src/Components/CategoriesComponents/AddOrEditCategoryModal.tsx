@@ -8,9 +8,10 @@ import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiLayers } from "react-icons/fi";
 import AdminFormModal, {
   FormActions,
+  FormField,
+  FormSection,
 } from "@/Components/ReusableComponents/AdminFormModal";
 import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
 import AdminImageSelector from "../ReusableComponents/AdminImageSelector";
@@ -177,8 +178,7 @@ const AddOrEditCategoryModal = ({
   return (
     <AdminFormModal
       title={type === "edit" ? "Update category" : "Add new category"}
-      subtitle={"Category details, imagery and SEO."}
-      icon={<FiLayers />}
+      subtitle={type === "edit" ? name : undefined}
       onClose={handleClose}
       footer={
         <FormActions
@@ -192,143 +192,122 @@ const AddOrEditCategoryModal = ({
         />
       }
     >
-      <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:grid-cols-12">
-        <div className="grid grid-cols-2 gap-3 md:col-span-4">
-          <div>
+      <FormSection title="Category details">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+          <div className="grid grid-cols-2 gap-3 md:col-span-5">
             <AdminImageSelector
-              label="Category Banner (1980x200px)"
+              label="Banner (1980 × 200)"
               newImage={bannerFile}
               previousImage={editData?.banner!}
               setNewImage={(e) => handleUploadFilesOnAws(e, setBannerFile)}
             />
-          </div>
-          <div>
             <AdminImageSelector
-              label="Category Logo (50x50px)"
+              label="Logo (50 × 50)"
               newImage={currentFile}
               previousImage={editData?.imageUrl!}
               setNewImage={(e) => handleUploadFilesOnAws(e, setCurrentFile)}
             />
           </div>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:col-span-8 xl:grid-cols-3">
-          <div className="w-full">
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-              Product Type
-            </label>
+          <div className="grid content-start gap-4 md:col-span-7">
+            <FormField label="Product type" required>
+              <select
+                className={getFieldClass(false, "cursor-pointer px-2.5")}
+                value={selectedProductType?.id ?? ""}
+                onChange={(e) => {
+                  const selected: any = productTypes?.results?.find(
+                    (item: SingleCategory) => item._id === e.target.value,
+                  );
 
-            <select
-              className={getFieldClass(false, "cursor-pointer px-3 py-2")}
-              value={selectedProductType?.id ?? ""}
-              onChange={(e) => {
-                console.log(e.target.value);
-
-                const selected: any = productTypes?.results?.find(
-                  (item: SingleCategory) => item._id === e.target.value,
-                );
-                console.log(selected);
-
-                setSelectedProductType({
-                  id: selected._id as string,
-                  name: selected.slug as string,
-                });
-              }}
-            >
-              <option value="">Select Product Type</option>
-
-              {productTypes?.results?.map((type: SingleCategory) => (
-                <option key={type._id} value={type._id}>
-                  {type.name}
+                  setSelectedProductType({
+                    id: selected._id as string,
+                    name: selected.slug as string,
+                  });
+                }}
+              >
+                <option value="" disabled>
+                  Select product type
                 </option>
-              ))}
-            </select>
+
+                {productTypes?.results?.map((type: SingleCategory) => (
+                  <option key={type._id} value={type._id}>
+                    {type.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Category name" required>
+              <input
+                type="text"
+                value={name}
+                className={getFieldClass(false, "px-3")}
+                placeholder="Enter category name"
+                onChange={(e) => setName(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Category slug" hint="Used in the storefront URL. Filled in from the name.">
+              <input
+                type="text"
+                value={slug}
+                className={getFieldClass(false, "px-3")}
+                placeholder="category-slug"
+                onChange={(e) => setSlug(e.target.value)}
+              />
+            </FormField>
           </div>
-          <div className="w-full">
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-              Category Name
-            </label>
-            <input
-              type="text"
-              value={name}
-              className={getFieldClass(false, "px-3 py-2")}
-              placeholder="Enter Category name"
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          <div className="w-full">
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-              Category Slug
-            </label>
-            <input
-              type="text"
-              value={slug}
-              className={getFieldClass(false, "px-3 py-2")}
-              placeholder="Enter Category Slug"
-              onChange={(e) => setSlug(e.target.value)}
-            />
-          </div>
-          <div className="w-full">
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-              Meta Title
-            </label>
+        </div>
+      </FormSection>
+
+      <FormSection title="SEO" subtitle="Optional. Shapes how this appears in search.">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormField label="Meta title">
             <input
               type="text"
               value={metaTitle}
-              className={getFieldClass(false, "px-3 py-2")}
-              placeholder="Enter Meta Title"
+              className={getFieldClass(false, "px-3")}
+              placeholder="Enter meta title"
               onChange={(e) => setMetaTitle(e.target.value)}
             />
             <SeoFieldMeter kind="title" value={metaTitle} showWordCount />
-          </div>
-          <div className="w-full">
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-              Image Alt
-            </label>
+          </FormField>
+          <FormField label="Image alt">
             <input
               type="text"
               value={imageAlt}
-              className={getFieldClass(false, "px-3 py-2")}
-              placeholder="Enter image alt"
+              className={getFieldClass(false, "px-3")}
+              placeholder="Describe the category image"
               onChange={(e) => setImageAlt(e.target.value)}
             />
             <SeoFieldMeter kind="alt" value={imageAlt} />
-          </div>
+          </FormField>
+          <FormField label="Meta description">
+            <textarea
+              value={metaDescription}
+              className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
+              placeholder="One or two sentences shown in search results"
+              onChange={(e) => setMetaDescription(e.target.value)}
+            />
+            <SeoFieldMeter kind="description" value={metaDescription} showWordCount />
+          </FormField>
+          <FormField label="Keywords">
+            <textarea
+              value={keywords}
+              className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
+              placeholder="dhakai jamdani, tangail saree"
+              onChange={(e) => setKeywords(e.target.value)}
+            />
+            <SeoFieldMeter kind="keywords" value={keywords} />
+          </FormField>
         </div>
-      </div>
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:grid-cols-2">
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-            Meta Description
-          </label>
-          <textarea
-            className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
-            value={metaDescription}
-            placeholder="Enter meta descriptions"
-            onChange={(e) => setMetaDescription(e.target.value)}
-          />
-          <SeoFieldMeter kind="description" value={metaDescription} showWordCount />
-        </div>
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-            Keywords
-          </label>
-          <textarea
-            className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
-            value={keywords}
-            placeholder="Enter keywords"
-            onChange={(e) => setKeywords(e.target.value)}
-          />
-          <SeoFieldMeter kind="keywords" value={keywords} />
-        </div>
-      </div>
-      <div className="w-full rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      </FormSection>
+
+      <FormSection title="Category description">
         <CustomTextEditorTwo
           placeholder="Write your content here"
           value={description || ""}
           handleChange={(value) => setDescription(value)}
-          label="Category Description"
+          label=""
         />
-      </div>
+      </FormSection>
     </AdminFormModal>
   );
 };

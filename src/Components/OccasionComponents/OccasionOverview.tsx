@@ -13,13 +13,12 @@ import {
   DateCell,
   IdCell,
   IndexCell,
-  NameCell,
+  NameSlugCell,
   RowActions,
-  SlugCell,
 } from "@/Components/ReusableComponents/AdminListPage";
+import { adminListPageClass } from "@/Components/ReusableComponents/AdminTable/AdminTable";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
 import Modal from "../ReusableComponents/Modal/Modal";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
 import { deleteModal } from "../utils/commonModal";
 import { handleDeleteImageFromAws } from "../utils/deleteImage";
 import AddOrEditOccasionModal from "./AddOrEditOccasionModal";
@@ -52,7 +51,7 @@ const OccasionOverview = () => {
   const [search, setSearch] = useState<string>("");
 
   const { api, getKey } = getAdminOccasionsListApi();
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
@@ -100,8 +99,11 @@ const OccasionOverview = () => {
       width: "w-16",
       render: (row) => IdCell(row.id),
     },
-    { key: "name", label: "Name", render: (row) => NameCell(row.name) },
-    { key: "slug", label: "Slug", render: (row) => SlugCell(row.slug) },
+    {
+      key: "name",
+      label: "Name",
+      render: (row) => NameSlugCell(row.name, row.slug),
+    },
     {
       key: "createdAt",
       label: "Created",
@@ -118,7 +120,7 @@ const OccasionOverview = () => {
       key: "actions",
       label: "Actions",
       width: "w-24",
-      align: "center",
+      align: "right",
       render: (row) => (
         <RowActions
           onEdit={() => {
@@ -136,12 +138,11 @@ const OccasionOverview = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-3 pb-6">
+    <div className={adminListPageClass}>
       <AdminListHeader
         title="Occasions"
-        icon={<FiCalendar />}
         count={rows.length}
-        countLabel="occasions"
+        countLabel={rows.length === 1 ? "occasion" : "occasions"}
         matchCount={filteredRows.length}
         search={search}
         onSearchChange={setSearch}
@@ -150,33 +151,33 @@ const OccasionOverview = () => {
         onAction={() => setIsAddBannerModalOpen(true)}
       />
 
-      {isLoading ? (
-        <SpinnerLoader />
-      ) : filteredRows.length ? (
-        <AdminDataTable
-          columns={columns}
-          rows={filteredRows}
-          rowKey={(row) => row.id}
-        />
-      ) : (
-        <AdminListEmptyState
-          icon={<FiCalendar />}
-          title={
-            search.trim()
-              ? "Nothing matches your search"
-              : "No occasions yet"
-          }
-          message={
-            search.trim()
-              ? "Try a different name or slug."
-              : "Add the first entry to start using it on products."
-          }
-          actionLabel={search.trim() ? undefined : "Add occasion"}
-          onAction={
-            search.trim() ? undefined : () => setIsAddBannerModalOpen(true)
-          }
-        />
-      )}
+      <AdminDataTable
+        columns={columns}
+        rows={filteredRows}
+        rowKey={(row) => row.id}
+        minWidth="min-w-[680px]"
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={refetch}
+        empty={
+          search.trim() ? (
+            <AdminListEmptyState
+              title="Nothing matches your search"
+              message="Try a different name or slug."
+              actionLabel="Clear search"
+              onAction={() => setSearch("")}
+            />
+          ) : (
+            <AdminListEmptyState
+              icon={<FiCalendar />}
+              title="No occasions yet"
+              message="Add the first entry to start using it on products."
+              actionLabel="Add occasion"
+              onAction={() => setIsAddBannerModalOpen(true)}
+            />
+          )
+        }
+      />
 
       <Modal
         setShowModal={setIsAddBannerModalOpen}

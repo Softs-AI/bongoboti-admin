@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { BiSearch } from "react-icons/bi";
+import { FiSearch } from "react-icons/fi";
 
 interface Props {
   previousValue: string;
   handleClick: (value: string) => void;
   placeholder: string;
 }
+
+/** Search box that applies on Enter or on the search button. */
 const ReusableFilterInput = ({
   previousValue,
   handleClick,
@@ -18,25 +20,27 @@ const ReusableFilterInput = ({
   }, [previousValue]);
 
   return (
-    <div className="border-primary flex w-full items-center rounded border">
+    <div className="flex h-8 w-full min-w-0 items-center rounded-md border border-gray-300 bg-white transition-colors focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/15 hover:border-gray-400">
       <input
+        aria-label={placeholder}
         placeholder={placeholder}
         type="text"
-        value={value}
-        onChange={(e: any) => setValue(e.target.value)}
-        className="w-full border-none px-2 py-1 text-sm font-normal outline-none"
-        style={{ border: "none" }}
-        onKeyDown={(e: any) => {
+        value={value ?? ""}
+        onChange={(e) => setValue(e.target.value)}
+        className="h-full w-full min-w-0 rounded-md bg-transparent pl-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-500"
+        onKeyDown={(e) => {
           if (e.key === "Enter") {
-            handleClick(e.target.value);
+            handleClick(e.currentTarget.value);
           }
         }}
       />
       <button
+        type="button"
+        aria-label={`Search: ${placeholder}`}
         onClick={() => handleClick(value)}
-        className="bg-primary rounded-r p-2 text-white"
+        className="flex h-full w-8 shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors hover:text-gray-900"
       >
-        <BiSearch />
+        <FiSearch aria-hidden className="size-4" />
       </button>
     </div>
   );

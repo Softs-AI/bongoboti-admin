@@ -11,14 +11,25 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { FormEvent, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiRefreshCw, FiSearch, FiX } from "react-icons/fi";
+import { FiInbox, FiRefreshCw, FiSearch, FiX } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
 import AddNoteToIncompleteOrderModal from "../ReusableComponents/AddNoteToIncompleteOrderModal";
-import ProductsListSkeleton from "../ReusableComponents/Loaders/ProductListSkeleton";
+import {
+  AdminListFooter,
+  adminTableWrapClass,
+} from "../ReusableComponents/AdminTable/AdminTable";
+import { getFieldClass } from "../ReusableComponents/formFieldStyles";
 import Modal from "../ReusableComponents/Modal/Modal";
-import { NoCartItemFound } from "../ReusableComponents/NoResultFound/NoResultFound";
-import CustomPagination from "../ReusableComponents/PaginationComponent/CustomPagination";
 import FraudCheckModal from "../SingleOrderDetails/FraudCheckModal";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  PageHeader,
+  TableSkeleton,
+  Tabs,
+} from "../ui";
 import { confirmationModal } from "../utils/commonModal";
 import IncompleteOrderCard from "./IncompleteOrderCard";
 import IncompleteOrderHistoryModal from "./IncompleteOrderHistoryModal";
@@ -72,6 +83,7 @@ const IncompleteOrdersListOverview = () => {
   const {
     data: orders,
     isLoading,
+    isError,
     isFetching,
     refetch,
   } = useQuery(getKey(), api, {
@@ -162,119 +174,118 @@ const IncompleteOrdersListOverview = () => {
   };
 
   const total = Number(orders?.total ?? 0);
-  const firstShown = (Number(page) - 1) * PAGE_SIZE + 1;
-  const lastShown = Math.min(Number(page) * PAGE_SIZE, total);
 
   return (
-    <div className="flex h-full flex-col gap-3">
-      {/* header */}
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-2">
-          <h1 className="text-lg font-semibold text-gray-900 sm:text-xl">
-            Incomplete Orders
-          </h1>
-          <span className="rounded-full bg-[#8a1538]/10 px-2.5 py-0.5 text-xs font-semibold text-[#8a1538]">
-            {total}
-          </span>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            aria-label="Refresh"
-            title="Refresh"
-            className="flex size-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
-          >
-            <FiRefreshCw className={isFetching ? "animate-spin" : ""} />
-          </button>
-        </div>
+    <div className="flex h-full min-h-0 flex-col max-lg:h-auto">
+      <PageHeader
+        title="Incomplete orders"
+        count={total}
+        description="Checkouts that were started but not placed."
+        actions={
+          <>
+            <form
+              onSubmit={handleSearch}
+              role="search"
+              className="relative w-64 sm:w-72"
+            >
+              <FiSearch
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
+              />
+              <input
+                type="text"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                aria-label="Search by phone or name"
+                placeholder="Search phone or name"
+                className={getFieldClass(false, "pr-9 pl-9")}
+              />
+              {phoneNumber || name ? (
+                <button
+                  type="button"
+                  onClick={() => handleFilter({ phoneNumber: "", name: "" })}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-1 flex size-7 -translate-y-1/2 items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                >
+                  <FiX className="size-3.5" />
+                </button>
+              ) : null}
+            </form>
+            <IconButton label="Refresh" size="md" onClick={() => refetch()}>
+              <FiRefreshCw
+                className={`size-4 ${isFetching ? "animate-spin" : ""}`}
+              />
+            </IconButton>
+          </>
+        }
+      />
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs font-semibold">
-            {STATUS_TABS.map((tab) => (
-              <button
-                key={tab.label}
-                type="button"
-                onClick={() => handleFilter({ status: tab.value })}
-                className={`flex-1 rounded-md px-3 py-1.5 transition sm:flex-none ${
-                  orderStatus === tab.value
-                    ? "bg-white text-[#8a1538] shadow-sm"
-                    : "text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                {tab.label}
-              </button>
+      <Tabs
+        label="Status"
+        className="mb-3"
+        value={orderStatus}
+        options={STATUS_TABS}
+        onChange={(status) => handleFilter({ status })}
+      />
+
+      <div className={adminTableWrapClass}>
+        {isLoading ? (
+          <TableSkeleton />
+        ) : isError ? (
+          <ErrorState
+            message="Incomplete orders could not be loaded."
+            onRetry={() => refetch()}
+          />
+        ) : orders?.data?.length ? (
+          <div className="divide-y divide-line">
+            {orders.data.map((order: SingleIncompleteOrderDetails, index: number) => (
+              <IncompleteOrderCard
+                key={order._id}
+                order={order}
+                serial={(Number(page) - 1) * PAGE_SIZE + index + 1}
+                isCheckingHistory={checkingOrderId === order._id}
+                onCheckHistory={() => handleCheckHistory(order)}
+                onProcess={() => openProcess(order)}
+                onFraudCheck={() => {
+                  setSelectedOrderForProcess(order);
+                  setIsFraudCheckModalOpen(true);
+                }}
+                onAddNote={() => {
+                  setSelectedOrderForProcess(order);
+                  setIsAddNoteModalOpen(true);
+                }}
+                onCancel={() => handleCancelOrder(order)}
+              />
             ))}
           </div>
-          <form onSubmit={handleSearch} className="relative sm:w-72">
-            <FiSearch className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400" />
-            <input
-              type="search"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Search phone or name"
-              className="w-full rounded-lg border border-gray-200 bg-white py-2 pr-8 pl-9 text-sm shadow-sm outline-none transition focus:border-[#8a1538] focus:ring-2 focus:ring-[#8a1538]/20"
-            />
-            {phoneNumber || name ? (
-              <button
-                type="button"
-                onClick={() => handleFilter({ phoneNumber: "", name: "" })}
-                aria-label="Clear search"
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-              >
-                <FiX className="size-3.5" />
-              </button>
-            ) : null}
-          </form>
-        </div>
-      </div>
-
-      {/* list */}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {isLoading ? (
-          <ProductsListSkeleton />
-        ) : orders?.data?.length ? (
-          <div className="space-y-3 pb-2">
-            {orders.data.map(
-              (order: SingleIncompleteOrderDetails, index: number) => (
-                <IncompleteOrderCard
-                  key={order._id}
-                  order={order}
-                  serial={firstShown + index}
-                  isCheckingHistory={checkingOrderId === order._id}
-                  onCheckHistory={() => handleCheckHistory(order)}
-                  onProcess={() => openProcess(order)}
-                  onFraudCheck={() => {
-                    setSelectedOrderForProcess(order);
-                    setIsFraudCheckModalOpen(true);
-                  }}
-                  onAddNote={() => {
-                    setSelectedOrderForProcess(order);
-                    setIsAddNoteModalOpen(true);
-                  }}
-                  onCancel={() => handleCancelOrder(order)}
-                />
-              ),
-            )}
-          </div>
         ) : (
-          <NoCartItemFound />
+          <EmptyState
+            icon={<FiInbox />}
+            title="No incomplete orders here"
+            message="Checkouts that customers leave unfinished appear in this list."
+            action={
+              phoneNumber || name ? (
+                <Button
+                  onClick={() => handleFilter({ phoneNumber: "", name: "" })}
+                >
+                  Clear search
+                </Button>
+              ) : undefined
+            }
+          />
         )}
       </div>
 
-      {/* pagination */}
-      <div className="flex flex-col items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm sm:flex-row">
-        <span className="text-xs text-gray-500">
-          {total
-            ? `Showing ${firstShown}–${lastShown} of ${total}`
-            : "No orders"}
-        </span>
-        <CustomPagination
-          currentPage={Number(page)}
-          totalPages={Number(orders?.pages) || 1}
-          handlePageChange={(nextPage: number) =>
-            handleFilter({ page: Number(nextPage) })
-          }
-        />
-      </div>
+      <AdminListFooter
+        totalCount={total}
+        page={Number(page)}
+        pageSize={PAGE_SIZE}
+        totalPages={Number(orders?.pages) || 1}
+        onPageChange={(nextPage: number) =>
+          handleFilter({ page: Number(nextPage) })
+        }
+        emptyLabel="No orders"
+      />
 
       <Modal
         setShowModal={setIsProcessOrderModalOpen}

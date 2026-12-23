@@ -1,37 +1,52 @@
-import { Dialog, Transition } from "@headlessui/react";
-import React, { FC, Fragment } from "react";
+import { Dialog, DialogBackdrop, DialogPanel } from "@headlessui/react";
+import React, { FC } from "react";
+import { InsideModalContext } from "./modalContext";
+
 type Props = {
   showModal: boolean;
   setShowModal: React.Dispatch<React.SetStateAction<boolean>>;
   children: React.ReactNode;
+  /**
+   * Lets Escape and an outside click close the dialog. Off by default: most
+   * dialogs hold form input that would be lost.
+   */
+  dismissible?: boolean;
+  /** Accessible name when the content has no `AdminFormModal` title. */
+  label?: string;
 };
 
-const Modal: FC<Props> = ({ children, showModal, setShowModal }) => {
-  const handleDismiss = () => setShowModal(true);
-  return (
-    <Transition appear show={showModal} as={Fragment}>
-      <Dialog
-        as="div"
-        className="relative"
-        style={{ zIndex: 99 }}
-        onClose={handleDismiss}
-      >
-        <div className="fixed inset-0 overflow-y-auto">
-          <div className="flex min-h-full items-center justify-center bg-[#0F172AAD] p-4">
-            <Transition.Child
-              as={Fragment}
-              enterFrom="opacity-0 scale-95"
-              enterTo="opacity-100 scale-100"
-              leaveFrom="opacity-100 scale-100"
-              leaveTo="opacity-0 scale-95"
-            >
-              <Dialog.Panel>{children}</Dialog.Panel>
-            </Transition.Child>
-          </div>
-        </div>
-      </Dialog>
-    </Transition>
-  );
-};
+const Modal: FC<Props> = ({
+  children,
+  showModal,
+  setShowModal,
+  dismissible = false,
+  label,
+}) => (
+  <Dialog
+    open={showModal}
+    onClose={() => {
+      if (dismissible) setShowModal(false);
+    }}
+    aria-label={label}
+    className="relative z-[99]"
+  >
+    <DialogBackdrop
+      transition
+      className="fixed inset-0 bg-gray-900/45 transition-opacity duration-150 ease-out data-[closed]:opacity-0"
+    />
+    <div className="fixed inset-0 overflow-y-auto">
+      <div className="flex min-h-full items-center justify-center p-3 sm:p-4">
+        <DialogPanel
+          transition
+          className="max-w-full rounded-2xl shadow-dialog transition duration-150 ease-out data-[closed]:scale-[0.98] data-[closed]:opacity-0"
+        >
+          <InsideModalContext.Provider value={true}>
+            {children}
+          </InsideModalContext.Provider>
+        </DialogPanel>
+      </div>
+    </div>
+  </Dialog>
+);
 
 export default Modal;

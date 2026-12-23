@@ -1,160 +1,114 @@
 @import "tailwindcss";
-:root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
+
+/* Design tokens. Usage rules live in DESIGN.md. */
+@theme {
+  --font-sans:
+    "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont,
+    Roboto, "Helvetica Neue", "Noto Sans Bengali", "Nirmala UI", sans-serif;
+
+  /* Brand: tints and shades of the existing #8a1538 maroon only. */
+  --color-brand-50: #fcf5f7;
+  --color-brand-100: #f7e9ed;
+  --color-brand-200: #eddadf;
+  --color-brand-300: #e0b4c0;
+  --color-brand-500: #a83a5a;
+  --color-brand-600: #8a1538;
+  --color-brand-700: #6b1030;
+  --color-brand-800: #520c25;
+  --color-brand-900: #2d161c;
+  --color-primary: #8a1538;
+  --color-primary-dark: #6b1030;
+  --color-tertiary: #f3b6c6;
+
+  /* One neutral ramp: gray-* and slate-* resolve to the same values. */
+  --color-gray-50: #f9fafb;
+  --color-gray-100: #f3f4f6;
+  --color-gray-200: #e5e7eb;
+  --color-gray-300: #d1d5db;
+  --color-gray-400: #9ca3af;
+  --color-gray-500: #667085;
+  --color-gray-600: #4b5563;
+  --color-gray-700: #374151;
+  --color-gray-800: #1f2937;
+  --color-gray-900: #111827;
+  --color-slate-50: #f9fafb;
+  --color-slate-100: #f3f4f6;
+  --color-slate-200: #e5e7eb;
+  --color-slate-300: #d1d5db;
+  --color-slate-400: #9ca3af;
+  --color-slate-500: #667085;
+  --color-slate-600: #4b5563;
+  --color-slate-700: #374151;
+  --color-slate-800: #1f2937;
+  --color-slate-900: #111827;
+
+  --color-canvas: #f8f8f9;
+  --color-surface: #ffffff;
+  --color-line: #e5e7eb;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  /* Radius: controls 6px, panels 8px, dialogs 12px. */
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.75rem;
+
+  --shadow-sm: 0 1px 2px 0 rgb(17 24 39 / 0.04);
+  --shadow-popover:
+    0 4px 16px -2px rgb(17 24 39 / 0.12), 0 0 0 1px rgb(17 24 39 / 0.05);
+  --shadow-dialog: 0 20px 40px -12px rgb(17 24 39 / 0.28);
 }
 
-@media (prefers-color-scheme: dark) {
+/* In the base layer so utilities (list-none, m-0, font-semibold) win. */
+@layer base {
   :root {
-    --foreground-rgb: 255, 255, 255;
-    --background-start-rgb: 0, 0, 0;
-    --background-end-rgb: 0, 0, 0;
+    color-scheme: light;
+    --header-h: 56px;
+  }
+
+  body {
+    width: 100%;
+    font-family: var(--font-sans);
+    font-weight: 400;
+    color: var(--color-gray-900);
+    background: var(--color-canvas);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+
+  ul {
+    list-style-type: disc;
+    margin-left: 40px;
+    font-weight: normal;
+  }
+
+  li {
+    margin-bottom: 0.5em;
+    font-weight: normal;
+  }
+
+  p {
+    font-weight: normal;
   }
 }
 
-body {
-  font-weight: 400;
-  width: 100%;
-  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI',
-               Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue',
-               sans-serif;
-  -webkit-font-smoothing: antialiased; /* Smooth edges for WebKit browsers */
-  -moz-osx-font-smoothing: grayscale;  /* Smooth edges for Firefox on Mac */
-}
-
-
-ul {
-  list-style-type: disc; 
-  margin-left: 40px; 
-  font-weight: normal;
-}
-
-li {
-  margin-bottom: 0.5em;  
-  font-weight: normal;
-}
-p{
-  font-weight: normal;
-}
-
-.bzbtoast {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  color: white;
-  padding: 0px;
-  border-radius: 10px;
-}
-
-.bzbtoastsize {
-  border-radius: 10px;
-  display: flex;
-  height: 36px;
-  width: 36px;
-  align-items: center;
-  padding: 8px;
-}
-.bzbtoasticon {
-  height: 20px;
-  width: 20px;
-  color: white;
-}
-.toastloading {
-  background-color: #3949ab;
-}
-.toastloadingicon {
-  height: 20px;
-  width: 20px;
-  transform: rotate(180deg);
-}
-
-.toastsuccess {
-  background-color: #16a34a;
-}
-
-.toasterror {
-  background-color: #e53935;
-}
-
-.toastloading {
-  background-color: #3949ab;
-}
-
-.toastblank {
-  background-color: #ffb300;
-}
-
-.iiz{
-  height: 100% !important;
-  width: 100% !important;
-}
-
-.iiz >div{
-  height: 100% !important;
-}
-
-.iiz__img{
-  height: 100% !important;
-  width: 100% !important;
-}
-
-@keyframes blink {
-  0% {
-    opacity: 1;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-  50% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
-.blink {
-  animation: blink 1s infinite;
-}
-
-/* Navbar incomplete-orders alert: hard blink on the warning sign, soft
-   pulsing red glow on the pill. Runs all the time on purpose. */
-@keyframes priority-blink {
-  0%, 55% { opacity: 1; }
-  60%, 95% { opacity: 0.15; }
-  100% { opacity: 1; }
-}
-.priority-blink {
-  animation: priority-blink 1s step-end infinite;
-}
-
-@keyframes priority-glow {
-  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
-  70% { box-shadow: 0 0 0 9px rgba(239, 68, 68, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-}
-.priority-alert {
-  animation: priority-glow 1.4s ease-out infinite;
-}
-
-/* common styles */
-.bg-primary{
-  background-color: #8a1538;
-}
-
-.bg-tertiary{
-  background-color: #f3b6c6;
-}
-
-.border-primary{
-  border-color: #8a1538;
-}
-
-.gradient-background{
-  background: radial-gradient(circle, rgba(138, 21, 56,1) 50%, rgba(243, 182, 198,1) 90%)
-}
-
-.text-gradient {
-  background: radial-gradient(circle, rgba(138, 21, 56,1) 15%, rgba(243, 182, 198,1) 90%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }

@@ -2,7 +2,6 @@ import { BASE_URL_ADMIN } from "@/environment/environment";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiFileText, FiSearch, FiTag } from "react-icons/fi";
 import AdminFormModal, {
   FormActions,
   FormField,
@@ -158,7 +157,6 @@ const AddOrEditBrandModal = ({
           ? name || "Edit this brand's details and SEO."
           : "Create a brand with its logo, banner and SEO details."
       }
-      icon={<FiTag />}
       onClose={handleClose}
       footer={
         <FormActions
@@ -170,7 +168,7 @@ const AddOrEditBrandModal = ({
         />
       }
     >
-      <FormSection title="Brand details" icon={<FiTag className="size-3.5" />}>
+      <FormSection title="Brand details">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
           <div className="grid grid-cols-2 gap-3 md:col-span-5">
             <AdminImageSelector
@@ -192,7 +190,7 @@ const AddOrEditBrandModal = ({
               <input
                 type="text"
                 value={name}
-                className={getFieldClass(false, "px-3 py-2")}
+                className={getFieldClass(false, "px-3")}
                 placeholder="Enter brand name"
                 onChange={(e) => setName(e.target.value)}
               />
@@ -204,7 +202,7 @@ const AddOrEditBrandModal = ({
               <input
                 type="text"
                 value={slug}
-                className={getFieldClass(false, "px-3 py-2")}
+                className={getFieldClass(false, "px-3")}
                 placeholder="enter-brand-slug"
                 onChange={(e) => setSlug(e.target.value)}
               />
@@ -216,14 +214,13 @@ const AddOrEditBrandModal = ({
       <FormSection
         title="SEO"
         subtitle="Optional, but improves how this brand appears in search."
-        icon={<FiSearch className="size-3.5" />}
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <FormField label="Meta title">
             <input
               type="text"
               value={metaTitle}
-              className={getFieldClass(false, "px-3 py-2")}
+              className={getFieldClass(false, "px-3")}
               placeholder="Enter meta title"
               onChange={(e) => setMetaTitle(e.target.value)}
             />
@@ -234,7 +231,7 @@ const AddOrEditBrandModal = ({
             <input
               type="text"
               value={imageAlt}
-              className={getFieldClass(false, "px-3 py-2")}
+              className={getFieldClass(false, "px-3")}
               placeholder="Describe the brand image"
               onChange={(e) => setImageAlt(e.target.value)}
             />
@@ -267,10 +264,7 @@ const AddOrEditBrandModal = ({
         </div>
       </FormSection>
 
-      <FormSection
-        title="Brand description"
-        icon={<FiFileText className="size-3.5" />}
-      >
+      <FormSection title="Brand description">
         <CustomTextEditorTwo
           placeholder="Write your content here"
           value={description || ""}

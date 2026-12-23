@@ -22,6 +22,18 @@ import { SingleCourier } from "@/services/courierServices";
 import AdminCustomDropdown from "../ReusableComponents/AdminCustomDropdown";
 import Modal from "../ReusableComponents/Modal/Modal";
 import SinglePage from "../ReusableComponents/PDF/SinglePage";
+import { Button } from "../ui";
+import {
+  BookingFooter,
+  FieldMessage,
+  Section,
+} from "./CourierBookingFields";
+import {
+  bookingBodyClass,
+  bookingControlClass,
+  bookingFormClass,
+  bookingLabelClass,
+} from "./courierBookingStyles";
 
 const itemTypes = [
   { id: 1, name: "Document" },
@@ -288,16 +300,14 @@ const BookOrderOnPathaoModal = ({
     <>
       <form
         onSubmit={formik.handleSubmit}
-        className="flex min-h-0 flex-1 flex-col"
+        className={bookingFormClass}
       >
-        {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4">
+        <div className={bookingBodyClass}>
 
-          {/* Section: Recipient */}
-          <Section title="Recipient Info">
+          <Section title="Recipient">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field
-                label="Full Name"
+                label="Recipient name"
                 name="name"
                 value={formik.values.name}
                 onChange={formik.handleChange}
@@ -305,7 +315,7 @@ const BookOrderOnPathaoModal = ({
                 error={formik.touched.name && formik.errors.name}
               />
               <Field
-                label="Phone Number"
+                label="Phone"
                 name="phone"
                 value={formik.values.phone}
                 onChange={formik.handleChange}
@@ -315,7 +325,7 @@ const BookOrderOnPathaoModal = ({
               />
               <div className="sm:col-span-2">
                 <TextAreaField
-                  label="Delivery Address"
+                  label="Delivery address"
                   name="deliveryAddress"
                   value={formik.values.deliveryAddress}
                   onChange={formik.handleChange}
@@ -336,42 +346,38 @@ const BookOrderOnPathaoModal = ({
             </div>
           </Section>
 
-          {/* Section: Location */}
           <Section title="Location">
             {/* Address suggestion row */}
-            <div className="mb-3 flex flex-col gap-2 rounded-lg border border-blue-100 bg-blue-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mb-4 flex flex-col gap-2 rounded-md bg-gray-50 p-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-blue-700">AI Suggestion</p>
-                <p className="truncate text-sm text-blue-900">
+                <p className="text-xs text-gray-500">
+                  Suggested from the address
+                </p>
+                <p className="truncate text-sm text-gray-900">
                   {parsedAddress?.district_name
-                    ? `${parsedAddress.district_name} › ${parsedAddress.zone_name} › ${parsedAddress.area_name}`
-                    : "No suggestion yet — click Parse Address"}
+                    ? `${parsedAddress.district_name}, ${parsedAddress.zone_name}, ${parsedAddress.area_name}`
+                    : "No suggestion yet"}
                 </p>
               </div>
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={handleGetAddressParser}
-                  className="whitespace-nowrap rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
-                >
-                  Parse Address
-                </button>
-                <button
-                  type="button"
+                <Button size="sm" onClick={handleGetAddressParser}>
+                  Read address
+                </Button>
+                <Button
+                  size="sm"
                   onClick={() => {
                     formik.setFieldValue("city", parsedAddress?.district_id);
                     formik.setFieldValue("zone", parsedAddress?.zone_id);
                     formik.setFieldValue("area", parsedAddress?.area_id);
                   }}
                   disabled={!parsedAddress?.district_id}
-                  className="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-40"
                 >
                   Apply
-                </button>
+                </Button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-3">
               <AdminCustomDropdown
                 label="City"
                 name="city"
@@ -427,11 +433,10 @@ const BookOrderOnPathaoModal = ({
             </div>
           </Section>
 
-          {/* Section: Order Details */}
-          <Section title="Order Details">
+          <Section title="Parcel">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <SelectField
-                label="Delivery Type"
+                label="Delivery type"
                 name="deliveryType"
                 value={String(formik.values.deliveryType)}
                 onChange={formik.handleChange}
@@ -443,7 +448,7 @@ const BookOrderOnPathaoModal = ({
                 ))}
               </SelectField>
               <SelectField
-                label="Item Type"
+                label="Item type"
                 name="itemType"
                 value={String(formik.values.itemType)}
                 onChange={formik.handleChange}
@@ -474,7 +479,7 @@ const BookOrderOnPathaoModal = ({
               />
               <div className="sm:col-span-2">
                 <Field
-                  label="Amount to Collect (BDT)"
+                  label="COD amount (৳)"
                   name="amountToCollect"
                   value={String(formik.values.amountToCollect)}
                   onChange={formik.handleChange}
@@ -485,75 +490,48 @@ const BookOrderOnPathaoModal = ({
               </div>
               <div className="sm:col-span-2">
                 <TextAreaField
-                  label="Product Description"
+                  label="Product description"
                   name="description"
                   value={formik.values.description}
                   onChange={formik.handleChange}
                   onBlur={formik.handleBlur}
-                  helperText="Auto-filled from products — you can edit this."
+                  helperText="Auto-filled from products. You can edit this."
                 />
               </div>
             </div>
           </Section>
         </div>
 
-        {/* Sticky footer — always visible */}
-        <div className="flex flex-shrink-0 items-center gap-3 border-t border-gray-100 bg-white px-5 py-4">
-          <button
-            type="button"
-            onClick={handleClose}
-            disabled={isBooking}
-            className="flex-1 rounded-xl border border-gray-200 bg-gray-50 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:opacity-50"
-          >
-            Close
-          </button>
-          <button
-            type="submit"
-            disabled={Boolean(orderDetails?.courierTracking) || isBooking}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
-          >
-            {isBooking ? (
-              <>
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                Booking...
-              </>
-            ) : orderDetails?.courierTracking ? (
-              "Already Booked"
-            ) : (
-              "Book on Pathao"
-            )}
-          </button>
-        </div>
+        <BookingFooter
+          onClose={handleClose}
+          isBooking={isBooking}
+          disabled={Boolean(orderDetails?.courierTracking)}
+          submitLabel={
+            orderDetails?.courierTracking ? "Already booked" : "Book on Pathao"
+          }
+        />
       </form>
 
       <Modal showModal={isZonesLoading} setShowModal={setIsZonesLoading}>
-        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl bg-white px-10 py-12 shadow-2xl">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
-          <p className="text-sm font-semibold text-gray-700">Loading zones...</p>
-        </div>
+        <LoadingNotice text="Loading zones..." />
       </Modal>
       <Modal showModal={isAreasLoading} setShowModal={setIsAreasLoading}>
-        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl bg-white px-10 py-12 shadow-2xl">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
-          <p className="text-sm font-semibold text-gray-700">Loading areas...</p>
-        </div>
+        <LoadingNotice text="Loading areas..." />
       </Modal>
     </>
   );
 };
 
-const Section = ({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) => (
-  <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-    <p className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-gray-400">
-      {title}
-    </p>
-    {children}
+const LoadingNotice = ({ text }: { text: string }) => (
+  <div
+    role="status"
+    className="flex items-center gap-3 rounded-2xl bg-surface p-6 text-sm text-gray-700 shadow-dialog"
+  >
+    <span
+      aria-hidden
+      className="size-5 animate-spin rounded-full border-2 border-brand-600 border-t-transparent"
+    />
+    {text}
   </div>
 );
 
@@ -578,7 +556,7 @@ const Field = ({
   placeholder?: string;
   helperText?: string;
 }) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
+  <label className={bookingLabelClass}>
     <span>{label}</span>
     <input
       type="text"
@@ -589,7 +567,7 @@ const Field = ({
       placeholder={placeholder}
       onChange={onChange}
       onBlur={onBlur}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
+      className={bookingControlClass(Boolean(error))}
       onKeyDown={(e) => {
         if (
           numeric &&
@@ -600,8 +578,7 @@ const Field = ({
         }
       }}
     />
-    {helperText ? <span className="text-xs text-gray-400">{helperText}</span> : null}
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
+    <FieldMessage error={error} helperText={helperText} />
   </label>
 );
 
@@ -624,7 +601,7 @@ const TextAreaField = ({
   placeholder?: string;
   helperText?: string;
 }) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
+  <label className={bookingLabelClass}>
     <span>{label}</span>
     <textarea
       id={name}
@@ -634,10 +611,9 @@ const TextAreaField = ({
       onChange={onChange}
       onBlur={onBlur}
       rows={3}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
+      className={bookingControlClass(Boolean(error), "py-2")}
     />
-    {helperText ? <span className="text-xs text-gray-400">{helperText}</span> : null}
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
+    <FieldMessage error={error} helperText={helperText} />
   </label>
 );
 
@@ -658,7 +634,7 @@ const SelectField = ({
   error?: string | false;
   children: React.ReactNode;
 }) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
+  <label className={bookingLabelClass}>
     <span>{label}</span>
     <select
       id={name}
@@ -666,11 +642,11 @@ const SelectField = ({
       value={value}
       onChange={onChange}
       onBlur={onBlur}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
+      className={bookingControlClass(Boolean(error))}
     >
       {children}
     </select>
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
+    <FieldMessage error={error} />
   </label>
 );
 

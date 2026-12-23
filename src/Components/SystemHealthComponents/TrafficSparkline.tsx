@@ -1,5 +1,6 @@
 import { TrafficPoint } from "@/Types/systemHealthTypes";
 import { useMemo } from "react";
+import { CHART_COLORS } from "../ReusableComponents/Graphs/chartOptions";
 
 /**
  * Inline SVG area chart for the per-minute page-view timeline. Kept dependency
@@ -12,7 +13,7 @@ const TrafficSparkline = ({
   points: TrafficPoint[];
   height?: number;
 }) => {
-  const { areaPath, linePath, peak, bars } = useMemo(() => {
+  const { areaPath, linePath, peak } = useMemo(() => {
     const values = points.map((point) => point.views);
     const max = Math.max(...values, 1);
     const width = 100;
@@ -34,18 +35,13 @@ const TrafficSparkline = ({
       linePath: line,
       areaPath: coords.length ? `${line} L100,100 L0,100 Z` : "",
       peak: max,
-      bars: points.map((point, index) => ({
-        ...point,
-        x: index * step,
-        heightPercent: (point.views / max) * 100,
-      })),
     };
   }, [points]);
 
   if (!points.length) {
     return (
       <div
-        className="flex items-center justify-center rounded-lg bg-gray-50 text-xs text-gray-400"
+        className="flex items-center justify-center text-sm text-gray-500"
         style={{ height }}
       >
         No traffic data yet
@@ -60,15 +56,8 @@ const TrafficSparkline = ({
         preserveAspectRatio="none"
         className="size-full overflow-visible"
         role="img"
-        aria-label="Page views per minute"
+        aria-label={`Page views per minute, peak ${peak}`}
       >
-        <defs>
-          <linearGradient id="trafficFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#8a1538" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#8a1538" stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-
         {[0, 50, 100].map((line) => (
           <line
             key={line}
@@ -82,30 +71,21 @@ const TrafficSparkline = ({
           />
         ))}
 
-        <path d={areaPath} fill="url(#trafficFill)" />
+        <path d={areaPath} fill={CHART_COLORS.current} fillOpacity="0.07" />
         <path
           d={linePath}
           fill="none"
-          stroke="#8a1538"
+          stroke={CHART_COLORS.current}
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
         />
 
-        {bars.length ? (
-          <circle
-            cx={bars[bars.length - 1].x}
-            cy={100 - bars[bars.length - 1].heightPercent}
-            r="2"
-            fill="#8a1538"
-            vectorEffect="non-scaling-stroke"
-          />
-        ) : null}
       </svg>
 
-      <span className="absolute top-0 right-0 rounded bg-white/80 px-1 text-[10px] font-medium text-gray-400">
-        peak {peak}
+      <span className="absolute top-0 right-0 bg-white/80 px-1 text-xs text-gray-500 tabular-nums">
+        Peak {peak}/min
       </span>
     </div>
   );

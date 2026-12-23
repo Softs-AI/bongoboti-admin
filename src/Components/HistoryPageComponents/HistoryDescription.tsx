@@ -1,5 +1,5 @@
 import { ReactNode, useMemo, useState } from "react";
-import { FiCheck, FiChevronDown, FiChevronUp, FiCopy } from "react-icons/fi";
+import { Button } from "@/Components/ui";
 import {
   describeShape,
   IMAGE_URL_REGEX,
@@ -16,30 +16,30 @@ import {
 type CodeLine = { indent: number; content: ReactNode };
 
 const Punctuation = ({ children }: { children: ReactNode }) => (
-  <span className="text-slate-400">{children}</span>
+  <span className="text-gray-500">{children}</span>
 );
 
 const PrimitiveToken = ({ value }: { value: JsonValue }) => {
-  if (value === null) return <span className="text-slate-400 italic">null</span>;
+  if (value === null) return <span className="text-gray-500">null</span>;
 
   if (typeof value === "boolean")
-    return <span className="font-medium text-violet-600">{String(value)}</span>;
+    return <span className="text-gray-900">{String(value)}</span>;
 
   if (typeof value === "number")
-    return <span className="text-blue-600">{value}</span>;
+    return <span className="text-gray-900 tabular-nums">{value}</span>;
 
   const text = String(value);
   const isLink = URL_REGEX.test(text);
 
   return (
-    <span className="break-all text-emerald-700">
+    <span className="break-all text-gray-900">
       "
       {isLink ? (
         <a
           href={text.startsWith("http") ? text : `https://${text}`}
           target="_blank"
           rel="noreferrer"
-          className="underline decoration-emerald-300 underline-offset-2 hover:text-emerald-800"
+          className="text-brand-600 underline decoration-brand-300 underline-offset-2 hover:text-brand-700"
           title={IMAGE_URL_REGEX.test(text) ? "Open image" : "Open link"}
         >
           {text}
@@ -54,7 +54,7 @@ const PrimitiveToken = ({ value }: { value: JsonValue }) => {
 
 const KeyToken = ({ name }: { name: string }) => (
   <>
-    <span className="font-medium text-[#850f2c]">"{name}"</span>
+    <span className="text-gray-500">"{name}"</span>
     <Punctuation>: </Punctuation>
   </>
 );
@@ -192,73 +192,34 @@ const JsonViewer = ({ value }: { value: JsonValue }) => {
   };
 
   return (
-    <div className="w-full max-w-[560px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-2.5 py-1.5">
-        <span className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          JSON
-          <span className="font-normal tracking-normal text-slate-400 normal-case">
-            · {describeShape(value)}
-          </span>
-        </span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-700"
-          title="Copy JSON"
-        >
-          {copied ? (
-            <>
-              <FiCheck className="text-emerald-600" /> Copied
-            </>
-          ) : (
-            <>
-              <FiCopy /> Copy
-            </>
-          )}
-        </button>
+    <div className="w-full max-w-2xl overflow-hidden rounded-md border border-line">
+      <div className="flex items-center justify-between py-1 pr-1 pl-3">
+        <span className="text-xs text-gray-500">{describeShape(value)}</span>
+        <Button size="sm" variant="ghost" onClick={handleCopy} className="h-6">
+          {copied ? "Copied" : "Copy"}
+        </Button>
       </div>
 
-      <div className="relative">
-        <div className="max-h-80 overflow-auto px-1 py-1.5 font-mono text-[11.5px] leading-[1.6]">
-          {visibleLines.map((line, index) => (
-            <div
-              key={index}
-              className="flex gap-2 rounded px-1 hover:bg-[#8a1538]/[0.06]"
-            >
-              <span className="w-5 shrink-0 text-right text-[10px] text-slate-300 select-none">
-                {index + 1}
-              </span>
-              <span
-                className="min-w-0 whitespace-pre-wrap"
-                style={{ paddingLeft: `${line.indent * 14}px` }}
-              >
-                {line.content}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        {isCollapsible && !expanded ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white to-transparent" />
-        ) : null}
+      <div className="max-h-80 overflow-auto px-3 pb-2 font-mono text-xs leading-5">
+        {visibleLines.map((line, index) => (
+          <div
+            key={index}
+            className="whitespace-pre-wrap"
+            style={{ paddingLeft: `${line.indent * 14}px` }}
+          >
+            {line.content}
+          </div>
+        ))}
       </div>
 
       {isCollapsible ? (
         <button
           type="button"
           onClick={() => setExpanded((previous) => !previous)}
-          className="flex w-full cursor-pointer items-center justify-center gap-1 border-t border-slate-100 bg-slate-50/60 py-1 text-[11px] font-medium text-[#8a1538] transition hover:bg-slate-100"
+          aria-expanded={expanded}
+          className="w-full border-t border-line py-1.5 text-xs font-medium text-brand-600 transition-colors hover:bg-gray-50 focus-visible:-outline-offset-2"
         >
-          {expanded ? (
-            <>
-              <FiChevronUp /> Collapse
-            </>
-          ) : (
-            <>
-              <FiChevronDown /> Show all {lines.length} lines
-            </>
-          )}
+          {expanded ? "Show less" : `Show all ${lines.length} lines`}
         </button>
       ) : null}
     </div>
@@ -273,7 +234,7 @@ const HistoryDescription = ({ descriptions }: { descriptions?: string }) => {
   const parsed = useMemo(() => parseDescription(descriptions), [descriptions]);
 
   if (parsed.kind === "empty") {
-    return <span className="text-xs text-slate-400 italic">No content</span>;
+    return <span className="text-sm text-gray-500">No content</span>;
   }
 
   if (parsed.kind === "json") return <JsonViewer value={parsed.value} />;
@@ -281,14 +242,14 @@ const HistoryDescription = ({ descriptions }: { descriptions?: string }) => {
   if (parsed.kind === "html") {
     return (
       <div
-        className="max-w-[560px] text-xs break-words text-gray-700 [&_a]:text-[#8a1538] [&_a]:underline [&_li]:my-0.5 [&_p]:m-0 [&_ul]:mt-1 [&_ul]:list-disc [&_ul]:pl-4"
+        className="max-w-2xl text-sm break-words text-gray-600 [&_a]:text-brand-600 [&_a]:underline [&_li]:my-0.5 [&_p]:m-0 [&_ul]:mt-1 [&_ul]:list-disc [&_ul]:pl-4"
         dangerouslySetInnerHTML={{ __html: parsed.value }}
       />
     );
   }
 
   return (
-    <p className="max-w-[560px] text-xs break-words whitespace-pre-wrap text-gray-700">
+    <p className="max-w-2xl text-sm break-words whitespace-pre-wrap text-gray-600">
       {parsed.value}
     </p>
   );

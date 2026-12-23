@@ -1,3 +1,10 @@
+import {
+  EmptyState,
+  ErrorState,
+  IconButton,
+  Skeleton,
+  Tabs,
+} from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import {
   getNotificationsApi,
@@ -10,14 +17,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
-import { FiBell, FiCheck, FiCheckCircle, FiChevronRight } from "react-icons/fi";
+import { FiBell, FiCheck } from "react-icons/fi";
 import { Link, useNavigate } from "react-router-dom";
 import { NotificationIcon } from "./notificationUi";
-import {
-  SEVERITY_STYLES,
-  timeAgo,
-  useNotificationSocketRefresh,
-} from "./notificationUtils";
+import { timeAgo, useNotificationSocketRefresh } from "./notificationUtils";
 
 const PANEL_WIDTH = 400;
 
@@ -45,7 +48,7 @@ const NotificationBell = () => {
   const unread = countData?.unreadCount ?? 0;
 
   const listApi = getNotificationsApi({ page: 1, size: 8, status: tab });
-  const { data: listData, isLoading } = useQuery(
+  const { data: listData, isLoading, isError, refetch } = useQuery(
     listApi.getKey(),
     listApi.api,
     { enabled: open },
@@ -54,9 +57,14 @@ const NotificationBell = () => {
   const place = useCallback(() => {
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
+    const width = Math.min(window.innerWidth - 16, PANEL_WIDTH);
     setPos({
       top: rect.bottom + 10,
-      right: Math.max(8, window.innerWidth - rect.right),
+      // Under the bell, but never past either edge of the screen.
+      right: Math.min(
+        Math.max(8, window.innerWidth - rect.right),
+        window.innerWidth - width - 8,
+      ),
     });
   }, []);
 
@@ -72,6 +80,10 @@ const NotificationBell = () => {
   }, [open, place]);
 
   useEffect(() => {
+    if (open) panelRef.current?.focus();
+  }, [open]);
+
+  useEffect(() => {
     if (!open) return;
     const onClick = (event: MouseEvent) => {
       const target = event.target as Node;
@@ -82,7 +94,9 @@ const NotificationBell = () => {
         setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
     };
     document.addEventListener("mousedown", onClick);
     document.addEventListener("keydown", onKey);
@@ -111,160 +125,135 @@ const NotificationBell = () => {
     <div
       ref={panelRef}
       role="dialog"
+      tabIndex={-1}
       aria-label="Notifications"
       style={{
         top: pos.top,
         right: pos.right,
         width: `min(calc(100vw - 16px), ${PANEL_WIDTH}px)`,
       }}
-      className="fixed z-[1000] flex max-h-[min(560px,calc(100vh-80px))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-800 shadow-2xl ring-1 ring-black/5"
+      className="fixed z-[1000] flex max-h-[min(560px,calc(100dvh-80px))] flex-col overflow-hidden rounded-lg bg-white text-gray-900 shadow-popover outline-none"
     >
-      {/* header */}
-      <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#faf3f5] to-white px-4 pt-4 pb-3">
-        <div className="flex items-center gap-2">
-          <h3 className="text-[15px] font-semibold text-gray-900">
-            Notifications
-          </h3>
-          {unread > 0 && (
-            <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">
-              {unread} new
-            </span>
-          )}
-        </div>
+      <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-1">
+        <h2 className="text-sm font-semibold">Notifications</h2>
         <button
           type="button"
           disabled={!unread || markAll.isLoading}
           onClick={() => markAll.mutate()}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[#8a1538] transition hover:bg-[#8a1538]/10 disabled:cursor-default disabled:text-gray-400 disabled:hover:bg-transparent"
+          className="rounded text-xs font-medium text-brand-600 hover:text-brand-700 disabled:text-gray-400"
         >
-          <FiCheckCircle className="size-3.5" /> Mark all read
+          Mark all read
         </button>
       </div>
 
-      {/* tabs */}
-      <div className="flex gap-5 border-b border-gray-100 px-4">
-        {(["all", "unread"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setTab(value)}
-            className={`-mb-px cursor-pointer border-b-2 pt-1 pb-2 text-xs font-semibold capitalize transition ${
-              tab === value
-                ? "border-[#8a1538] text-[#8a1538]"
-                : "border-transparent text-gray-500 hover:text-gray-800"
-            }`}
-          >
-            {value}
-            {value === "unread" && unread > 0 ? (
-              <span className="ml-1.5 rounded-full bg-[#8a1538]/10 px-1.5 py-px text-[10px] text-[#8a1538]">
-                {unread}
-              </span>
-            ) : null}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Filter notifications"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "all", label: "All" },
+          { value: "unread", label: "Unread", count: unread },
+        ]}
+        className="overflow-y-hidden px-4"
+      />
 
-      {/* list */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {isLoading ? (
-          <div className="space-y-2 p-3">
+          <div role="status" aria-label="Loading" className="divide-y divide-line">
             {[0, 1, 2].map((key) => (
-              <div key={key} className="flex gap-3 rounded-xl p-2">
-                <div className="size-9 animate-pulse rounded-full bg-gray-100" />
-                <div className="flex-1 space-y-2 py-1">
-                  <div className="h-3 w-1/2 animate-pulse rounded bg-gray-100" />
-                  <div className="h-3 w-5/6 animate-pulse rounded bg-gray-100" />
-                </div>
+              <div key={key} className="space-y-2 px-4 py-3.5 pl-9">
+                <Skeleton className="h-3.5 w-1/2" />
+                <Skeleton className="h-3 w-5/6" />
               </div>
             ))}
           </div>
+        ) : isError ? (
+          <ErrorState
+            message="Notifications could not be loaded."
+            onRetry={() => refetch()}
+          />
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-            <span className="inline-flex size-12 items-center justify-center rounded-full bg-[#8a1538]/10 text-[#8a1538]">
-              <FiBell className="size-5" />
-            </span>
-            <p className="text-sm font-medium text-gray-700">
-              {tab === "unread" ? "You're all caught up" : "No notifications yet"}
-            </p>
-            <p className="text-xs text-gray-500">
-              {tab === "unread"
-                ? "New alerts from other admins will show up here."
-                : "Cancelled or edited orders and product changes appear here."}
-            </p>
-          </div>
+          <EmptyState
+            title={tab === "unread" ? "Nothing unread" : "No notifications yet"}
+            message={
+              tab === "unread"
+                ? "New alerts from other admins show up here."
+                : "Cancelled or edited orders and product changes appear here."
+            }
+          />
         ) : (
-          <ul className="divide-y divide-gray-100">
-            {items.map((item) => {
-              const accent =
-                SEVERITY_STYLES[item.severity] ?? SEVERITY_STYLES.info;
-              return (
-                <li
-                  key={item._id}
-                  className={`group relative flex gap-3 px-4 py-3 transition hover:bg-gray-50 ${
-                    item.isRead ? "" : "bg-[#faf3f5]/70"
-                  }`}
+          <ul className="m-0 list-none divide-y divide-line">
+            {items.map((item) => (
+              <li
+                key={item._id}
+                className="group relative m-0 flex items-start transition-colors hover:bg-gray-50"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    navigate(ROUTES.NOTIFICATIONS.VIEW(item._id));
+                  }}
+                  className="flex min-w-0 flex-1 gap-3 py-3 pr-4 pl-4 text-left focus-visible:-outline-offset-2"
                 >
-                  {!item.isRead && (
-                    <span
-                      className={`absolute inset-y-0 left-0 w-[3px] ${accent.dot}`}
-                    />
-                  )}
-                  <NotificationIcon type={item.type} severity={item.severity} />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      navigate(ROUTES.NOTIFICATIONS.VIEW(item._id));
-                    }}
-                    className="min-w-0 flex-1 cursor-pointer text-left"
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p
-                        className={`truncate text-[13px] text-gray-900 ${
-                          item.isRead ? "font-medium" : "font-semibold"
+                  <NotificationIcon
+                    type={item.type}
+                    severity={item.severity}
+                    className="mt-0.5"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span
+                        className={`truncate text-[13px] ${
+                          item.isRead
+                            ? "text-gray-700"
+                            : "font-semibold text-gray-900"
                         }`}
                       >
                         {item.title}
-                      </p>
-                      <span className="shrink-0 text-[11px] text-gray-400">
-                        {timeAgo(item.createdAt)}
                       </span>
-                    </div>
-                    <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-gray-600">
+                      <span className="flex shrink-0 items-center gap-1.5 text-xs text-gray-500">
+                        {timeAgo(item.createdAt)}
+                        {!item.isRead ? (
+                          <span
+                            role="img"
+                            aria-label="Unread"
+                            className="size-1.5 rounded-full bg-brand-600"
+                          />
+                        ) : null}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 line-clamp-2 text-xs text-gray-600">
                       {item.message}
-                    </p>
-                    {item.entityLabel && (
-                      <span className="mt-1.5 inline-block max-w-full truncate rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600">
+                    </span>
+                    {item.entityLabel ? (
+                      <span className="mt-1 block truncate text-xs text-gray-500">
                         {item.entityLabel}
                       </span>
-                    )}
-                  </button>
-                  {!item.isRead ? (
-                    <button
-                      type="button"
-                      title="Mark as read"
-                      onClick={() => markOne.mutate(item._id)}
-                      className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center self-center rounded-full text-gray-400 opacity-0 transition group-hover:opacity-100 hover:bg-white hover:text-[#8a1538] hover:shadow-sm"
-                    >
-                      <FiCheck className="size-4" />
-                    </button>
-                  ) : (
-                    <FiChevronRight className="size-4 shrink-0 self-center text-gray-300" />
-                  )}
-                </li>
-              );
-            })}
+                    ) : null}
+                  </span>
+                </button>
+                {!item.isRead ? (
+                  <IconButton
+                    label="Mark as read"
+                    onClick={() => markOne.mutate(item._id)}
+                    className="mt-2 mr-2 -ml-2"
+                  >
+                    <FiCheck aria-hidden className="size-4" />
+                  </IconButton>
+                ) : null}
+              </li>
+            ))}
           </ul>
         )}
       </div>
 
-      {/* footer */}
       <Link
         to={ROUTES.NOTIFICATIONS.HOME}
         onClick={() => setOpen(false)}
-        className="flex items-center justify-center gap-1 border-t border-gray-100 bg-gray-50/60 py-3 text-xs font-semibold text-[#8a1538] transition hover:bg-[#faf3f5]"
+        className="border-t border-line py-2.5 text-center text-xs font-medium text-brand-600 transition-colors hover:bg-gray-50 focus-visible:-outline-offset-2"
       >
-        View all notifications <FiChevronRight className="size-3.5" />
+        View all notifications
       </Link>
     </div>
   );
@@ -278,13 +267,13 @@ const NotificationBell = () => {
         title="Notifications"
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
         aria-expanded={open}
-        className={`relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white ring-1 ring-white/30 backdrop-blur transition ${
-          open ? "bg-white/30" : "bg-white/15 hover:bg-white/25"
+        className={`relative inline-flex size-8 shrink-0 items-center justify-center rounded-md transition-colors duration-150 hover:bg-gray-100 hover:text-gray-900 ${
+          open ? "bg-gray-100 text-gray-900" : "text-gray-500"
         }`}
       >
-        <FiBell className="size-4" />
+        <FiBell aria-hidden className="size-4" />
         {unread > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white shadow ring-2 ring-white">
+          <span className="absolute -top-0.5 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-600 px-1 text-2xs font-semibold text-white tabular-nums ring-2 ring-white">
             {unread > 99 ? "99+" : unread}
           </span>
         )}

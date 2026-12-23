@@ -1,4 +1,3 @@
-import ProductsListSkeleton from "@/Components/ReusableComponents/Loaders/ProductListSkeleton";
 import { deleteModal } from "@/Components/utils/commonModal";
 import {
   productTypeList,
@@ -18,9 +17,15 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import toast from "react-hot-toast";
+import { FiPackage } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
 import Modal from "../ReusableComponents/Modal/Modal";
-import CustomPagination from "../ReusableComponents/PaginationComponent/CustomPagination";
+import {
+  AdminListFooter,
+  adminListPageClass,
+  adminTableWrapClass,
+} from "../ReusableComponents/AdminTable/AdminTable";
+import { Button, EmptyState, ErrorState, TableSkeleton } from "../ui";
 import ProductListPdf from "./ProductListPdf";
 import ProductsFilterBar from "./ProductsFilterBar";
 import ProductsTable from "./ProductsTable";
@@ -70,6 +75,7 @@ const ProductsList = () => {
   const {
     data: products,
     isLoading,
+    isError,
     refetch,
   } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
@@ -146,9 +152,14 @@ const ProductsList = () => {
     );
   };
 
+  const hasFilters = Boolean(
+    id || name || brand || productType || category || showInHome || stock,
+  );
+
   return (
-    <div>
+    <div className={`${adminListPageClass} max-lg:h-auto`}>
       <ProductsFilterBar
+        totalCount={products?.totalCount}
         values={{ id, name, brand, productType, category, showInHome, stock }}
         brandOptions={
           brands?.results?.map((single) => ({
@@ -170,41 +181,45 @@ const ProductsList = () => {
         onClear={handleClearFilters}
         onDownloadPdf={() => setIsDownloadPdfModalOpen(true)}
       />
-      <div className="h-[72vh] overflow-auto 2xl:h-[74vh]">
-        {!isLoading ? (
+      <div className={`@container ${adminTableWrapClass}`}>
+        {isLoading ? (
+          <TableSkeleton />
+        ) : isError ? (
+          <ErrorState
+            message="Products could not be loaded."
+            onRetry={() => refetch()}
+          />
+        ) : products?.results?.length ? (
           <ProductsTable
             products={products?.results}
             handleDeleteFromCart={handleDeleteProduct}
             pageNo={Number(page)}
           />
         ) : (
-          <ProductsListSkeleton />
-        )}
-      </div>
-      <div className="grid w-full grid-cols-12 items-center">
-        <div className="col-span-5">
-          {products?.totalCount ? (
-            <span className="text-xs">
-              Showing {(Number(page) - 1) * 40 + 1}-
-              {Number(page) * 40 < products?.totalCount
-                ? Number(page) * 40
-                : products?.totalCount}{" "}
-              out of {products?.totalCount}
-            </span>
-          ) : (
-            ""
-          )}
-        </div>
-        <div className="col-span-7">
-          <CustomPagination
-            currentPage={Number(page)}
-            totalPages={products?.totalPage ? products?.totalPage : 1}
-            handlePageChange={(value: number) =>
-              handleFilter(value.toString(), "page")
+          <EmptyState
+            icon={<FiPackage />}
+            title={hasFilters ? "No matching products" : "No products yet"}
+            message={
+              hasFilters
+                ? "Try fewer or different filters."
+                : "Products you add appear here."
+            }
+            action={
+              hasFilters ? (
+                <Button onClick={handleClearFilters}>Clear filters</Button>
+              ) : undefined
             }
           />
-        </div>
+        )}
       </div>
+      <AdminListFooter
+        totalCount={products?.totalCount ?? 0}
+        page={Number(page)}
+        pageSize={40}
+        totalPages={products?.totalPage ? products?.totalPage : 1}
+        onPageChange={(value: number) => handleFilter(value.toString(), "page")}
+        emptyLabel="No products"
+      />
       <Modal
         showModal={isDownloadPdfModalOpen}
         setShowModal={setIsDownloadPdfModalOpen}

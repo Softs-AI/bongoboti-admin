@@ -2,54 +2,50 @@ import {
   AdminProduct,
   AdminSingleOrderDetails,
 } from "@/Types/adminOrdersTypes";
+import AdminFormModal from "../ReusableComponents/AdminFormModal";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
+import { Button } from "../ui";
 
 interface Props {
   orderDetails?: AdminSingleOrderDetails;
   handleClose: () => void;
 }
 
-const ViewOrderItemsModal = ({ orderDetails, handleClose }: Props) => {
-  return (
-    <div className="flex w-[400px] flex-col gap-0 rounded-lg bg-slate-200 p-4 md:w-[600px] lg:w-[800px]">
-      <h2 className="text-center font-semibold">Order Items</h2>
-      <div className="grid max-h-[70vh] gap-2 overflow-y-auto">
-        {orderDetails?.products?.map((product: AdminProduct, index: number) => (
-          <div
-            key={product._id}
-            className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
-          >
-            <ImageViewer imageUrl={product.image} />
-            <div className="flex flex-col">
-              <h3 className="text-lg font-semibold text-gray-800">
-                {index + 1}) {product.name}
-              </h3>
-              <div className="mt-1 flex items-center gap-4">
-                <p className="text-sm text-gray-600">Brand: {product.brand}</p>
-                <p className="text-sm text-gray-600">Size: {product.size}</p>
-                <span className="text-base font-medium text-gray-700">
-                  Price: {product.discountPrice}
-                </span>
-                <span className="text-sm text-gray-500">
-                  Qty: {product.quantity} pcs
-                </span>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-2 flex w-full items-center justify-center gap-4 px-2">
-        <button
-          className="bg-primary w-full rounded-lg px-4 py-2 font-normal text-white hover:bg-red-600 disabled:bg-gray-400"
-          disabled={false}
-          onClick={handleClose}
+const ViewOrderItemsModal = ({ orderDetails, handleClose }: Props) => (
+  <AdminFormModal
+    title="Order items"
+    subtitle={orderDetails?.orderId}
+    maxWidth="max-w-xl"
+    onClose={handleClose}
+    footer={<Button onClick={handleClose}>Close</Button>}
+  >
+    <ul className="m-0 list-none divide-y divide-line">
+      {orderDetails?.products?.map((product: AdminProduct) => (
+        <li
+          key={product._id}
+          className="mb-0 flex items-center gap-3 py-3 first:pt-0 last:pb-0"
         >
-          Close
-        </button>
-      </div>
-    </div>
-  );
-};
+          <ImageViewer
+            imageUrl={product.image}
+            size="size-14"
+            alt={product.name}
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-gray-900">{product.name}</p>
+            <p className="text-xs text-gray-500">
+              {[product.brand, product.size].filter(Boolean).join(", ")}
+            </p>
+          </div>
+          <p className="shrink-0 text-right text-sm text-gray-900 tabular-nums">
+            ৳{product.discountPrice}
+            <span className="block text-xs text-gray-500">
+              {product.quantity} pcs
+            </span>
+          </p>
+        </li>
+      ))}
+    </ul>
+  </AdminFormModal>
+);
 
 export default ViewOrderItemsModal;

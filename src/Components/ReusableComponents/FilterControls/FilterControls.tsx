@@ -2,22 +2,23 @@ import { useEffect, useState } from "react";
 import { IconType } from "react-icons";
 import { FiChevronDown, FiSearch, FiX } from "react-icons/fi";
 
-/**
- * Compact, modern filter controls shared by the admin list pages
- * (orders, products…): search box, select and removable "active filter" chip.
- */
-/* --------------------------------- fields --------------------------------- */
+/** Toolbar filters shared by the list pages: search, select, active filter. */
 
-/** Search box: applies on Enter / blur-free search button, clears with ×. */
+const IDLE = "border-gray-300 bg-white hover:border-gray-400";
+const ACTIVE = "border-brand-300 bg-brand-50";
+const FOCUS =
+  "focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/15";
+
+/** Applies on Enter or the search button, clears with the x. */
 export const SearchField = ({
-  icon: Icon,
+  icon: Icon = FiSearch,
   placeholder,
   value,
   onSubmit,
   className = "",
   inputMode,
 }: {
-  icon: IconType;
+  icon?: IconType;
   placeholder: string;
   value: string;
   onSubmit: (value: string) => void;
@@ -27,19 +28,24 @@ export const SearchField = ({
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
 
+  const pending = draft.trim() !== value;
   const submit = () => {
-    if (draft.trim() !== value) onSubmit(draft.trim());
+    if (pending) onSubmit(draft.trim());
   };
 
   return (
     <div
-      className={`group relative flex h-9 items-center rounded-lg border bg-white transition focus-within:border-[#8a1538] focus-within:ring-2 focus-within:ring-[#8a1538]/15 ${
-        value ? "border-[#8a1538]/60 bg-[#8a1538]/[0.04]" : "border-gray-200 hover:border-gray-300"
+      className={`relative flex h-8 items-center rounded-md border transition-colors ${FOCUS} ${
+        value ? ACTIVE : IDLE
       } ${className}`}
     >
-      <Icon className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-gray-400 group-focus-within:text-[#8a1538]" />
+      <Icon
+        aria-hidden
+        className="pointer-events-none absolute left-2.5 size-3.5 text-gray-400"
+      />
       <input
         type="text"
+        aria-label={placeholder}
         inputMode={inputMode}
         value={draft}
         placeholder={placeholder}
@@ -48,45 +54,44 @@ export const SearchField = ({
           if (e.key === "Enter") submit();
           if (e.key === "Escape") setDraft(value);
         }}
-        className="h-full w-full min-w-0 rounded-lg bg-transparent pl-8 pr-14 text-xs text-gray-800 outline-none placeholder:text-gray-400"
-        style={{ border: "none" }}
+        className="h-full w-full min-w-0 rounded-md bg-transparent pr-1 pl-8 text-sm text-gray-900 outline-none placeholder:text-gray-500"
       />
-      <div className="absolute right-1 flex items-center gap-0.5">
-        {(draft || value) && (
-          <button
-            type="button"
-            onClick={() => {
-              setDraft("");
-              if (value) onSubmit("");
-            }}
-            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-            aria-label={`Clear ${placeholder}`}
-          >
-            <FiX className="h-3 w-3" />
-          </button>
-        )}
+      {draft || value ? (
+        <button
+          type="button"
+          onClick={() => {
+            setDraft("");
+            if (value) onSubmit("");
+          }}
+          className="flex h-full w-6 shrink-0 items-center justify-center rounded text-gray-500 transition-colors hover:text-gray-900"
+          aria-label={`Clear ${placeholder}`}
+        >
+          <FiX aria-hidden className="size-3.5" />
+        </button>
+      ) : null}
+      {pending ? (
         <button
           type="button"
           onClick={submit}
-          className="rounded-md bg-[#8a1538] p-1.5 text-white transition hover:bg-[#6b1030]"
+          className="mr-1 flex size-6 shrink-0 items-center justify-center rounded text-brand-600 transition-colors hover:bg-brand-100"
           aria-label={`Search ${placeholder}`}
         >
-          <FiSearch className="h-3 w-3" />
+          <FiSearch aria-hidden className="size-3.5" />
         </button>
-      </div>
+      ) : null}
     </div>
   );
 };
 
 export const SelectField = ({
-  icon: Icon,
   value,
   allLabel,
   options,
   onChange,
   className = "",
 }: {
-  icon: IconType;
+  /** Kept for existing callers; the label already says what the filter is. */
+  icon?: IconType;
   value: string;
   allLabel: string;
   options: { value: string; label: string }[];
@@ -101,22 +106,15 @@ export const SelectField = ({
 
   return (
     <div
-      className={`relative flex h-9 items-center rounded-lg border transition focus-within:ring-2 focus-within:ring-[#8a1538]/15 ${
-        value
-          ? "border-[#8a1538]/60 bg-[#8a1538]/[0.06] text-[#6b1030]"
-          : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+      className={`relative flex h-8 items-center rounded-md border transition-colors ${FOCUS} ${
+        value ? `${ACTIVE} text-brand-700` : `${IDLE} text-gray-700`
       } ${className}`}
     >
-      <Icon
-        className={`pointer-events-none absolute left-2.5 h-3.5 w-3.5 ${
-          value ? "text-[#8a1538]" : "text-gray-400"
-        }`}
-      />
       <select
+        aria-label={allLabel}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-full w-full cursor-pointer appearance-none rounded-lg bg-transparent pl-8 pr-7 text-xs font-medium capitalize outline-none"
-        style={{ border: "none" }}
+        className="h-full w-full cursor-pointer appearance-none truncate rounded-md bg-transparent pr-7 pl-2.5 text-sm capitalize outline-none [&>option]:bg-white [&>option]:text-gray-900"
       >
         <option value="">{allLabel}</option>
         {list.map((o) => (
@@ -125,7 +123,10 @@ export const SelectField = ({
           </option>
         ))}
       </select>
-      <FiChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-gray-400" />
+      <FiChevronDown
+        aria-hidden
+        className="pointer-events-none absolute right-2 size-3.5 text-gray-400"
+      />
     </div>
   );
 };
@@ -139,17 +140,18 @@ export const ActiveChip = ({
   value: string;
   onRemove: () => void;
 }) => (
-  <span className="inline-flex items-center gap-1 rounded-full bg-[#8a1538]/10 py-0.5 pl-2.5 pr-1 text-[11px] text-[#6b1030]">
-    <span className="text-[#8a1538]/80">{label}:</span>
-    <span className="max-w-[140px] truncate font-semibold capitalize">{value}</span>
+  <span className="inline-flex h-6 items-center gap-1 rounded-md bg-gray-100 pr-0.5 pl-2 text-xs text-gray-600">
+    {label}
+    <span className="max-w-[140px] truncate font-medium text-gray-900 capitalize">
+      {value}
+    </span>
     <button
       type="button"
       onClick={onRemove}
-      className="rounded-full p-0.5 hover:bg-[#8a1538]/20"
+      className="flex size-5 items-center justify-center rounded text-gray-500 transition-colors hover:bg-gray-200 hover:text-gray-900"
       aria-label={`Remove ${label} filter`}
     >
-      <FiX className="h-3 w-3" />
+      <FiX aria-hidden className="size-3" />
     </button>
   </span>
 );
-

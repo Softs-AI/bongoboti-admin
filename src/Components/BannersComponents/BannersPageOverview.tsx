@@ -7,6 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { FiImage, FiPlus, FiTrash2 } from "react-icons/fi";
+import { Button, EmptyState, IconButton, PageHeader, Tabs } from "../ui";
 import Modal from "../ReusableComponents/Modal/Modal";
 import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
 import { deleteModal } from "../utils/commonModal";
@@ -30,9 +32,9 @@ export interface SingleBanner {
 }
 
 const TABS = [
-  { key: "main", label: "Main Banners", max: Infinity },
+  { key: "main", label: "Main banners", max: Infinity },
   // { key: "small", label: "Small Banners", max: Infinity },
-  { key: "popup", label: "Pop-up Banner", max: 1 },
+  { key: "popup", label: "Pop-up banner", max: 1 },
   // { key: "right", label: "Deals Banners", max: 4 },
   // { key: "bottom", label: "Brand Offer Banners", max: 6 },
 ] as const;
@@ -99,58 +101,66 @@ const BannersPageOverview = () => {
 
   return (
     <div>
-      {/* ---------- Tabs ---------- */}
-      <div className="mb-6 flex gap-2 border-b">
-        {TABS.map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`px-4 py-2 font-semibold transition cursor-pointer ${
-              activeTab === tab.key
-                ? "border-b-2 border-primary text-primary"
-                : "text-gray-500 hover:text-primary"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ---------- Header ---------- */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">
-          {tabConfig.label} (max{" "}
-          {tabConfig.max === Infinity ? "∞" : tabConfig.max})
-        </h2>
-        {!isAddDisabled ? (
-          <button
-            onClick={() => setOpenModal(activeTab)}
+      <PageHeader
+        title="Banners"
+        description={
+          activeTab === "popup"
+            ? "One pop-up can be active. Delete it to add another."
+            : "Shown in the homepage slider."
+        }
+        actions={
+          <Button
+            variant="primary"
+            icon={<FiPlus />}
             disabled={isAddDisabled}
-            className="bg-primary rounded px-8 py-1 text-white disabled:bg-slate-300"
+            onClick={() => setOpenModal(activeTab)}
           >
-            Add New
-          </button>
-        ) : (
-          ""
-        )}
-      </div>
+            {activeTab === "popup" ? "Add pop-up banner" : "Add banner"}
+          </Button>
+        }
+      />
 
-      {/* ---------- Banner Grid ---------- */}
-      <div className="mt-4">
-        {filteredBanners.length ? (
-          <div className="grid grid-cols-12 gap-4">
-            {filteredBanners.map((banner) => (
-              <SingleBannerViewer
-                key={banner._id}
-                banner={banner}
-                handleDeleteBanner={handleDeleteBanner}
-              />
-            ))}
-          </div>
-        ) : (
-          <p>No banners found</p>
-        )}
-      </div>
+      <Tabs
+        className="mb-4"
+        label="Banner type"
+        value={activeTab}
+        onChange={setActiveTab}
+        options={TABS.map((tab) => ({
+          value: tab.key,
+          label: tab.label,
+          count: banners.filter((banner) => banner.bannerType === tab.key)
+            .length,
+        }))}
+      />
+
+      {filteredBanners.length ? (
+        <ul
+          className={`m-0 grid list-none gap-4 ${
+            activeTab === "popup"
+              ? "max-w-md grid-cols-1"
+              : "grid-cols-1 md:grid-cols-2 2xl:grid-cols-3"
+          }`}
+        >
+          {filteredBanners.map((banner, index) => (
+            <SingleBannerViewer
+              key={banner._id}
+              banner={banner}
+              position={index + 1}
+              handleDeleteBanner={handleDeleteBanner}
+            />
+          ))}
+        </ul>
+      ) : (
+        <div className="rounded-lg border border-line bg-surface">
+          <EmptyState
+            icon={<FiImage />}
+            title={
+              activeTab === "popup" ? "No pop-up banner" : "No banners yet"
+            }
+            message="Upload an image and set the page it opens."
+          />
+        </div>
+      )}
 
       {/* ---------- Modal ---------- */}
       {openModal && (
@@ -179,26 +189,52 @@ export default BannersPageOverview;
 
 const SingleBannerViewer = ({
   banner,
+  position,
   handleDeleteBanner,
 }: {
   banner: SingleBanner;
+  position: number;
   handleDeleteBanner: (url: string) => void;
-}) => {
-  return (
-    <div className="col-span-4 rounded-lg border p-2">
+}) => (
+  <li className="m-0 overflow-hidden rounded-lg border border-line bg-surface">
+    <a
+      href={`${AWS_IMAGE_URL}/${banner.imageUrl}`}
+      target="_blank"
+      rel="noreferrer"
+      title="Open full size"
+      className="block bg-gray-50 focus-visible:-outline-offset-2"
+    >
       <img
         src={`${AWS_IMAGE_URL}/${banner.imageUrl}`}
-        alt="Banner"
-        className="h-[250px] w-full rounded-lg object-cover"
+        alt={`Banner ${position}`}
+        loading="lazy"
+        className={
+          banner.bannerType === "popup"
+            ? "max-h-[480px] w-full object-contain"
+            : "aspect-[5/2] w-full object-cover"
+        }
       />
-      <button
-        className="mt-2 w-full rounded-lg bg-red-600 py-1 text-white"
+    </a>
+    <div className="flex items-center justify-between gap-3 border-t border-line py-1.5 pr-1.5 pl-3">
+      <p className="min-w-0 truncate text-xs text-gray-500">
+        <span className="font-medium text-gray-900">Banner {position}</span>
+        {banner.createdAt
+          ? `, added ${new Date(banner.createdAt).toLocaleDateString("en-US", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })}`
+          : ""}
+      </p>
+      <IconButton
+        label={`Delete banner ${position}`}
+        tone="danger"
         onClick={() =>
           deleteModal("Banner", () => handleDeleteBanner(banner.imageUrl))
         }
       >
-        Delete
-      </button>
+        <FiTrash2 className="size-3.5" />
+      </IconButton>
     </div>
-  );
-};
+  </li>
+);

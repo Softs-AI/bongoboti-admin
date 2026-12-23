@@ -2,14 +2,6 @@ import { SingleIncompleteOrderDetails } from "@/Types/adminOrdersTypes";
 
 export const money = (value?: number) => `৳${(value || 0).toLocaleString()}`;
 
-/** Left accent on each order card, keyed by lower-cased status. */
-export const STATUS_ACCENT: Record<string, string> = {
-  pending: "border-l-amber-400",
-  cancelled: "border-l-rose-500",
-  returned: "border-l-purple-500",
-  success: "border-l-emerald-500",
-};
-
 /** Cart value at the prices shown to the customer, before delivery. */
 export const estimateIncompleteTotal = (order?: SingleIncompleteOrderDetails) =>
   order?.products?.reduce(

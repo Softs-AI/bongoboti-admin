@@ -1,5 +1,7 @@
+import { Badge } from "@/Components/ui";
 import { SevenAndThirtyDaysResult } from "@/Types/dashboardTypes";
-import { formatAmount, formatNumber } from "./reportFormatters";
+import { formatNumber, formatTaka } from "./reportFormatters";
+import { reportRowClass, reportTdClass, reportThClass } from "./reportStyles";
 
 interface Props {
   report: SevenAndThirtyDaysResult[];
@@ -10,66 +12,60 @@ interface Props {
 const DailyBreakdownTable = ({ report, periodLabel = "Date" }: Props) => {
   const peakAmount = report.reduce(
     (max, row) => Math.max(max, row.totalOrderAmount ?? 0),
-    0
+    0,
   );
 
   return (
-    <div className="overflow-x-auto">
+    <div className="max-h-[34rem] overflow-auto">
       <table className="w-full min-w-[820px] text-left text-sm">
-        <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+        <thead className="sticky top-0 bg-gray-50">
           <tr>
-            <th className="px-4 py-2.5 font-bold">{periodLabel}</th>
-            <th className="px-4 py-2.5 text-right font-bold">Orders</th>
-            <th className="px-4 py-2.5 text-right font-bold">Total</th>
-            <th className="px-4 py-2.5 text-right font-bold">Delivered</th>
-            <th className="px-4 py-2.5 text-right font-bold">In Progress</th>
-            <th className="px-4 py-2.5 text-right font-bold">Pending</th>
-            <th className="px-4 py-2.5 text-right font-bold">Cancelled</th>
+            <th className={reportThClass}>{periodLabel}</th>
+            {[
+              "Orders",
+              "Total",
+              "Delivered",
+              "In progress",
+              "Pending",
+              "Cancelled",
+            ].map((heading) => (
+              <th key={heading} className={`${reportThClass} text-right`}>
+                {heading}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {report.map((row) => {
-            const isPeak =
-              peakAmount > 0 && row.totalOrderAmount === peakAmount;
-
-            return (
-              <tr
-                key={row.date}
-                className={`border-t border-gray-50 transition hover:bg-blue-50/40 ${
-                  isPeak ? "bg-blue-50/60" : ""
-                }`}
+          {report.map((row) => (
+            <tr key={row.date} className={reportRowClass}>
+              <td className={reportTdClass}>
+                <span className="mr-2">{row.date}</span>
+                {peakAmount > 0 && row.totalOrderAmount === peakAmount ? (
+                  <Badge tone="brand">Best</Badge>
+                ) : null}
+              </td>
+              <td className={`${reportTdClass} text-right`}>
+                {formatNumber(row.totalOrderCount)}
+              </td>
+              <td
+                className={`${reportTdClass} text-right font-medium text-gray-900`}
               >
-                <td className="px-4 py-2.5 font-semibold text-gray-700">
-                  <div className="flex items-center gap-2">
-                    <span>{row.date}</span>
-                    {isPeak && (
-                      <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-600">
-                        PEAK
-                      </span>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-2.5 text-right font-bold text-gray-800">
-                  {formatNumber(row.totalOrderCount)}
-                </td>
-                <td className="px-4 py-2.5 text-right font-bold text-blue-600">
-                  {formatAmount(row.totalOrderAmount)}
-                </td>
-                <td className="px-4 py-2.5 text-right font-semibold text-green-600">
-                  {formatAmount(row.deliveredOrderAmount)}
-                </td>
-                <td className="px-4 py-2.5 text-right font-semibold text-gray-600">
-                  {formatAmount(row.inProgressOrderAmount)}
-                </td>
-                <td className="px-4 py-2.5 text-right font-semibold text-amber-600">
-                  {formatAmount(row.pendingOrderAmount)}
-                </td>
-                <td className="px-4 py-2.5 text-right font-semibold text-red-500">
-                  {formatAmount(row.cancelledOrderAmount)}
-                </td>
-              </tr>
-            );
-          })}
+                {formatTaka(row.totalOrderAmount)}
+              </td>
+              <td className={`${reportTdClass} text-right`}>
+                {formatTaka(row.deliveredOrderAmount)}
+              </td>
+              <td className={`${reportTdClass} text-right`}>
+                {formatTaka(row.inProgressOrderAmount)}
+              </td>
+              <td className={`${reportTdClass} text-right`}>
+                {formatTaka(row.pendingOrderAmount)}
+              </td>
+              <td className={`${reportTdClass} text-right`}>
+                {formatTaka(row.cancelledOrderAmount)}
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

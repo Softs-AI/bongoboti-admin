@@ -1,14 +1,51 @@
 import Swal from "sweetalert2";
+import { buttonClass } from "../ui/buttonClass";
+
+// SweetAlert injects unlayered CSS, so these need `!` to win over it.
+export const dialogOptions = (danger = false) => ({
+  width: 420,
+  padding: "1.25rem",
+  buttonsStyling: false,
+  reverseButtons: true,
+  showCancelButton: true,
+  cancelButtonText: "Cancel",
+  customClass: {
+    container: "!bg-gray-900/45",
+    popup: "!rounded-2xl !shadow-dialog !font-sans",
+    title:
+      "!p-0 !text-left !text-base !font-semibold !leading-6 !text-gray-900",
+    htmlContainer:
+      "!mx-0 !mt-1.5 !mb-0 !p-0 !text-left !text-sm !leading-5 !text-gray-600",
+    inputLabel: "!mx-0 !mt-4 !justify-start !text-xs !font-medium",
+    input: "!mx-0 !mt-1.5 !h-9 !w-full !rounded-md !text-sm !shadow-none",
+    actions: "!mt-5 !w-full !justify-end !gap-2",
+    confirmButton: buttonClass(danger ? "danger" : "primary"),
+    denyButton: buttonClass("secondary"),
+    cancelButton: buttonClass("secondary"),
+  },
+});
+
+const HTML_ENTITIES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+/** For values placed in a dialog's `html`: names, transaction ids, devices. */
+export const escapeHtml = (value: unknown) =>
+  String(value ?? "").replace(/[&<>"']/g, (char) => HTML_ENTITIES[char]);
 
 export const deleteModal = (type: string, handleDelete: () => void) => {
+  // Some callers pass a plural ("Products").
+  const noun = type.toLowerCase().replace(/([^s])s$/, "$1");
+
   Swal.fire({
-    title: `Are you sure? you want to delete item from ${type}`,
-    text: "You won't be able to revert this!",
-    icon: "warning",
-    showCancelButton: true,
-    confirmButtonColor: "#3085d6",
-    cancelButtonColor: "#d33",
-    confirmButtonText: "Yes, delete it!",
+    ...dialogOptions(true),
+    title: `Delete this ${noun}?`,
+    text: "This can't be undone.",
+    confirmButtonText: "Delete",
   }).then((result) => {
     if (result.isConfirmed) {
       handleDelete();
@@ -21,14 +58,16 @@ export const confirmationModal = (
   text: string,
   handleSubmit: () => void,
 ) => {
+  const isCancel = text.toLowerCase() === "cancel";
+  const isDanger = isCancel || /\b(suspend|block|delete)\b/i.test(title);
+
   Swal.fire({
-    title: title,
-    text: "You won't be able to revert this!",
-    icon: "warning",
-    showCancelButton: true,
-    confirmButtonColor: "#3085d6",
-    cancelButtonColor: "#d33",
-    confirmButtonText: `Yes ${text} Order`,
+    ...dialogOptions(isDanger),
+    title,
+    text: isCancel ? "This can't be undone." : undefined,
+    // "Cancel" beside "Cancel order" would be ambiguous.
+    cancelButtonText: isCancel ? "Keep order" : "Cancel",
+    confirmButtonText: isCancel ? "Cancel order" : "Yes, continue",
   }).then((result) => {
     if (result.isConfirmed) {
       handleSubmit();
@@ -38,13 +77,10 @@ export const confirmationModal = (
 
 export const notLoggedInModal = (goToLogin: () => void) => {
   Swal.fire({
-    title: "Sorry You are not logged in",
-    text: "Do you want to log in?",
-    icon: "warning",
-    showCancelButton: true,
-    confirmButtonColor: "#3085d6",
-    cancelButtonColor: "#d33",
-    confirmButtonText: "Yes, Log in",
+    ...dialogOptions(),
+    title: "You are not signed in",
+    text: "Sign in to continue.",
+    confirmButtonText: "Sign in",
   }).then((result) => {
     if (result.isConfirmed) {
       goToLogin();
@@ -53,7 +89,12 @@ export const notLoggedInModal = (goToLogin: () => void) => {
 };
 
 export const minimumQuantityModal = () => {
-  Swal.fire({ icon: "error", title: "Minimum quantity should be one" });
+  Swal.fire({
+    ...dialogOptions(),
+    showCancelButton: false,
+    title: "Minimum quantity is 1",
+    confirmButtonText: "OK",
+  });
 };
 
 export const addedOnCartModal = (
@@ -61,11 +102,11 @@ export const addedOnCartModal = (
   goToCartClick: () => void
 ) => {
   Swal.fire({
-    title: "Product Added on cart successfully",
+    ...dialogOptions(),
+    title: "Product added to cart",
     showDenyButton: true,
-    showCancelButton: true,
-    confirmButtonText: "Buy More",
-    denyButtonText: `Go To Cart`,
+    confirmButtonText: "Buy more",
+    denyButtonText: "Go to cart",
   }).then((result) => {
     if (result.isConfirmed) {
       buyMoreClick();

@@ -1,3 +1,4 @@
+import { IconButton } from "@/Components/ui";
 import { AWS_IMAGE_URL } from "@/environment/environment";
 import { useState } from "react";
 import { FiImage, FiX } from "react-icons/fi";
@@ -27,7 +28,8 @@ const ImageViewer = ({
           type="button"
           onClick={() => setIsShowImageModalOpen(true)}
           title="View image"
-          className={`${size} shrink-0 cursor-pointer overflow-hidden rounded-lg border border-gray-200 bg-white transition hover:border-[#8a1538]/50 hover:shadow-sm`}
+          aria-label={alt ? `View image of ${alt}` : "View image"}
+          className={`${size} shrink-0 overflow-hidden rounded-md border border-line bg-white transition-colors hover:border-gray-400`}
         >
           <img
             src={`${AWS_IMAGE_URL}/${imageUrl}`}
@@ -38,34 +40,36 @@ const ImageViewer = ({
         </button>
       ) : (
         <span
-          className={`${size} flex shrink-0 items-center justify-center rounded-lg border border-dashed border-gray-200 bg-gray-50 text-gray-300`}
+          className={`${size} flex shrink-0 items-center justify-center rounded-md border border-line bg-gray-50 text-gray-400`}
           title="No image"
         >
-          <FiImage className="size-4" />
+          <FiImage aria-hidden className="size-4" />
         </span>
       )}
 
       <Modal
         setShowModal={setIsShowImageModalOpen}
         showModal={isShowImageModalOpen}
+        dismissible
+        label={alt || "Image"}
       >
-        <div className="flex max-h-[88vh] w-[95vw] max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-          <header className="flex items-center justify-between border-b border-gray-100 bg-gray-50/80 px-4 py-3">
-            <span className="text-sm font-bold text-gray-900">Image</span>
-            <button
-              type="button"
+        <div className="flex max-h-[88dvh] w-[95vw] max-w-2xl flex-col overflow-hidden rounded-2xl bg-white">
+          <header className="flex items-center justify-between gap-3 border-b border-line py-2 pr-2 pl-4">
+            <span className="truncate text-sm font-semibold text-gray-900">
+              {alt || "Image"}
+            </span>
+            <IconButton
+              label="Close"
               onClick={() => setIsShowImageModalOpen(false)}
-              aria-label="Close"
-              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-200 hover:text-gray-700"
             >
               <FiX className="size-4" />
-            </button>
+            </IconButton>
           </header>
           <div className="flex flex-1 items-center justify-center overflow-auto bg-gray-50 p-4">
             <img
               src={`${AWS_IMAGE_URL}/${imageUrl}`}
               alt={alt}
-              className="max-h-[70vh] w-auto max-w-full rounded-lg object-contain"
+              className="max-h-[70vh] w-auto max-w-full object-contain"
             />
           </div>
         </div>

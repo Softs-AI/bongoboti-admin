@@ -7,16 +7,17 @@ const UnsuccessWishlistComponent = () => {
   const { page, size } = usePageParams();
   const { api, getKey } = getAdminUnsuccessWishlistListApi({ page, size });
 
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: true,
   });
 
   return (
     <UnsuccessGroupedItemsTable
-      title="Unsuccessful Wishlist Items"
+      title="Wishlists not ordered"
       source="wishlist"
       data={data}
       isLoading={isLoading}
+      isError={isError}
       onOrderCreated={refetch}
     />
   );

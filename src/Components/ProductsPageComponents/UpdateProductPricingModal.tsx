@@ -1,15 +1,13 @@
-import { AWS_IMAGE_URL } from "@/environment/environment";
 import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import { useFormik } from "formik";
 import toast from "react-hot-toast";
-import {
-  FiAlertTriangle,
-  FiDollarSign,
-  FiTag,
-  FiTrendingUp,
-  FiX,
-} from "react-icons/fi";
 import * as Yup from "yup";
+import {
+  fieldHelperClass,
+  fieldLabelClass,
+  getFieldClass,
+} from "../ReusableComponents/formFieldStyles";
+import ProductQuickEditModal from "./ProductQuickEditModal";
 
 interface Props {
   onClose: () => void;
@@ -23,9 +21,6 @@ interface Props {
 }
 
 const money = (value: number) => `৳${(value ?? 0).toLocaleString()}`;
-
-const inputClass =
-  "w-full rounded-lg border border-gray-200 bg-white py-2 pr-3 pl-7 text-sm font-semibold text-gray-800 shadow-sm outline-none transition focus:border-[#8a1538] focus:ring-2 focus:ring-[#8a1538]/20";
 
 export default function UpdateProductPricingModal({
   onClose,
@@ -81,17 +76,6 @@ export default function UpdateProductPricingModal({
       ? (profitAmount / sellingPrice) * 100
       : null;
 
-  const profitTone =
-    profitPercentage === null
-      ? { pill: "bg-gray-100 text-gray-500", bar: "bg-gray-300" }
-      : profitPercentage >= 20
-        ? { pill: "bg-emerald-100 text-emerald-700", bar: "bg-emerald-500" }
-        : profitPercentage >= 10
-          ? { pill: "bg-amber-100 text-amber-700", bar: "bg-amber-500" }
-          : profitPercentage > 0
-            ? { pill: "bg-orange-100 text-orange-700", bar: "bg-orange-500" }
-            : { pill: "bg-rose-100 text-rose-700", bar: "bg-rose-500" };
-
   const isSellingAtLoss = buyingPrice > 0 && sellingPrice < buyingPrice;
 
   /** Sets the discount price from a quick percentage-off shortcut. */
@@ -101,209 +85,116 @@ export default function UpdateProductPricingModal({
   };
 
   return (
-    <div className="flex max-h-[88vh] w-[95vw] max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-      {/* header */}
-      <header className="flex items-start justify-between gap-3 border-b border-gray-100 bg-gray-50/80 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <img
-            src={`${AWS_IMAGE_URL}/${product.mainImageUrl}`}
-            alt={product.name}
-            className="size-11 shrink-0 rounded-lg border border-gray-200 bg-white object-cover"
-          />
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold text-gray-900">
-              {product.name}
-            </h2>
-            <p className="mt-0.5 text-[11px] text-gray-500">
-              Update pricing · currently{" "}
-              <span className="font-semibold text-[#8a1538]">
-                {money(
-                  product.discountPrice > 0
-                    ? product.discountPrice
-                    : product.price
-                )}
-              </span>
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-200 hover:text-gray-700"
-          aria-label="Close"
-        >
-          <FiX className="size-4" />
-        </button>
-      </header>
+    <ProductQuickEditModal
+      title="Pricing"
+      product={product}
+      onClose={onClose}
+      onSubmit={formik.handleSubmit}
+      isDirty={formik.dirty}
+      isSaving={formik.isSubmitting}
+      saveLabel="Update pricing"
+      maxWidth="max-w-lg"
+    >
+      {canEditCost ? (
+        <PriceField
+          label="Buying price (cost)"
+          description="What you paid for this product"
+          name="buyingPrice"
+          value={formik.values.buyingPrice}
+          onChange={formik.handleChange}
+          onBlur={formik.handleBlur}
+          error={formik.touched.buyingPrice ? formik.errors.buyingPrice : ""}
+        />
+      ) : null}
 
-      <form
-        onSubmit={formik.handleSubmit}
-        className="flex min-h-0 flex-1 flex-col"
+      <PriceField
+        label="Regular price"
+        description="Price shown before any discount"
+        name="price"
+        value={formik.values.price}
+        onChange={formik.handleChange}
+        onBlur={formik.handleBlur}
+        error={formik.touched.price ? formik.errors.price : ""}
+      />
+
+      <PriceField
+        label="Discount price (selling price)"
+        description="Set 0 to sell at the regular price"
+        name="discountPrice"
+        value={formik.values.discountPrice}
+        onChange={formik.handleChange}
+        onBlur={formik.handleBlur}
+        error={formik.touched.discountPrice ? formik.errors.discountPrice : ""}
       >
-        <div className="flex-1 overflow-y-auto bg-gray-50 p-4">
-          <div className="flex flex-col gap-3">
-            {canEditCost ? (
-              <PriceField
-                label="Buying Price (cost)"
-                description="What you paid for this product"
-                icon={<FiDollarSign />}
-                name="buyingPrice"
-                value={formik.values.buyingPrice}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                error={
-                  formik.touched.buyingPrice ? formik.errors.buyingPrice : ""
-                }
-              />
-            ) : null}
-
-            <PriceField
-              label="Regular Price"
-              description="Price shown before any discount"
-              icon={<FiTag />}
-              name="price"
-              value={formik.values.price}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={formik.touched.price ? formik.errors.price : ""}
-            />
-
-            <PriceField
-              label="Discount Price (selling price)"
-              description="Set 0 to sell at the regular price"
-              icon={<FiTrendingUp />}
-              name="discountPrice"
-              value={formik.values.discountPrice}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              error={
-                formik.touched.discountPrice ? formik.errors.discountPrice : ""
-              }
-            >
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-medium text-gray-400">
-                  Quick set
-                </span>
-                {[5, 10, 15, 20, 25].map((percent) => (
-                  <button
-                    key={percent}
-                    type="button"
-                    onClick={() => applyDiscountPercent(percent)}
-                    className="cursor-pointer rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-gray-600 transition hover:border-[#8a1538]/40 hover:bg-[#8a1538]/10 hover:text-[#8a1538]"
-                  >
-                    -{percent}%
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => formik.setFieldValue("discountPrice", 0)}
-                  className="cursor-pointer rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-gray-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-                >
-                  Clear
-                </button>
-              </div>
-            </PriceField>
-          </div>
-
-          {/* live preview */}
-          <div className="mt-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-            <p className="mb-2 text-[10px] font-bold tracking-wide text-gray-400 uppercase">
-              Preview
-            </p>
-
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-2">
-                <span className="text-lg font-bold text-gray-900">
-                  {money(sellingPrice)}
-                </span>
-                {hasDiscount ? (
-                  <span className="text-xs text-gray-400 line-through">
-                    {money(price)}
-                  </span>
-                ) : null}
-              </div>
-              {hasDiscount ? (
-                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">
-                  -{discountPercentage.toFixed(0)}%
-                </span>
-              ) : null}
-            </div>
-
-            {canEditCost ? (
-              <>
-                <div className="mt-2 flex items-center justify-between text-[11px]">
-                  <span className="text-gray-500">Profit</span>
-                  <span
-                    className={`font-bold ${
-                      profitAmount >= 0 ? "text-emerald-700" : "text-rose-700"
-                    }`}
-                  >
-                    {profitAmount >= 0 ? "+" : "-"}
-                    {money(Math.abs(profitAmount))}
-                  </span>
-                </div>
-
-                <div className="mt-1.5 flex items-center gap-2">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
-                    <div
-                      className={`h-full rounded-full transition-all ${profitTone.bar}`}
-                      style={{
-                        width: `${Math.min(Math.max(profitPercentage ?? 0, 0), 100)}%`,
-                      }}
-                    />
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${profitTone.pill}`}
-                    title="Profit margin on selling price"
-                  >
-                    {profitPercentage === null
-                      ? "N/A"
-                      : `${profitPercentage.toFixed(1)}%`}
-                  </span>
-                </div>
-              </>
-            ) : null}
-
-            {isSellingAtLoss ? (
-              <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-rose-50 px-2 py-1.5 text-[11px] font-medium text-rose-700">
-                <FiAlertTriangle className="shrink-0" />
-                Selling price is below the buying price.
-              </p>
-            ) : null}
-          </div>
-        </div>
-
-        {/* footer */}
-        <footer className="flex items-center justify-between gap-3 border-t border-gray-100 bg-white px-4 py-3">
-          <span className="text-[11px] text-gray-400">
-            {formik.dirty ? "Unsaved changes" : "No changes yet"}
-          </span>
-          <div className="flex items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs text-gray-500">Quick discount</span>
+          {[5, 10, 15, 20, 25].map((percent) => (
             <button
+              key={percent}
               type="button"
-              className="cursor-pointer rounded-lg border border-gray-200 px-4 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-50"
-              onClick={onClose}
+              onClick={() => applyDiscountPercent(percent)}
+              className="h-7 rounded-md border border-gray-300 px-2 text-xs text-gray-700 tabular-nums hover:border-gray-400 hover:bg-gray-50"
             >
-              Cancel
+              {percent}%
             </button>
-            <button
-              type="submit"
-              disabled={!formik.dirty || formik.isSubmitting}
-              className="cursor-pointer rounded-lg bg-[#8a1538] px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+          ))}
+          <button
+            type="button"
+            onClick={() => formik.setFieldValue("discountPrice", 0)}
+            className="h-7 rounded-md px-2 text-xs text-gray-600 hover:bg-gray-100"
+          >
+            Clear
+          </button>
+        </div>
+      </PriceField>
+
+      {/* live preview */}
+      <dl className="space-y-1.5 border-t border-line pt-4 text-sm">
+        <div className="flex items-baseline justify-between gap-4">
+          <dt className="text-gray-500">Customer pays</dt>
+          <dd className="text-right font-semibold text-gray-900 tabular-nums">
+            {hasDiscount ? (
+              <span className="mr-2 text-xs font-normal text-gray-500">
+                <s>{money(price)}</s> -{discountPercentage.toFixed(0)}%
+              </span>
+            ) : null}
+            {money(sellingPrice)}
+          </dd>
+        </div>
+        {canEditCost ? (
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-gray-500">Profit</dt>
+            <dd
+              className={`text-right font-medium tabular-nums ${
+                profitAmount >= 0 ? "text-emerald-700" : "text-red-700"
+              }`}
             >
-              {formik.isSubmitting ? "Updating..." : "Update Pricing"}
-            </button>
+              {profitAmount >= 0 ? "" : "-"}
+              {money(Math.abs(profitAmount))}
+              <span
+                className="ml-2 text-xs font-normal text-gray-500"
+                title="Profit margin on selling price"
+              >
+                {profitPercentage === null
+                  ? "No margin"
+                  : `${profitPercentage.toFixed(1)}% margin`}
+              </span>
+            </dd>
           </div>
-        </footer>
-      </form>
-    </div>
+        ) : null}
+      </dl>
+      {isSellingAtLoss ? (
+        <p role="status" className="text-sm text-red-700">
+          Selling price is below the buying price.
+        </p>
+      ) : null}
+    </ProductQuickEditModal>
   );
 }
 
 const PriceField = ({
   label,
   description,
-  icon,
   name,
   value,
   onChange,
@@ -313,7 +204,6 @@ const PriceField = ({
 }: {
   label: string;
   description: string;
-  icon: React.ReactNode;
   name: string;
   value: number | string;
   onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
@@ -321,22 +211,19 @@ const PriceField = ({
   error?: string;
   children?: React.ReactNode;
 }) => (
-  <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-    <div className="flex items-center gap-2.5">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#8a1538]/10 text-sm text-[#8a1538]">
-        {icon}
-      </span>
-      <div className="min-w-0 flex-1">
-        <label
-          htmlFor={name}
-          className="block text-xs font-semibold text-gray-800"
-        >
+  <div>
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <label htmlFor={name} className={fieldLabelClass}>
           {label}
         </label>
-        <p className="truncate text-[11px] text-gray-500">{description}</p>
+        <p className={fieldHelperClass}>{description}</p>
       </div>
-      <div className="relative w-32 shrink-0">
-        <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm font-semibold text-gray-400">
+      <div className="relative w-36 shrink-0">
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-gray-500"
+        >
           ৳
         </span>
         <input
@@ -346,13 +233,15 @@ const PriceField = ({
           value={value}
           onChange={onChange}
           onBlur={onBlur}
-          className={inputClass}
+          aria-invalid={Boolean(error)}
+          className={getFieldClass(
+            Boolean(error),
+            "pl-7 text-right tabular-nums",
+          )}
         />
       </div>
     </div>
     {children}
-    {error ? (
-      <p className="mt-1.5 text-[11px] font-medium text-rose-600">{error}</p>
-    ) : null}
+    {error ? <p className="mt-1 text-xs text-red-700">{error}</p> : null}
   </div>
 );

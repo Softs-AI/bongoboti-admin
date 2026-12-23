@@ -1,61 +1,32 @@
 import { AdminNote } from "@/Types/adminOrdersTypes";
+import { formatOrderDate } from "./orderRowHelpers";
 
-const getInitials = (name?: string) => {
-  if (!name) return "?";
-  const parts = name.trim().split(" ");
-  const first = parts[0]?.[0] ?? "";
-  const last = parts[1]?.[0] ?? "";
-  return `${first}${last}`.toUpperCase() || "?";
-};
-
-const getFirstName = (name?: string) => (name ? name.split(" ")[0] : "");
-
-const formatDateTime = (time: string) =>
-  new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(time));
-
+/** Notes added after the first one; the first is shown with the customer. */
 const OrderNotesViewer = ({ notes }: { notes: AdminNote[] }) => {
   if (!notes?.length)
-    return <span className="italic text-gray-500">No notes</span>;
+    return <span className="text-xs text-gray-500">No notes</span>;
 
   return (
-    <div className="w-full max-h-40 overflow-y-auto pr-1">
-      <div className="flex flex-col gap-2">
-        {notes?.map(
-          (note: AdminNote, index: number) =>
-            index > 0 && (
-              <div key={note?._id} className="flex items-start flex-col gap-1">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1">
-                    <div className="ml-0 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-200 text-[10px] font-semibold uppercase text-slate-700">
-                      {getInitials(note?.name)}
-                    </div>
-                    <div className="text-[11px] font-semibold leading-none text-slate-700">
-                      {getFirstName(note?.name)}
-                    </div>
-                  </div>
-                  <div className="whitespace-nowrap text-[10px] text-slate-500 italic">
-                    {formatDateTime(note.time)}
-                  </div>
-                </div>
-                <div className="min-w-0">
-                  <div
-                    className="max-w-full rounded-2xl bg-slate-100 px-2 py-1 text-[12px] leading-snug text-slate-800 whitespace-pre-wrap break-words ml-1"
-                    title={formatDateTime(note.time)}
-                  >
-                    {note?.message}
-                  </div>
-                </div>
-              </div>
-            )
-        )}
-      </div>
-    </div>
+    <ul className="m-0 max-h-60 list-none divide-y divide-line overflow-y-auto">
+      {notes.map(
+        (note: AdminNote, index: number) =>
+          index > 0 && (
+            <li key={note?._id} className="mb-0 py-2 first:pt-0 last:pb-0">
+              <p className="flex items-baseline justify-between gap-3 text-xs">
+                <span className="font-medium text-gray-900">
+                  {note?.name || "Unknown"}
+                </span>
+                <span className="whitespace-nowrap text-gray-500">
+                  {formatOrderDate(note.time)}
+                </span>
+              </p>
+              <p className="mt-0.5 text-xs break-words whitespace-pre-wrap text-gray-700">
+                {note?.message}
+              </p>
+            </li>
+          ),
+      )}
+    </ul>
   );
 };
 

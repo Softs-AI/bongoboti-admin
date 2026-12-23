@@ -2,6 +2,7 @@ import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { FiTrash2, FiUpload } from "react-icons/fi";
 import { deleteModal } from "../utils/commonModal";
 
 interface Props {
@@ -88,55 +89,58 @@ const AdminImageSelector = ({
   return (
     <div className="w-full max-w-[160px] min-w-0">
       {label ? (
-        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+        <span className="mb-1.5 block text-xs font-medium text-gray-700">
           {label}
-        </label>
+        </span>
       ) : null}
 
       <div
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-        className={`relative flex aspect-square w-full cursor-pointer items-center justify-center rounded-xl border-2 border-dashed transition-all duration-300 ${
+        className={`relative aspect-square w-full overflow-hidden rounded-md border transition-colors ${
           dragActive
-            ? "border-blue-500 bg-blue-50"
-            : "border-gray-300 bg-gray-50"
+            ? "border-brand-600 bg-brand-50"
+            : previewSrc && !isImageDeleted
+              ? "border-line bg-white"
+              : "border-dashed border-gray-300 bg-gray-50 focus-within:border-brand-600 hover:border-gray-400"
         }`}
       >
         {previewSrc && !isImageDeleted ? (
           <>
             <img
               src={previewSrc}
-              alt="Preview"
-              className="h-full w-full rounded-xl object-cover"
+              alt={label ? `${label} preview` : "Preview"}
+              className="size-full object-cover"
             />
-
             <button
               type="button"
+              aria-label="Delete image"
+              title="Delete image"
               onClick={() => deleteModal("Image", handleDeleteImage)}
-              className="absolute right-2 top-2 rounded-full bg-white p-1 shadow-md transition hover:bg-red-100"
+              className="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-md border border-line bg-white text-gray-600 transition-colors hover:bg-red-50 hover:text-red-700"
             >
-              ❌
+              <FiTrash2 aria-hidden className="size-3.5" />
             </button>
           </>
         ) : (
-          <label className="flex cursor-pointer flex-col items-center justify-center text-center">
+          <label className="flex size-full cursor-pointer flex-col items-center justify-center px-2 text-center">
             <input
               type="file"
               accept="image/*"
-              hidden
+              aria-label={label ? `Upload ${label}` : "Upload image"}
+              className="sr-only"
               onChange={(e) => {
                 if (e.target.files?.[0]) {
                   handleFile(e.target.files[0]);
                 }
               }}
             />
-            <span className="text-3xl">📁</span>
-            <span className="mt-2 text-xs text-gray-500">
-              Drag & Drop
-              <br />
-              or Click to Upload
+            <FiUpload aria-hidden className="size-4 text-gray-400" />
+            <span className="mt-2 text-xs font-medium text-gray-700">
+              Upload image
             </span>
+            <span className="text-xs text-gray-500">or drop it here</span>
           </label>
         )}
       </div>

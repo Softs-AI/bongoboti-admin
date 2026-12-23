@@ -1,9 +1,14 @@
-import { BASE_URL_ADMIN } from "@/environment/environment";
+import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
 import { SingleStoreLocation } from "@/services/storeLocationServices";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { BiX } from "react-icons/bi";
+import AdminFormModal, {
+  FormActions,
+  FormField,
+} from "@/Components/ReusableComponents/AdminFormModal";
+import LocalFilePicker from "@/Components/ReusableComponents/LocalFilePicker";
+import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
 
 import { handleDeleteImageFromAws } from "../utils/deleteImage";
 interface Props {
@@ -121,94 +126,60 @@ const AddOrEditShopLocationModal = ({
   }, [type, editData]);
 
   return (
-    <div className="flex w-[500px] flex-col  gap-4 rounded-xl bg-white p-4 lg:w-[600px]">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Add New Shop Location</h2>
-        <button onClick={handleClose}>
-          <BiX size={30} />
-        </button>
-      </div>
-      {currentFile ? (
-        <>
-          <img
-            src={URL?.createObjectURL(currentFile)}
-            alt=""
-            className="h-[200px] w-full"
-          />
-          <button
-            disabled={isUploading}
-            onClick={() => setCurrentFile(null)}
-            className="w-full rounded-lg bg-red-600 py-2 text-white disabled:bg-slate-300"
-          >
-            Delete
-          </button>
-        </>
-      ) : (
-        <div className="flex items-center justify-center">
-          <input
-            type="file"
-            accept="image/*"
-            name=""
-            id=""
-            onChange={(e) =>
-              setCurrentFile(e?.target?.files && e?.target?.files[0])
-            }
-          />
-        </div>
-      )}
-      <div className="w-full">
-        <label className="mb-2 block text-sm font-bold text-gray-700">
-          Branch Name
-        </label>
+    <AdminFormModal
+      title={type === "new" ? "Add store location" : "Update store location"}
+      subtitle={type === "edit" ? editData?.branchName : undefined}
+      maxWidth="max-w-xl"
+      onClose={handleClose}
+      footer={
+        <FormActions
+          onCancel={handleClose}
+          onSave={handleUploadFilesOnAws}
+          isSaving={isUploading}
+          disabled={branchName.length === 0 || address?.length === 0}
+          saveLabel={type === "new" ? "Save location" : "Update location"}
+        />
+      }
+    >
+      <FormField label="Branch name" required>
         <input
           type="text"
           value={branchName}
-          className="w-full rounded-lg border border-slate-300 px-4 py-2 text-sm font-normal focus:ring focus:ring-blue-300"
-          placeholder="Enter Category name"
+          className={getFieldClass(false, "px-3")}
+          placeholder="e.g. Dhanmondi"
           onChange={(e) => setBranchName(e.target.value)}
         />
-      </div>
-      <div>
-        <label className="mb-2 block text-sm font-bold text-gray-700">
-          Address
-        </label>
+      </FormField>
+      <FormField label="Address" required>
         <textarea
-          className="focus:shadow-outline h-[100px] w-full appearance-none rounded border border-slate-300 px-3 py-2 text-sm font-normal leading-tight focus:outline-none"
           value={address}
-          placeholder="Enter Brand Brief descriptions"
+          className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
+          placeholder="Street, area and city"
           onChange={(e) => setAddress(e.target.value)}
         />
-      </div>
-      <div className="w-full">
-        <label className="mb-2 block text-sm font-bold text-gray-700">
-          Map Link
-        </label>
+      </FormField>
+      <FormField label="Map link">
         <input
           type="text"
           value={mapLink}
-          className="w-full rounded-lg border border-slate-300 px-4 py-2 text-sm font-normal focus:ring focus:ring-blue-300"
-          placeholder="Enter Category name"
+          className={getFieldClass(false, "px-3")}
+          placeholder="https://maps.google.com/…"
           onChange={(e) => setMapLink(e.target.value)}
         />
-      </div>
-      <button
-        disabled={
-          isUploading || branchName.length === 0 || address?.length === 0
+      </FormField>
+      <LocalFilePicker
+        label="Photo"
+        file={currentFile}
+        existingUrl={
+          type === "edit" && editData?.imageUrl
+            ? `${AWS_IMAGE_URL}/${editData.imageUrl}`
+            : undefined
         }
-        onClick={handleUploadFilesOnAws}
-        className="bg-primary w-full rounded-lg py-2 text-white disabled:bg-slate-300"
-      >
-        {isUploading ? (
-          <div className="flex h-8 items-center justify-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-t-2 border-blue-500"></div>
-          </div>
-        ) : type === "new" ? (
-          "Save"
-        ) : (
-          "Update"
-        )}
-      </button>
-    </div>
+        onChange={setCurrentFile}
+        disabled={isUploading}
+        previewClass="h-44 w-full"
+      />
+    </AdminFormModal>
   );
 };
 

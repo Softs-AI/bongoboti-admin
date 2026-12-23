@@ -5,6 +5,9 @@ import { adminSendSingleMessageApi } from "@/services/smsService";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import toast from "react-hot-toast";
+import { getApiErrorMessage } from "@/utils/apiError";
+import AdminFormModal, { FormActions, FormField } from "./AdminFormModal";
+import { getFieldClass } from "./formFieldStyles";
 
 interface Props {
   handleClose: () => void;
@@ -19,7 +22,10 @@ const SendSingleSmsModal = ({ handleClose, orderDetails }: Props) => {
   const [deliveryCost, setDeliveryCost] = useState<string>(defaultText);
 
   const { api: updateOrderDeliveryCostApi } = adminSendSingleMessageApi();
-  const { mutateAsync: updateOrderDeliveryCostMutateAsync } = useMutation(
+  const {
+    mutateAsync: updateOrderDeliveryCostMutateAsync,
+    isLoading: isSending,
+  } = useMutation(
     updateOrderDeliveryCostApi,
     {
       onSuccess: () => {
@@ -33,7 +39,7 @@ const SendSingleSmsModal = ({ handleClose, orderDetails }: Props) => {
   );
 
   const { api: addNoteApi } = adminAddOrderNoteApi();
-  const { mutateAsync: addNoteMutateAsync } = useMutation(addNoteApi, {
+  const { mutateAsync: addNoteMutateAsync, isLoading: isAddingNote } = useMutation(addNoteApi, {
     onSuccess: () => {
       queryClient.invalidateQueries(["getAdminOrdersListApi"]);
       queryClient.invalidateQueries(["getTodaysOrderSummeryApi"]);
@@ -71,7 +77,8 @@ const SendSingleSmsModal = ({ handleClose, orderDetails }: Props) => {
       updateOrderDeliveryCostMutateAsync(data),
       {
         success: "Message Send Successful",
-        error: "Error on sending message",
+        error: (error) =>
+          getApiErrorMessage(error, "Error on sending message"),
         loading: "Sending Message",
       },
       {
@@ -80,15 +87,28 @@ const SendSingleSmsModal = ({ handleClose, orderDetails }: Props) => {
     );
   };
 
+  const messageCount = Math.ceil(deliveryCost?.length / 160);
+
   return (
-    <div className="flex w-[300px] items-center justify-center lg:w-[800px]">
-      <div className="flex w-full flex-col items-center justify-center gap-4 rounded-lg bg-white p-4">
-        <p className="text-center text-xl font-bold">
-          Send Message To Customer
-        </p>
+    <AdminFormModal
+      title="Send SMS"
+      subtitle={[orderDetails?.name, orderDetails?.phoneNumber]
+        .filter(Boolean)
+        .join(", ")}
+      maxWidth="max-w-xl"
+      onClose={handleClose}
+      footer={
+        <FormActions
+          onCancel={handleClose}
+          onSave={handleUpdateOrderTrackingId}
+          isSaving={isSending || isAddingNote}
+          saveLabel="Send SMS"
+        />
+      }
+    >
+      <FormField label="Message" required>
         <textarea
-          // type="text"
-          className=" min-h-[250px] w-full rounded-lg bg-slate-200 p-2"
+          className={getFieldClass(false, "h-56 resize-y px-3 py-2")}
           onChange={(e) => setDeliveryCost(e.target.value)}
           value={deliveryCost}
           required
@@ -97,39 +117,16 @@ const SendSingleSmsModal = ({ handleClose, orderDetails }: Props) => {
               handleUpdateOrderTrackingId();
             }
           }}
-          placeholder="write message here..."
+          placeholder="Write the message here"
         />
-        <div className="flex w-full items-center justify-between">
-          <div className="flex items-center gap-2">
-            <p>Character Count: </p> <p>{deliveryCost?.length}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <p>Message Count: </p>{" "}
-            <p>{Math.ceil(deliveryCost?.length / 160)}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <p>Message Cost: </p>{" "}
-            <p>{(Math.ceil(deliveryCost?.length / 160) * 0.35).toFixed(2)}</p>
-          </div>
-        </div>
-        <div className="flex gap-4">
-          <button
-            className="w-[150px] rounded-lg bg-red-600 p-2 text-white"
-            onClick={() => {
-              handleClose();
-            }}
-          >
-            Close
-          </button>
-          <button
-            className="bg-primary w-[150px] rounded-lg p-2 text-white"
-            onClick={() => handleUpdateOrderTrackingId()}
-          >
-            Send
-          </button>
-        </div>
-      </div>
-    </div>
+        <p className="mt-1.5 flex flex-wrap justify-between gap-x-4 text-xs text-gray-500 tabular-nums">
+          <span>
+            {deliveryCost?.length} characters, {messageCount} SMS
+          </span>
+          <span>Cost ৳{(messageCount * 0.35).toFixed(2)}</span>
+        </p>
+      </FormField>
+    </AdminFormModal>
   );
 };
 

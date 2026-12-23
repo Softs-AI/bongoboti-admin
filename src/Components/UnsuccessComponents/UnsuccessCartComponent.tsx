@@ -7,16 +7,17 @@ const UnsuccessCartComponent = () => {
   const { page, size } = usePageParams();
   const { api, getKey } = getAdminUnsuccessCartListApi({ page, size });
 
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: true,
   });
 
   return (
     <UnsuccessGroupedItemsTable
-      title="Unsuccessful Cart Items"
+      title="Abandoned carts"
       source="cart"
       data={data}
       isLoading={isLoading}
+      isError={isError}
       onOrderCreated={refetch}
     />
   );

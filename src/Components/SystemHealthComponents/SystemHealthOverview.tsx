@@ -5,52 +5,19 @@ import {
 import { EndpointStat, StatusMix } from "@/Types/systemHealthTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  FiActivity,
-  FiAlertTriangle,
-  FiClock,
-  FiCpu,
-  FiDatabase,
-  FiEye,
-  FiGlobe,
-  FiLayers,
-  FiPause,
-  FiPlay,
-  FiRefreshCw,
-  FiServer,
-  FiShoppingCart,
-  FiTrendingUp,
-  FiWifi,
-  FiZap,
-} from "react-icons/fi";
+import { FiPause, FiPlay, FiRefreshCw } from "react-icons/fi";
+import { Button, ErrorState, PageHeader, Panel, StatStrip } from "@/Components/ui";
 import RequestTrafficChart from "./RequestTrafficChart";
 import TrafficSparkline from "./TrafficSparkline";
 import { useSystemHealthSocket } from "./useSystemHealthSocket";
-import {
-  STATE_TONES,
-  compactNumber,
-  formatClock,
-  formatUptime,
-} from "./systemHealthHelpers";
-import {
-  Card,
-  DetailRow,
-  MetricTile,
-  StateBadge,
-  StateLine,
-  UnavailableCard,
-} from "./systemHealthUi";
+import { compactNumber, formatClock, formatUptime } from "./systemHealthHelpers";
+import { ServiceRow, StateBadge } from "./systemHealthUi";
 
-const STATUS_MIX_META: {
-  key: keyof StatusMix;
-  label: string;
-  dot: string;
-  bar: string;
-}[] = [
-  { key: "2xx", label: "2xx Success", dot: "bg-emerald-500", bar: "bg-emerald-500" },
-  { key: "3xx", label: "3xx Redirect", dot: "bg-sky-500", bar: "bg-sky-500" },
-  { key: "4xx", label: "4xx Client error", dot: "bg-amber-500", bar: "bg-amber-500" },
-  { key: "5xx", label: "5xx Server error", dot: "bg-rose-500", bar: "bg-rose-500" },
+const STATUS_MIX_META: { key: keyof StatusMix; label: string; bar: string }[] = [
+  { key: "2xx", label: "2xx success", bar: "bg-emerald-500" },
+  { key: "3xx", label: "3xx redirect", bar: "bg-blue-500" },
+  { key: "4xx", label: "4xx client error", bar: "bg-amber-500" },
+  { key: "5xx", label: "5xx server error", bar: "bg-red-500" },
 ];
 
 const SystemHealthOverview = () => {
@@ -94,11 +61,15 @@ const SystemHealthOverview = () => {
 
   if (isHealthError && !snapshot) {
     return (
-      <UnavailableCard
-        icon={<FiAlertTriangle />}
-        title="System health is unavailable"
-        message="GET /system/health did not respond. Deploy the backend system routes, then this page starts streaming over the socket."
-      />
+      <>
+        <PageHeader title="System health" />
+        <Panel>
+          <ErrorState
+            message="System health is unavailable. GET /system/health did not respond; deploy the backend system routes and this page starts streaming over the socket."
+            onRetry={handleRefresh}
+          />
+        </Panel>
+      </>
     );
   }
 
@@ -114,488 +85,347 @@ const SystemHealthOverview = () => {
     1
   );
 
+  const windowLabel = `Last ${Math.round((traffic?.windowSeconds ?? 120) / 60)} minutes`;
+  const { api, mongo, redis, queue, socket } = snapshot ?? {};
+
   return (
-    <div className="flex flex-col gap-3 pb-6">
-      {/* -------------------------------- header -------------------------------- */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-        <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-[#8a1538] text-lg text-white">
-            <FiActivity />
-          </span>
-          <div>
-            <p className="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">
-              Platform
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-bold text-gray-900">System health</h1>
-              <StateBadge
-                state={snapshot?.status ?? "unknown"}
-                pulse={snapshot?.status !== "operational"}
-              />
-            </div>
-          </div>
-        </div>
+    <div className="flex flex-col gap-4 pb-6">
+      <div className="-mb-4">
+        <PageHeader
+          title={
+            <span className="flex flex-wrap items-center gap-2.5">
+              System health
+              <StateBadge state={snapshot?.status ?? "unknown"} />
+            </span>
+          }
+          description={
+            <span className="tabular-nums">
+              {!snapshot
+                ? "Waiting for the first report."
+                : isPaused
+                ? "Paused"
+                : isConnected
+                  ? "Live, streaming over the socket"
+                  : "Socket offline, polling every 5 seconds"}
+              {snapshot
+                ? `. Last update ${formatClock(
+                    isConnected && lastMessageAt
+                      ? new Date(lastMessageAt).toISOString()
+                      : snapshot.checkedAt,
+                  )}.`
+                : null}
+            </span>
+          }
+          actions={
+            <>
+              <Button
+                aria-pressed={isPaused}
+                icon={isPaused ? <FiPlay /> : <FiPause />}
+                onClick={() => setIsPaused((previous) => !previous)}
+              >
+                {isPaused ? "Resume" : "Pause"}
+              </Button>
+              <Button
+                icon={
+                  <FiRefreshCw
+                    className={isFetching ? "animate-spin" : undefined}
+                  />
+                }
+                onClick={handleRefresh}
+              >
+                Refresh
+              </Button>
+            </>
+          }
+        />
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${
-              isConnected
-                ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                : "bg-gray-100 text-gray-500 ring-gray-200"
-            }`}
-            title={
-              isConnected
-                ? `Streaming · last frame ${formatClock(
-                    lastMessageAt ? new Date(lastMessageAt).toISOString() : undefined
-                  )}`
-                : "Socket offline — polling every 5s"
-            }
-          >
-            <span className="relative flex size-2">
-              {isConnected && !isPaused ? (
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              ) : null}
+      <StatStrip
+        className="max-xl:[&>*:last-child]:col-span-2"
+        items={[
+          {
+            key: "throughput",
+            label: "Requests per minute",
+            value: traffic?.throughputPerMinute ?? "–",
+            hint: `${traffic?.throughputPerSecond ?? 0} per second`,
+          },
+          {
+            key: "errors",
+            label: "Error rate",
+            value: (
               <span
-                className={`relative inline-flex size-2 rounded-full ${
-                  isConnected ? "bg-emerald-500" : "bg-gray-400"
-                }`}
-              />
+                className={
+                  (traffic?.errorRate ?? 0) > 5 ? "text-red-700" : undefined
+                }
+              >
+                {traffic ? `${traffic.errorRate?.toFixed(2) ?? "0.00"}%` : "–"}
+              </span>
+            ),
+            hint: `${traffic?.serverErrorRate ?? 0}% server errors`,
+          },
+          {
+            key: "latency",
+            label: "Latency p95",
+            value: (
+              <span
+                className={
+                  (traffic?.latency?.p95 ?? 0) > 1000
+                    ? "text-amber-800"
+                    : undefined
+                }
+              >
+                {traffic ? `${traffic.latency?.p95 ?? 0} ms` : "–"}
+              </span>
+            ),
+            hint: `p50 ${traffic?.latency?.p50 ?? 0} ms, p99 ${traffic?.latency?.p99 ?? 0} ms`,
+          },
+          {
+            key: "inflight",
+            label: "In flight",
+            value: traffic?.inFlight ?? "–",
+            hint: `Peak ${traffic?.peakInFlight ?? 0} since restart`,
+          },
+          {
+            key: "restart",
+            label: "Requests since restart",
+            value: compactNumber(traffic?.sinceRestart?.requests),
+            hint: `${traffic?.sinceRestart?.serverErrors ?? 0} server errors, avg ${
+              traffic?.sinceRestart?.averageResponseTime ?? 0
+            } ms`,
+          },
+        ]}
+      />
+
+      <Panel title="Services" flush>
+        <ul className="m-0 list-none p-0 divide-y divide-line">
+          <ServiceRow
+            name={api?.name ?? "API process"}
+            state={api?.state ?? "unknown"}
+            note={api?.note}
+            readings={[
+              {
+                label: "Heap",
+                value: api && `${api.heapUsed} / ${api.heapTotal} MB`,
+              },
+              { label: "RSS", value: api && `${api.rss} MB` },
+              { label: "Loop lag", value: api && `${api.eventLoopLag} ms` },
+              {
+                label: "Load",
+                value: api && `${api.load}× of ${api.cores} cores`,
+              },
+              { label: "Uptime", value: formatUptime(api?.uptime) },
+              { label: "Node", value: api?.nodeVersion },
+            ]}
+          />
+          <ServiceRow
+            name={mongo?.name ?? "MongoDB"}
+            state={mongo?.state ?? "unknown"}
+            note={mongo?.note}
+            readings={[
+              { label: "Response", value: mongo && `${mongo.responseTime} ms` },
+              {
+                label: "Connections",
+                value: mongo?.connectionsInUse
+                  ? `${mongo.connectionsInUse} in use, ${mongo.connectionsAvailable} free`
+                  : undefined,
+              },
+              { label: "Database", value: mongo?.database },
+              { label: "Version", value: mongo?.version },
+              { label: "Host", value: mongo?.host },
+            ]}
+          />
+          <ServiceRow
+            name={redis?.name ?? "Redis cache"}
+            state={redis?.state ?? "unknown"}
+            note={redis?.note}
+            readings={[
+              { label: "Response", value: redis && `${redis.responseTime} ms` },
+              { label: "Memory", value: redis?.memoryUsed },
+              { label: "Peak", value: redis?.peakMemory },
+            ]}
+          />
+          <ServiceRow
+            name={queue?.name ?? "Order queue"}
+            state={queue?.state ?? "unknown"}
+            note={queue?.note}
+            readings={[
+              { label: "Waiting", value: queue?.waiting ?? 0 },
+              { label: "Active", value: queue?.active ?? 0 },
+              {
+                label: "Failed",
+                value: queue?.failed ?? 0,
+                alert: Boolean(queue?.failed),
+              },
+              { label: "Delayed", value: queue?.delayed ?? 0 },
+              { label: "Completed", value: compactNumber(queue?.completed) },
+            ]}
+          />
+          <ServiceRow
+            name={socket?.name ?? "Realtime (Socket.IO)"}
+            state={socket?.state ?? "unknown"}
+            note={socket?.note}
+            readings={[
+              { label: "Clients", value: socket?.clients ?? 0 },
+              { label: "Environment", value: snapshot?.environment },
+              { label: "Checked", value: formatClock(snapshot?.checkedAt) },
+            ]}
+          />
+        </ul>
+      </Panel>
+
+      <Panel
+        title="Requests per second"
+        description={windowLabel}
+        actions={
+          <div className="flex items-center gap-4 text-xs text-gray-600">
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden className="h-0.5 w-3 bg-blue-600" /> Requests
             </span>
-            {isConnected ? "Live" : "Polling"}
-          </span>
-
-          <button
-            type="button"
-            onClick={() => setIsPaused((previous) => !previous)}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-              isPaused
-                ? "border-amber-200 bg-amber-50 text-amber-700"
-                : "border-gray-200 text-gray-600 hover:bg-gray-50"
-            }`}
-          >
-            {isPaused ? <FiPlay /> : <FiPause />}
-            {isPaused ? "Resume" : "Pause"}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleRefresh}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-gray-800"
-          >
-            <FiRefreshCw className={isFetching ? "animate-spin" : undefined} />
-            Refresh
-          </button>
-        </div>
-      </div>
-
-      {/* ------------------------------ component cards ------------------------------ */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-        <Card
-          title={snapshot?.api?.name ?? "API process"}
-          icon={<FiCpu className="size-4" />}
-          action={null}
-          bodyClassName="px-4 pt-1 pb-3"
-        >
-          <StateLine
-            state={snapshot?.api?.state ?? "unknown"}
-            detail={
-              snapshot?.api ? `${snapshot.api.eventLoopLag} ms lag` : undefined
-            }
-          />
-          {snapshot?.api?.note ? (
-            <p
-              className={`mt-2 rounded-md px-2 py-1.5 text-[11px] font-medium ${
-                snapshot.api.state === "operational"
-                  ? "bg-gray-50 text-gray-600"
-                  : STATE_TONES[snapshot.api.state].badge
-              }`}
-            >
-              {snapshot.api.note}
-            </p>
-          ) : null}
-          <div className="mt-2 divide-y divide-gray-50">
-            <DetailRow
-              label="Heap"
-              value={
-                snapshot?.api
-                  ? `${snapshot.api.heapUsed} / ${snapshot.api.heapTotal} MB`
-                  : undefined
-              }
-            />
-            <DetailRow
-              label="RSS"
-              value={snapshot?.api ? `${snapshot.api.rss} MB` : undefined}
-            />
-            <DetailRow
-              label="Loop lag"
-              value={
-                snapshot?.api ? `${snapshot.api.eventLoopLag} ms` : undefined
-              }
-            />
-            <DetailRow
-              label="Load"
-              value={
-                snapshot?.api
-                  ? `${snapshot.api.load}× of ${snapshot.api.cores} cores`
-                  : undefined
-              }
-            />
-            <DetailRow
-              label="Uptime"
-              value={formatUptime(snapshot?.api?.uptime)}
-            />
-            <DetailRow label="Node" value={snapshot?.api?.nodeVersion} />
-          </div>
-        </Card>
-
-        <Card
-          title={snapshot?.mongo?.name ?? "MongoDB"}
-          icon={<FiDatabase className="size-4" />}
-          bodyClassName="px-4 pt-1 pb-3"
-        >
-          <StateLine
-            state={snapshot?.mongo?.state ?? "unknown"}
-            detail={
-              snapshot?.mongo ? `${snapshot.mongo.responseTime} ms` : undefined
-            }
-          />
-          <p className="mt-2 rounded-md bg-gray-50 px-2 py-1.5 text-[11px] text-gray-600">
-            {snapshot?.mongo?.note ?? "—"}
-          </p>
-          <div className="mt-2 divide-y divide-gray-50">
-            <DetailRow label="Host" value={snapshot?.mongo?.host} />
-            <DetailRow label="Database" value={snapshot?.mongo?.database} />
-            <DetailRow label="Version" value={snapshot?.mongo?.version} />
-            <DetailRow
-              label="Connections"
-              value={
-                snapshot?.mongo?.connectionsInUse
-                  ? `${snapshot.mongo.connectionsInUse} in use, ${snapshot.mongo.connectionsAvailable} free`
-                  : undefined
-              }
-            />
-          </div>
-        </Card>
-
-        <Card
-          title={snapshot?.redis?.name ?? "Redis cache"}
-          icon={<FiLayers className="size-4" />}
-          bodyClassName="px-4 pt-1 pb-3"
-        >
-          <StateLine
-            state={snapshot?.redis?.state ?? "unknown"}
-            detail={
-              snapshot?.redis ? `${snapshot.redis.responseTime} ms` : undefined
-            }
-          />
-          <p className="mt-2 rounded-md bg-gray-50 px-2 py-1.5 text-[11px] text-gray-600">
-            {snapshot?.redis?.note ?? "—"}
-          </p>
-          <div className="mt-2 divide-y divide-gray-50">
-            <DetailRow label="Memory" value={snapshot?.redis?.memoryUsed} />
-            <DetailRow label="Peak" value={snapshot?.redis?.peakMemory} />
-          </div>
-        </Card>
-
-        <Card
-          title={snapshot?.queue?.name ?? "Order queue"}
-          icon={<FiServer className="size-4" />}
-          bodyClassName="px-4 pt-1 pb-3"
-        >
-          <StateLine state={snapshot?.queue?.state ?? "unknown"} />
-          <p className="mt-2 rounded-md bg-gray-50 px-2 py-1.5 text-[11px] text-gray-600">
-            {snapshot?.queue?.note ?? "—"}
-          </p>
-          <div className="mt-2 divide-y divide-gray-50">
-            <DetailRow label="Waiting" value={snapshot?.queue?.waiting ?? 0} />
-            <DetailRow label="Active" value={snapshot?.queue?.active ?? 0} />
-            <DetailRow
-              label="Failed"
-              value={
-                <span
-                  className={
-                    snapshot?.queue?.failed ? "text-rose-600" : undefined
-                  }
-                >
-                  {snapshot?.queue?.failed ?? 0}
-                </span>
-              }
-            />
-            <DetailRow label="Delayed" value={snapshot?.queue?.delayed ?? 0} />
-            <DetailRow
-              label="Completed"
-              value={compactNumber(snapshot?.queue?.completed)}
-            />
-          </div>
-        </Card>
-
-        <Card
-          title={snapshot?.socket?.name ?? "Realtime (Socket.IO)"}
-          icon={<FiWifi className="size-4" />}
-          bodyClassName="px-4 pt-1 pb-3"
-        >
-          <StateLine state={snapshot?.socket?.state ?? "unknown"} />
-          <p className="mt-2 rounded-md bg-gray-50 px-2 py-1.5 text-[11px] text-gray-600">
-            {snapshot?.socket?.note ?? "—"}
-          </p>
-          <div className="mt-2 divide-y divide-gray-50">
-            <DetailRow label="Clients" value={snapshot?.socket?.clients ?? 0} />
-            <DetailRow
-              label="Environment"
-              value={snapshot?.environment}
-            />
-            <DetailRow label="Checked" value={formatClock(snapshot?.checkedAt)} />
-          </div>
-        </Card>
-      </div>
-
-      {/* -------------------------------- live traffic -------------------------------- */}
-      <Card
-        title="Live traffic"
-        subtitle={
-          traffic
-            ? `Requests per second · up ${formatUptime(snapshot?.api?.uptime)}`
-            : "Requests per second"
-        }
-        icon={<FiTrendingUp className="size-4" />}
-        action={
-          <div className="flex items-center gap-3 text-[11px] font-medium">
-            <span className="flex items-center gap-1.5 text-gray-500">
-              <span className="size-2 rounded-full bg-indigo-500" /> Requests
-            </span>
-            <span className="flex items-center gap-1.5 text-gray-500">
-              <span className="size-2 rounded-full bg-rose-500" /> Errors
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden className="h-0.5 w-3 bg-red-600" /> Errors
             </span>
           </div>
         }
       >
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          <MetricTile
-            label="Throughput"
-            value={traffic?.throughputPerMinute ?? 0}
-            unit="req/min"
-            hint={`${traffic?.throughputPerSecond ?? 0} req/sec`}
-            icon={<FiZap className="size-3.5" />}
-            tone="brand"
-          />
-          <MetricTile
-            label="In flight"
-            value={traffic?.inFlight ?? 0}
-            hint={`Peak ${traffic?.peakInFlight ?? 0} since restart`}
-            icon={<FiActivity className="size-3.5" />}
-            tone="sky"
-          />
-          <MetricTile
-            label="Error rate"
-            value={traffic?.errorRate?.toFixed(2) ?? "0.00"}
-            unit="%"
-            hint={`${traffic?.serverErrorRate ?? 0}% server errors`}
-            icon={<FiAlertTriangle className="size-3.5" />}
-            tone={(traffic?.errorRate ?? 0) > 5 ? "rose" : "emerald"}
-          />
-          <MetricTile
-            label="Latency p95"
-            value={traffic?.latency?.p95 ?? 0}
-            unit="ms"
-            hint={`p50 ${traffic?.latency?.p50 ?? 0}ms · p99 ${traffic?.latency?.p99 ?? 0}ms`}
-            icon={<FiClock className="size-3.5" />}
-            tone={(traffic?.latency?.p95 ?? 0) > 1000 ? "amber" : "emerald"}
-          />
-          <MetricTile
-            label="Since restart"
-            value={compactNumber(traffic?.sinceRestart?.requests)}
-            unit="req"
-            hint={`${traffic?.sinceRestart?.serverErrors ?? 0} server errors · avg ${
-              traffic?.sinceRestart?.averageResponseTime ?? 0
-            }ms`}
-            icon={<FiServer className="size-3.5" />}
-          />
-        </div>
+        <RequestTrafficChart points={traffic?.timeline ?? []} />
+      </Panel>
 
-        <div className="mt-4">
-          <RequestTrafficChart points={traffic?.timeline ?? []} />
-        </div>
-      </Card>
-
-      {/* ---------------------------- endpoints + status ---------------------------- */}
-      <div className="grid grid-cols-12 gap-3">
-        <div className="col-span-12 xl:col-span-7">
-          <Card
-            title="Busiest endpoints"
-            subtitle={`Last ${Math.round((traffic?.windowSeconds ?? 120) / 60)} minutes`}
-            icon={<FiLayers className="size-4" />}
-          >
-            {traffic?.endpoints?.length ? (
-              <div className="flex flex-col gap-3">
-                {traffic.endpoints.map((endpoint: EndpointStat) => (
-                  <div key={endpoint.route}>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="truncate font-mono text-[11px] text-gray-700">
-                        {endpoint.route}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <Panel title="Busiest endpoints" description={windowLabel}>
+          {traffic?.endpoints?.length ? (
+            <ul className="m-0 list-none p-0 flex flex-col gap-3.5">
+              {traffic.endpoints.map((endpoint: EndpointStat) => (
+                <li key={endpoint.route} className="m-0">
+                  <div className="flex items-baseline justify-between gap-3 text-xs tabular-nums">
+                    <span
+                      title={endpoint.route}
+                      className="truncate font-mono text-gray-900"
+                    >
+                      {endpoint.route}
+                    </span>
+                    <span className="flex shrink-0 gap-3 text-gray-500">
+                      {endpoint.errors ? (
+                        <span className="font-medium text-red-700">
+                          {endpoint.errors} error
+                          {endpoint.errors === 1 ? "" : "s"}
+                        </span>
+                      ) : null}
+                      <span>{endpoint.averageDuration} ms</span>
+                      <span className="min-w-8 text-right font-medium text-gray-900">
+                        {endpoint.count}
                       </span>
-                      <div className="flex shrink-0 items-center gap-2">
-                        {endpoint.errors ? (
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
-                            {endpoint.errors} err
-                          </span>
-                        ) : null}
-                        <span className="text-[11px] text-gray-400">
-                          {endpoint.averageDuration}ms
-                        </span>
-                        <span className="w-8 text-right text-xs font-bold text-gray-800">
-                          {endpoint.count}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="mt-1 flex h-1 gap-px overflow-hidden rounded-full bg-gray-100">
-                      <div
-                        className="h-full rounded-l-full bg-indigo-500"
-                        style={{
-                          width: `${((endpoint.count - endpoint.errors) / busiestMax) * 100}%`,
-                        }}
-                      />
-                      <div
-                        className="h-full bg-rose-500"
-                        style={{
-                          width: `${(endpoint.errors / busiestMax) * 100}%`,
-                        }}
-                      />
-                    </div>
+                    </span>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <p className="py-6 text-center text-xs text-gray-400 italic">
-                No requests recorded in this window.
-              </p>
-            )}
-          </Card>
-        </div>
+                  <div className="mt-1.5 flex h-1 overflow-hidden rounded-full bg-gray-100">
+                    <div
+                      className="h-full bg-blue-500"
+                      style={{
+                        width: `${((endpoint.count - endpoint.errors) / busiestMax) * 100}%`,
+                      }}
+                    />
+                    <div
+                      className="h-full bg-red-500"
+                      style={{
+                        width: `${(endpoint.errors / busiestMax) * 100}%`,
+                      }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-6 text-center text-sm text-gray-500">
+              No requests recorded in this window.
+            </p>
+          )}
+        </Panel>
 
-        <div className="col-span-12 flex flex-col gap-3 xl:col-span-5">
-          <Card
-            title="Response mix"
-            subtitle={`Last ${Math.round((traffic?.windowSeconds ?? 120) / 60)} minutes`}
-            icon={<FiLayers className="size-4" />}
-          >
+        <div className="flex min-w-0 flex-col gap-4">
+          <Panel title="Response mix" description={windowLabel}>
             {statusTotal ? (
-              <div className="flex flex-col gap-3">
+              <ul className="m-0 list-none p-0 flex flex-col gap-3">
                 {STATUS_MIX_META.map((item) => {
                   const count = traffic?.statusMix[item.key] ?? 0;
-                  const share = statusTotal ? (count / statusTotal) * 100 : 0;
+                  const share = (count / statusTotal) * 100;
                   return (
-                    <div key={item.key}>
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="flex items-center gap-1.5 text-[11px] font-medium text-gray-700">
-                          <span className={`size-2 rounded-full ${item.dot}`} />
-                          {item.label}
-                        </span>
-                        <span className="text-[11px]">
-                          <b className="text-gray-800">{count}</b>{" "}
-                          <span className="text-gray-400">
-                            {share.toFixed(2)}%
-                          </span>
+                    <li key={item.key} className="m-0">
+                      <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                        <span className="text-gray-700">{item.label}</span>
+                        <span className="text-gray-500">
+                          <span className="font-medium text-gray-900">
+                            {count}
+                          </span>{" "}
+                          ({share.toFixed(2)}%)
                         </span>
                       </div>
-                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-gray-100">
+                      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-gray-100">
                         <div
                           className={`h-full rounded-full ${item.bar}`}
                           style={{ width: `${share}%` }}
                         />
                       </div>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             ) : (
-              <p className="py-6 text-center text-xs text-gray-400 italic">
+              <p className="py-6 text-center text-sm text-gray-500">
                 No responses recorded in this window.
               </p>
             )}
-          </Card>
+          </Panel>
 
-          <Card
+          <Panel
             title="Storefront visitors"
-            subtitle="Live shoppers on bongoboti.com"
-            icon={<FiGlobe className="size-4" />}
+            description="Live shoppers on bongoboti.com"
           >
-            <div className="flex items-end justify-between gap-3">
-              <div>
-                <p className="text-[11px] text-gray-500">Active right now</p>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <span className="text-3xl leading-none font-bold text-gray-900">
-                    {visitors?.activeVisitors ?? 0}
-                  </span>
-                  <span className="relative flex size-2.5">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
-                  </span>
+            <dl className="grid grid-cols-3 gap-4 tabular-nums">
+              {[
+                ["Active now", visitors?.activeVisitors],
+                ["Views, last hour", visitors?.pageViewsLastHour],
+                ["Carts, last hour", visitors?.addToCartLastHour],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-xs text-gray-500">{label}</dt>
+                  <dd className="mt-0.5 text-lg font-semibold text-gray-900">
+                    {(value ?? 0).toLocaleString()}
+                  </dd>
                 </div>
-              </div>
-              <div className="flex gap-2 text-right">
-                <MiniStat
-                  icon={<FiEye />}
-                  label="Views/hr"
-                  value={visitors?.pageViewsLastHour ?? 0}
-                />
-                <MiniStat
-                  icon={<FiShoppingCart />}
-                  label="Carts/hr"
-                  value={visitors?.addToCartLastHour ?? 0}
-                />
-              </div>
-            </div>
+              ))}
+            </dl>
 
-            <div className="mt-3">
+            <div className="mt-4">
               <TrafficSparkline points={visitors?.timeline ?? []} height={80} />
             </div>
 
             {visitors?.topPages?.length ? (
-              <div className="mt-3 flex flex-col gap-1.5 border-t border-gray-100 pt-3">
+              <ul className="m-0 list-none p-0 mt-4 flex flex-col gap-2 border-t border-line pt-3">
                 {visitors.topPages.slice(0, 4).map((page) => (
-                  <div
+                  <li
                     key={page.path}
-                    className="flex items-center justify-between gap-2 text-[11px]"
+                    className="m-0 flex items-center justify-between gap-3 text-xs"
                   >
-                    <span className="truncate text-gray-600">
+                    <span className="truncate text-gray-700" title={page.path}>
                       {page.title || page.path}
                     </span>
-                    <span className="shrink-0 font-bold text-gray-800">
+                    <span className="shrink-0 font-medium text-gray-900 tabular-nums">
                       {page.activeUsers}
                     </span>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : null}
-          </Card>
+          </Panel>
         </div>
       </div>
 
-      <p className="px-1 text-[11px] text-gray-400">
+      <p className="max-w-3xl text-xs text-gray-500">
         Traffic counters live in the API process and reset when it restarts.
-        Behind more than one replica each process reports its own share — this
+        Behind more than one replica each process reports its own share, so this
         page shows the one that answered.
       </p>
     </div>
   );
 };
-
-const MiniStat = ({
-  icon,
-  label,
-  value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: number;
-}) => (
-  <div className="rounded-lg border border-gray-200 bg-gray-50/70 px-2.5 py-1.5 text-left">
-    <span className="flex items-center gap-1 text-[10px] font-medium text-gray-500">
-      {icon}
-      {label}
-    </span>
-    <p className="text-sm font-bold text-gray-800">{value.toLocaleString()}</p>
-  </div>
-);
 
 export default SystemHealthOverview;

@@ -1,46 +1,16 @@
+import { Tone } from "@/Components/ui";
 import { ComponentState } from "@/Types/systemHealthTypes";
 
-export const BRAND = "#8a1538";
-
-export const STATE_TONES: Record<
-  ComponentState,
-  { badge: string; dot: string; bar: string; text: string; label: string }
-> = {
-  operational: {
-    badge: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-    dot: "bg-emerald-500",
-    bar: "bg-emerald-500",
-    text: "text-emerald-600",
-    label: "Operational",
-  },
-  degraded: {
-    badge: "bg-amber-50 text-amber-700 ring-amber-200",
-    dot: "bg-amber-500",
-    bar: "bg-amber-500",
-    text: "text-amber-600",
-    label: "Degraded",
-  },
-  down: {
-    badge: "bg-rose-50 text-rose-700 ring-rose-200",
-    dot: "bg-rose-500",
-    bar: "bg-rose-500",
-    text: "text-rose-600",
-    label: "Down",
-  },
-  unknown: {
-    badge: "bg-gray-100 text-gray-600 ring-gray-200",
-    dot: "bg-gray-400",
-    bar: "bg-gray-400",
-    text: "text-gray-500",
-    label: "Unknown",
-  },
-};
-
-export const getUsageState = (percent: number): ComponentState =>
-  percent >= 90 ? "down" : percent >= 75 ? "degraded" : "operational";
+export const STATE_TONES: Record<ComponentState, { tone: Tone; label: string }> =
+  {
+    operational: { tone: "success", label: "Operational" },
+    degraded: { tone: "warning", label: "Degraded" },
+    down: { tone: "danger", label: "Down" },
+    unknown: { tone: "neutral", label: "Unknown" },
+  };
 
 export const formatUptime = (seconds?: number) => {
-  if (!seconds || seconds < 0) return "—";
+  if (!seconds || seconds < 0) return "–";
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
@@ -52,9 +22,9 @@ export const formatUptime = (seconds?: number) => {
 };
 
 export const formatClock = (value?: string) => {
-  if (!value) return "—";
+  if (!value) return "–";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "–";
   return new Intl.DateTimeFormat("en-US", {
     hour: "2-digit",
     minute: "2-digit",
@@ -63,6 +33,6 @@ export const formatClock = (value?: string) => {
 };
 
 export const compactNumber = (value?: number) => {
-  if (value === undefined || value === null) return "—";
+  if (value === undefined || value === null) return "–";
   return value.toLocaleString();
 };

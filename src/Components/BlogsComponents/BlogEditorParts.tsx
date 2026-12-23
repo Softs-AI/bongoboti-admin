@@ -2,7 +2,7 @@ import { AWS_IMAGE_URL } from "@/environment/environment";
 import { getAdminProductListApi } from "@/services/adminProductsServices";
 import type { BlogFaq, BlogLinkedProduct } from "@/services/adminBlogServices";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   FiAlertCircle,
   FiCheckCircle,
@@ -13,6 +13,8 @@ import {
   FiTrash2,
   FiX,
 } from "react-icons/fi";
+import { Button, IconButton, Panel } from "../ui";
+import { getFieldClass } from "../ReusableComponents/formFieldStyles";
 import { inputClass } from "./blogEditorStyles";
 
 /* Small building blocks used by the blog editor. */
@@ -29,19 +31,13 @@ export function EditorCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-4 py-3 md:px-5">
-        <div>
-          <h3 className="text-sm font-bold text-gray-900 md:text-base">{title}</h3>
-          {description ? <p className="mt-0.5 text-xs text-gray-500">{description}</p> : null}
-        </div>
-        {action}
-      </div>
-      <div className="p-4 md:p-5">{children}</div>
-    </section>
+    <Panel title={title} description={description} actions={action}>
+      {children}
+    </Panel>
   );
 }
 
+/** Label for the control that follows it; the two are linked on mount. */
 export function FieldLabel({
   children,
   required,
@@ -51,13 +47,26 @@ export function FieldLabel({
   required?: boolean;
   hint?: string;
 }) {
+  const id = useId();
+  const ref = useRef<HTMLLabelElement>(null);
+  useLayoutEffect(() => {
+    const label = ref.current;
+    const control = label?.parentElement?.querySelector("input, select, textarea");
+    if (!label || !control) return;
+    if (!control.id) control.id = id;
+    label.htmlFor = control.id;
+  }, [id]);
+
   return (
-    <label className="mb-1.5 flex items-baseline justify-between gap-2 text-sm font-semibold text-gray-700">
+    <label
+      ref={ref}
+      className="mb-1.5 flex items-baseline justify-between gap-2 text-xs font-medium text-gray-700"
+    >
       <span>
         {children}
-        {required ? <span className="ml-0.5 text-red-500">*</span> : null}
+        {required ? <span className="ml-0.5 text-red-600">*</span> : null}
       </span>
-      {hint ? <span className="text-xs font-normal text-gray-400">{hint}</span> : null}
+      {hint ? <span className="font-normal text-gray-500 tabular-nums">{hint}</span> : null}
     </label>
   );
 }
@@ -76,7 +85,7 @@ export function Toggle({
   return (
     <label className="flex cursor-pointer items-start justify-between gap-3">
       <span>
-        <span className="block text-sm font-semibold text-gray-800">{label}</span>
+        <span className="block text-sm font-medium text-gray-900">{label}</span>
         {description ? <span className="block text-xs text-gray-500">{description}</span> : null}
       </span>
       <button
@@ -84,12 +93,12 @@ export function Toggle({
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition ${
-          checked ? "bg-blue-600" : "bg-gray-300"
+        className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+          checked ? "bg-brand-600" : "bg-gray-300"
         }`}
       >
         <span
-          className={`inline-block h-4 w-4 rounded-full bg-white shadow transition ${
+          className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${
             checked ? "translate-x-[18px]" : "translate-x-0.5"
           }`}
         />
@@ -130,18 +139,18 @@ export function TagInput({
 
   return (
     <div>
-      <div className="flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 py-1.5 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100">
+      <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-gray-300 bg-white px-1.5 py-1 transition-colors duration-150 hover:border-gray-400 focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/15">
         {value.map((tag) => (
           <span
             key={tag}
-            className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-0.5 pl-2.5 pr-1 text-xs font-medium text-blue-800 ring-1 ring-blue-100"
+            className="inline-flex items-center gap-0.5 rounded bg-gray-100 py-0.5 pl-2 pr-0.5 text-xs font-medium text-gray-800"
           >
             {tag}
             <button
               type="button"
               aria-label={`Remove ${tag}`}
               onClick={() => onChange(value.filter((t) => t !== tag))}
-              className="rounded-full p-0.5 hover:bg-blue-100"
+              className="rounded p-1 text-gray-500 hover:bg-gray-200 hover:text-gray-900"
             >
               <FiX className="h-3 w-3" />
             </button>
@@ -168,8 +177,8 @@ export function TagInput({
           />
         ) : null}
       </div>
-      <p className="mt-1 text-xs text-gray-400">
-        {value.length}/{max} · separate with Enter or comma
+      <p className="mt-1.5 text-xs text-gray-500">
+        {value.length}/{max}, separate with Enter or comma
       </p>
     </div>
   );
@@ -204,20 +213,21 @@ export function TakeawaysEditor({
   return (
     <div className="space-y-2">
       {value.length ? (
-        <ol className="space-y-1.5">
+        <ol className="m-0 list-none divide-y divide-line border-y border-line">
           {value.map((point, index) => (
             <li
               key={`${index}-${point.slice(0, 12)}`}
-              className="flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2"
+              className="m-0 flex items-center gap-2 py-1"
             >
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-bold text-emerald-700">
+              <span className="w-5 shrink-0 text-right text-xs text-gray-500 tabular-nums">
                 {index + 1}
               </span>
               <input
                 value={point}
+                aria-label={`Takeaway ${index + 1}`}
                 maxLength={300}
                 onChange={(e) => onChange(value.map((p, i) => (i === index ? e.target.value : p)))}
-                className="min-w-0 flex-1 border-0 bg-transparent text-sm text-gray-800 outline-none"
+                className="h-9 min-w-0 flex-1 rounded-md border-0 bg-transparent px-2 text-sm text-gray-900"
               />
               <div className="flex shrink-0 items-center">
                 <IconButton label="Move up" disabled={index === 0} onClick={() => move(index, -1)}>
@@ -232,7 +242,7 @@ export function TakeawaysEditor({
                 </IconButton>
                 <IconButton
                   label="Remove"
-                  danger
+                  tone="danger"
                   onClick={() => onChange(value.filter((_, i) => i !== index))}
                 >
                   <FiTrash2 className="h-3.5 w-3.5" />
@@ -247,6 +257,7 @@ export function TakeawaysEditor({
           <input
             value={draft}
             maxLength={300}
+            aria-label="New takeaway"
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -257,48 +268,14 @@ export function TakeawaysEditor({
             placeholder="e.g. Store your saree folded in a soft cotton cloth"
             className={inputClass}
           />
-          <button
-            type="button"
-            onClick={add}
-            disabled={!draft.trim()}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-gray-900 px-3 text-sm font-semibold text-white hover:bg-gray-700 disabled:bg-gray-300"
-          >
-            <FiPlus className="h-4 w-4" /> Add
-          </button>
+          <Button icon={<FiPlus />} onClick={add} disabled={!draft.trim()}>
+            Add
+          </Button>
         </div>
       ) : (
         <p className="text-xs text-gray-500">Maximum of {max} takeaways.</p>
       )}
     </div>
-  );
-}
-
-function IconButton({
-  label,
-  onClick,
-  disabled,
-  danger,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  danger?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={`rounded-md p-1.5 disabled:opacity-30 ${
-        danger ? "text-red-500 hover:bg-red-50" : "text-gray-500 hover:bg-gray-200"
-      }`}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -324,18 +301,16 @@ export function FaqEditor({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       {value.map((faq, index) => {
         const incomplete = !faq.question.trim() || !faq.answer.trim();
         return (
           <div
             key={index}
-            className={`rounded-lg border p-3 ${
-              incomplete ? "border-amber-200 bg-amber-50/40" : "border-gray-200 bg-gray-50"
-            }`}
+            className="border-b border-line pb-5"
           >
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wide text-gray-500">
+            <div className="mb-1 flex items-center justify-between">
+              <span className="text-xs font-medium text-gray-700">
                 Question {index + 1}
               </span>
               <div className="flex items-center">
@@ -351,7 +326,7 @@ export function FaqEditor({
                 </IconButton>
                 <IconButton
                   label="Remove"
-                  danger
+                  tone="danger"
                   onClick={() => onChange(value.filter((_, i) => i !== index))}
                 >
                   <FiTrash2 className="h-3.5 w-3.5" />
@@ -360,6 +335,7 @@ export function FaqEditor({
             </div>
             <input
               value={faq.question}
+              aria-label={`Question ${index + 1}`}
               maxLength={300}
               onChange={(e) => update(index, { question: e.target.value })}
               placeholder="e.g. Can I use niacinamide with vitamin C?"
@@ -367,6 +343,7 @@ export function FaqEditor({
             />
             <textarea
               value={faq.answer}
+              aria-label={`Answer ${index + 1}`}
               maxLength={3000}
               rows={3}
               onChange={(e) => update(index, { answer: e.target.value })}
@@ -382,13 +359,12 @@ export function FaqEditor({
         );
       })}
       {value.length < max ? (
-        <button
-          type="button"
+        <Button
+          icon={<FiPlus />}
           onClick={() => onChange([...value, { question: "", answer: "" }])}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-gray-300 py-2.5 text-sm font-semibold text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
         >
-          <FiPlus className="h-4 w-4" /> Add question
-        </button>
+          Add question
+        </Button>
       ) : null}
     </div>
   );
@@ -427,31 +403,31 @@ export function ProductPicker({
   return (
     <div className="space-y-3">
       {value.length ? (
-        <ul className="space-y-1.5">
+        <ul className="m-0 list-none divide-y divide-line">
           {value.map((product) => (
             <li
               key={product._id}
-              className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-1.5"
+              className="m-0 flex items-center gap-2.5 py-1.5 first:pt-0"
             >
               {product.mainImageUrl ? (
                 <img
                   src={`${AWS_IMAGE_URL}/${product.mainImageUrl}`}
                   alt=""
-                  className="h-9 w-9 shrink-0 rounded-md border border-gray-200 bg-white object-cover"
+                  className="h-9 w-9 shrink-0 rounded-md border border-line bg-white object-cover"
                 />
               ) : (
                 <span className="h-9 w-9 shrink-0 rounded-md bg-gray-200" />
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-gray-800">{product.name}</p>
-                <p className="text-[11px] text-gray-500">
+                <p className="truncate text-xs font-medium text-gray-900">{product.name}</p>
+                <p className="text-xs text-gray-500">
                   {product.id}
-                  {productPrice(product) ? ` · ৳${productPrice(product)}` : ""}
+                  {productPrice(product) ? `, ৳${productPrice(product)}` : ""}
                 </p>
               </div>
               <IconButton
                 label="Remove product"
-                danger
+                tone="danger"
                 onClick={() => onChange(value.filter((p) => p._id !== product._id))}
               >
                 <FiX className="h-3.5 w-3.5" />
@@ -471,20 +447,21 @@ export function ProductPicker({
             <FiSearch className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input
               value={search}
+              aria-label="Search products by name"
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search products by name"
-              className={`${inputClass} pl-8`}
+              className={getFieldClass(false, "pr-3 pl-8")}
             />
           </div>
           {debounced.length >= 2 ? (
-            <ul className="mt-1.5 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-white">
+            <ul className="mx-0 mt-1.5 mb-0 max-h-64 list-none overflow-y-auto rounded-md border border-line bg-white py-1">
               {isFetching && !results.length ? (
-                <li className="px-3 py-2 text-xs text-gray-500">Searching…</li>
+                <li className="m-0 px-3 py-2 text-xs text-gray-500">Searching…</li>
               ) : results.length ? (
                 results.map((product) => {
                   const picked = selectedIds.has(product._id);
                   return (
-                    <li key={product._id}>
+                    <li key={product._id} className="m-0">
                       <button
                         type="button"
                         disabled={picked}
@@ -504,13 +481,13 @@ export function ProductPicker({
                           ]);
                           setSearch("");
                         }}
-                        className="flex w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-blue-50 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-white"
+                        className="flex w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-gray-50 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-white"
                       >
                         {product.mainImageUrl ? (
                           <img
                             src={`${AWS_IMAGE_URL}/${product.mainImageUrl}`}
                             alt=""
-                            className="h-8 w-8 shrink-0 rounded border border-gray-200 object-cover"
+                            className="h-8 w-8 shrink-0 rounded border border-line object-cover"
                           />
                         ) : (
                           <span className="h-8 w-8 shrink-0 rounded bg-gray-200" />
@@ -528,7 +505,7 @@ export function ProductPicker({
                   );
                 })
               ) : (
-                <li className="px-3 py-2 text-xs text-gray-500">No products found.</li>
+                <li className="m-0 px-3 py-2 text-xs text-gray-500">No products found.</li>
               )}
             </ul>
           ) : null}
@@ -557,24 +534,17 @@ export function GooglePreview({
   date?: string;
 }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
-      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-        Google preview
-      </p>
-      <div className="flex items-center gap-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#f3e2e6] text-xs font-bold text-[#6b1030]">
-          G
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm leading-tight text-[#202124]">Bongoboti</p>
-          <p className="truncate text-xs leading-tight text-[#4d5156]">{url}</p>
-        </div>
+    <div className="rounded-lg border border-line bg-white p-4">
+      <p className="mb-2 text-xs text-gray-500">Google preview</p>
+      <div className="min-w-0">
+        <p className="text-sm leading-tight text-gray-900">Bongoboti</p>
+        <p className="truncate text-xs leading-tight text-gray-600">{url}</p>
       </div>
-      <p className="mt-2 text-lg leading-snug text-[#1a0dab]">
+      <p className="mt-2 text-lg leading-snug break-words text-blue-800">
         {truncate(title || "Post title", 60)}
       </p>
-      <p className="mt-0.5 text-sm leading-snug text-[#4d5156]">
-        {date ? <span className="text-[#70757a]">{date} — </span> : null}
+      <p className="mt-0.5 text-sm leading-snug text-gray-600">
+        {date ? <span className="text-gray-500">{date}: </span> : null}
         {truncate(description || "Add a meta description or brief to control this text.", 158)}
       </p>
     </div>
@@ -593,26 +563,26 @@ export interface ChecklistItem {
 export function SeoChecklist({ items }: { items: ChecklistItem[] }) {
   const passed = items.filter((item) => item.ok).length;
   const score = items.length ? Math.round((passed / items.length) * 100) : 0;
-  const color = score >= 85 ? "bg-emerald-500" : score >= 60 ? "bg-amber-400" : "bg-rose-500";
+  const color = score >= 85 ? "bg-emerald-500" : score >= 60 ? "bg-amber-500" : "bg-red-500";
   return (
     <div>
       <div className="mb-3 flex items-center gap-3">
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
-          <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${score}%` }} />
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
+          <div className={`h-full rounded-full ${color}`} style={{ width: `${score}%` }} />
         </div>
-        <span className="text-sm font-bold text-gray-800">
+        <span className="text-xs font-medium text-gray-900 tabular-nums">
           {passed}/{items.length}
         </span>
       </div>
-      <ul className="space-y-1.5">
+      <ul className="m-0 list-none space-y-2">
         {items.map((item) => (
-          <li key={item.label} className="flex items-start gap-2 text-xs">
+          <li key={item.label} className="m-0 flex items-start gap-2 text-xs">
             {item.ok ? (
-              <FiCheckCircle className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-500" />
+              <FiCheckCircle className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-600" />
             ) : (
               <FiAlertCircle
                 className={`mt-px h-3.5 w-3.5 shrink-0 ${
-                  item.level === "fail" ? "text-rose-500" : "text-amber-500"
+                  item.level === "fail" ? "text-red-600" : "text-amber-600"
                 }`}
               />
             )}

@@ -13,6 +13,8 @@ import {
   TextArea,
   TextInput,
 } from "@/Components/SettingsUI/SettingsUI";
+import { ErrorState, Skeleton } from "@/Components/ui";
+import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import {
   adminUpdateShopSettingsApi,
@@ -65,31 +67,23 @@ const SECTIONS = [
 const SEASONAL_THEME_OPTIONS = [
   {
     value: "none",
-    emoji: "✨",
     label: "None",
     description: "Default storefront, no effect",
-    swatch: "from-slate-50 to-slate-100",
   },
   {
     value: "winter",
-    emoji: "❄️",
     label: "Winter",
     description: "Soft drifting fog with light snowfall",
-    swatch: "from-sky-50 to-slate-200",
   },
   {
     value: "monsoon",
-    emoji: "🌧️",
     label: "Monsoon",
     description: "Gentle rain with a cool, cloudy tint",
-    swatch: "from-slate-200 to-sky-200",
   },
   {
     value: "summer",
-    emoji: "☀️",
     label: "Summer",
     description: "Warm sun glow with floating sparkles",
-    swatch: "from-amber-50 to-orange-100",
   },
 ] as const;
 
@@ -182,9 +176,10 @@ export default function ShopSettingsPageOverview() {
   if (isLoading) return <SettingsSkeleton />;
   if (!settings) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-        Shop settings could not be loaded.
-      </div>
+      <ErrorState
+        message="Shop settings could not be loaded."
+        onRetry={() => refetch()}
+      />
     );
   }
 
@@ -205,10 +200,13 @@ export default function ShopSettingsPageOverview() {
         }}
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <SectionNav sections={SECTIONS} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[180px_minmax(0,1fr)]">
+        {/* The wrapper fills the row, which gives the sticky nav room to move. */}
+        <div>
+          <SectionNav sections={SECTIONS} />
+        </div>
 
-        <div className="space-y-5">
+        <div className="max-w-4xl min-w-0 space-y-4">
           {/* ===== Branding ===== */}
           <SettingsCard
             id="branding"
@@ -217,7 +215,7 @@ export default function ShopSettingsPageOverview() {
             description="Logos and the line of text shown in the footer."
           >
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/60 p-4">
+              <div className="space-y-3">
                 <AdminImageSelector
                   label="Navbar logo · 120×80 px"
                   newImage={settings.logoUrl}
@@ -235,7 +233,7 @@ export default function ShopSettingsPageOverview() {
                   />
                 </Field>
               </div>
-              <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/60 p-4">
+              <div className="space-y-3">
                 <AdminImageSelector
                   label="Footer logo · 300×300 px"
                   newImage={settings.footerLogoUrl}
@@ -343,7 +341,7 @@ export default function ShopSettingsPageOverview() {
             description="Messages that scroll across the top of every page."
           >
             {scrollTexts.length > 0 && (
-              <div className="overflow-hidden rounded-lg bg-[#8a1538] px-3 py-2 text-xs font-medium text-white">
+              <div className="overflow-hidden rounded-md bg-brand-600 px-3 py-2 text-xs text-white">
                 <p className="truncate">
                   {scrollTexts.filter(Boolean).join("   •   ") ||
                     "Preview appears here"}
@@ -353,7 +351,7 @@ export default function ShopSettingsPageOverview() {
             <div className="space-y-2">
               {scrollTexts.map((text, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <span className="w-5 shrink-0 text-center text-xs font-semibold text-slate-400">
+                  <span className="w-5 shrink-0 text-center text-xs text-gray-500 tabular-nums">
                     {i + 1}
                   </span>
                   <div className="flex-1">
@@ -385,7 +383,7 @@ export default function ShopSettingsPageOverview() {
                 set("upperNavbarScrollText", [...scrollTexts, ""])
               }
             >
-              <FiPlus /> Add message
+              <FiPlus aria-hidden /> Add message
             </AddButton>
           </SettingsCard>
 
@@ -399,45 +397,35 @@ export default function ShopSettingsPageOverview() {
             <div
               role="radiogroup"
               aria-label="Seasonal theme"
-              className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+              className="divide-y divide-line rounded-md border border-line"
             >
-              {SEASONAL_THEME_OPTIONS.map((option) => {
-                const selected =
-                  (settings.seasonalTheme ?? "none") === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => set("seasonalTheme", option.value)}
-                    className={`group relative overflow-hidden rounded-xl border p-3 text-left transition ${
-                      selected
-                        ? "border-[#8a1538] ring-2 ring-[#8a1538]/25"
-                        : "border-slate-200 hover:border-slate-300"
-                    }`}
-                  >
-                    <span
-                      className={`mb-2 flex h-14 items-center justify-center rounded-lg bg-gradient-to-br text-2xl ${option.swatch}`}
-                    >
-                      {option.emoji}
-                    </span>
-                    <span className="block text-sm font-semibold text-slate-800">
+              {SEASONAL_THEME_OPTIONS.map((option) => (
+                <label
+                  key={option.value}
+                  className="flex cursor-pointer items-start gap-3 px-3 py-2.5 transition-colors hover:bg-gray-50 has-checked:bg-brand-50"
+                >
+                  <input
+                    type="radio"
+                    name="seasonal-theme"
+                    value={option.value}
+                    checked={
+                      (settings.seasonalTheme ?? "none") === option.value
+                    }
+                    onChange={() => set("seasonalTheme", option.value)}
+                    className="mt-0.5 size-4 shrink-0 accent-brand-600"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-gray-900">
                       {option.label}
                     </span>
-                    <span className="block text-xs text-slate-500">
+                    <span className="block text-xs text-gray-500">
                       {option.description}
                     </span>
-                    {selected && (
-                      <span className="absolute right-2 top-2 rounded-full bg-[#8a1538] px-2 py-0.5 text-[10px] font-semibold text-white">
-                        Active
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+                  </span>
+                </label>
+              ))}
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-gray-500">
               Changes appear on the storefront within about 5 minutes of saving.
             </p>
           </SettingsCard>
@@ -458,7 +446,7 @@ export default function ShopSettingsPageOverview() {
             />
             <div className="space-y-2">
               {deliveryCharges.length > 0 && (
-                <div className="hidden grid-cols-[minmax(0,1fr)_160px_36px] gap-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:grid">
+                <div className="hidden grid-cols-[minmax(0,1fr)_160px_36px] gap-2 text-xs font-medium text-gray-700 sm:grid">
                   <span>Zone</span>
                   <span>Charge</span>
                   <span />
@@ -515,7 +503,7 @@ export default function ShopSettingsPageOverview() {
                 ])
               }
             >
-              <FiPlus /> Add delivery zone
+              <FiPlus aria-hidden /> Add delivery zone
             </AddButton>
           </SettingsCard>
 
@@ -563,7 +551,7 @@ export default function ShopSettingsPageOverview() {
                 label="Catalog access token"
                 hint={
                   <>
-                    {settings.hasMetaCatalogToken ? "✓ A token is saved. " : ""}
+                    {settings.hasMetaCatalogToken ? "A token is saved. " : ""}
                     Business Settings → System users → Generate token, with the{" "}
                     <b>catalog_management</b> permission. Stored on the server
                     only.
@@ -576,13 +564,13 @@ export default function ShopSettingsPageOverview() {
                   value={settings.metaCatalogAccessToken ?? ""}
                   placeholder={
                     settings.hasMetaCatalogToken
-                      ? "Saved — leave empty to keep it"
+                      ? "Saved. Leave empty to keep it"
                       : "System-user token with catalog_management"
                   }
                   onChange={(e) =>
                     set("metaCatalogAccessToken", e.target.value.trim())
                   }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-[#8a1538] focus:ring-2 focus:ring-[#8a1538]/20"
+                  className={getFieldClass(false, "px-3")}
                 />
               </Field>
             </div>
@@ -641,17 +629,17 @@ export default function ShopSettingsPageOverview() {
             title="SEO & sharing"
             description="How the homepage looks in Google and when shared on social media."
           >
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="rounded-md bg-gray-50 px-4 py-3">
+              <p className="mb-2 text-xs font-medium text-gray-700">
                 Search preview
               </p>
-              <p className="truncate text-xs text-slate-500">
+              <p className="truncate text-xs text-gray-500">
                 {settings.openGraphUrl || "https://your-store.com"}
               </p>
-              <p className="truncate text-lg leading-snug text-[#1a0dab]">
+              <p className="truncate text-lg leading-snug text-blue-700">
                 {settings.metaTitle || "Your store title"}
               </p>
-              <p className="line-clamp-2 text-sm text-slate-600">
+              <p className="line-clamp-2 text-sm text-gray-600">
                 {settings.metaDescription ||
                   "Your meta description appears here."}
               </p>
@@ -708,11 +696,11 @@ export default function ShopSettingsPageOverview() {
               label="Open Graph images"
               hint="Shown when the site is shared. 1200×630 px works best."
             >
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="flex flex-wrap gap-4 *:w-40">
                 {ogImages.map((image, i) => (
                   <div
                     key={image || i}
-                    className="rounded-xl border border-slate-100 bg-slate-50/60 p-3"
+                    className="min-w-0"
                   >
                     <AdminImageSelector
                       label={`Image ${i + 1}`}
@@ -736,7 +724,7 @@ export default function ShopSettingsPageOverview() {
                 {Array.from({ length: newOgSlots }, (_, i) => (
                   <div
                     key={`new-${i}`}
-                    className="rounded-xl border border-dashed border-slate-200 p-3"
+                    className="min-w-0"
                   >
                     <AdminImageSelector
                       label="New image"
@@ -766,7 +754,7 @@ export default function ShopSettingsPageOverview() {
               </div>
             </Field>
             <AddButton onClick={() => setNewOgSlots((count) => count + 1)}>
-              <FiPlus /> Add image
+              <FiPlus aria-hidden /> Add image
             </AddButton>
           </SettingsCard>
         </div>
@@ -775,18 +763,16 @@ export default function ShopSettingsPageOverview() {
   );
 }
 
+
+
 const SettingsSkeleton = () => (
-  <div className="animate-pulse space-y-5">
-    <div className="h-14 rounded-xl bg-slate-200/70" />
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-      <div className="hidden space-y-2 lg:block">
-        {Array.from({ length: 7 }, (_, i) => (
-          <div key={i} className="h-8 rounded-lg bg-slate-200/70" />
-        ))}
-      </div>
-      <div className="space-y-5">
+  <div role="status" aria-label="Loading" className="space-y-4 pt-4">
+    <Skeleton className="h-12 w-full" />
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[180px_minmax(0,1fr)]">
+      <Skeleton className="hidden h-72 w-full lg:block" />
+      <div className="max-w-4xl space-y-4">
         {Array.from({ length: 3 }, (_, i) => (
-          <div key={i} className="h-56 rounded-2xl bg-slate-200/70" />
+          <Skeleton key={i} className="h-56 w-full" />
         ))}
       </div>
     </div>

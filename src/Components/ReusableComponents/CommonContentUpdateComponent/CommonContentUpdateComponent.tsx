@@ -1,3 +1,4 @@
+import { Button, ErrorState, PageHeader, Panel } from "@/Components/ui";
 import { useEffect, useState } from "react";
 
 import CustomTextEditorTwo from "../CustomTextEditorTwo";
@@ -7,6 +8,9 @@ interface Props {
   handleUpdate: (content: string) => void;
   previousValue: string;
   isLoading: boolean;
+  /** The saved text could not be read, so saving would overwrite it unseen. */
+  isError: boolean;
+  onRetry: () => void;
 }
 
 const CommonContentUpdateComponent = ({
@@ -14,6 +18,8 @@ const CommonContentUpdateComponent = ({
   handleUpdate,
   previousValue,
   isLoading,
+  isError,
+  onRetry,
 }: Props) => {
   const [content, setContent] = useState<string>("");
   useEffect(() => {
@@ -22,25 +28,41 @@ const CommonContentUpdateComponent = ({
     }
   }, [previousValue]);
 
+  if (isError) {
+    return (
+      <div className="mx-auto w-full max-w-5xl">
+        <PageHeader title={label} />
+        <Panel>
+          <ErrorState
+            message={`${label} could not be loaded, so it cannot be edited now.`}
+            onRetry={onRetry}
+          />
+        </Panel>
+      </div>
+    );
+  }
+
   return (
-    <div>
-      <div className="mb-4 w-full">
-        <CustomTextEditorTwo
-          placeholder={`Enter ${label}`}
-          value={content}
-          handleChange={(value) => setContent(value)}
-          label={label}
-        />
-      </div>
-      <div className="flex items-center justify-center">
-        <button
-          className="bg-primary rounded px-8 py-4 text-white"
-          onClick={() => handleUpdate(content)}
-          disabled={isLoading}
-        >
-          Update
-        </button>
-      </div>
+    <div className="mx-auto w-full max-w-5xl">
+      <PageHeader
+        title={label}
+        description="Shown on the public website as soon as it is saved."
+        actions={
+          <Button
+            variant="primary"
+            loading={isLoading}
+            onClick={() => handleUpdate(content)}
+          >
+            Save changes
+          </Button>
+        }
+      />
+      <CustomTextEditorTwo
+        placeholder={`Enter ${label}`}
+        value={content}
+        handleChange={(value) => setContent(value)}
+        label=""
+      />
     </div>
   );
 };

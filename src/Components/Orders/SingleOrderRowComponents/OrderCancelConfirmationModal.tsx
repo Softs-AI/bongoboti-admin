@@ -3,8 +3,13 @@ import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { useMutation } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import toast from "react-hot-toast";
-import { BiX } from "react-icons/bi";
+
 import { DataContext } from "@/Context/DataProvider";
+import AdminFormModal, {
+  FormField,
+} from "@/Components/ReusableComponents/AdminFormModal";
+import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
+import { Button } from "@/Components/ui";
 import AdminCustomDropdown from "@/Components/ReusableComponents/AdminCustomDropdown";
 import { OrderCancelReasons } from "@/Components/utils/filterOptionData";
 
@@ -54,18 +59,28 @@ const OrderCancelConfirmationModal = ({
     );
   };
   return (
-    <div className="w-[500px] bg-white p-4 rounded-2xl">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="font-bold text-xl">Order Cancel Modal</h2>
-        <button
-          className="p-2 border rounded cursor-pointer"
-          onClick={handleClose}
-        >
-          <BiX />
-        </button>
-      </div>
+    <AdminFormModal
+      title="Cancel order"
+      subtitle={orderDetails?.orderId}
+      maxWidth="max-w-lg"
+      onClose={handleClose}
+      footer={
+        <>
+          <Button onClick={handleClose}>Keep order</Button>
+          <Button
+            variant="danger"
+            onClick={handleUpdateOrderStatus}
+            disabled={!cancelReason?.length || !description?.length}
+            loading={isLoading}
+          >
+            Cancel order
+          </Button>
+        </>
+      }
+    >
+      <div>
       <AdminCustomDropdown
-        label="Cancel Reason"
+        label="Reason"
         name="brandSlug"
         handleChange={(e) => setCancelReason(e.target.value)}
         handleBlur={() => console.log("")}
@@ -76,29 +91,17 @@ const OrderCancelConfirmationModal = ({
         isTouched={false}
         error={"dd"}
       />
-      <div className="mb-4">
-        <label className="mb-2 block text-sm font-bold text-gray-700">
-          Cancel Description
-        </label>
-        <textarea
-          className="focus:shadow-outline border-slate-300 h-[115px] w-full appearance-none rounded border px-3 py-2 text-sm font-normal leading-tight focus:outline-none"
-          name="details"
-          onChange={(e) => setDescription(e.target.value)}
-          value={description}
-          aria-multiline
-          placeholder="Cancel Description"
-        />
+        <FormField label="Description" required>
+          <textarea
+            className={getFieldClass(false, "h-28 px-3 py-2")}
+            name="details"
+            onChange={(e) => setDescription(e.target.value)}
+            value={description}
+            placeholder="What happened with this order?"
+          />
+        </FormField>
       </div>
-      <div className="flex items-center justify-center">
-        <button
-          onClick={handleUpdateOrderStatus}
-          disabled={!cancelReason?.length || !description?.length || isLoading}
-          className="bg-red-400 px-4 py-2 rounded text-white disabled:bg-slate-400 cursor-pointer hover:bg-red-600"
-        >
-          Cancel Order
-        </button>
-      </div>
-    </div>
+    </AdminFormModal>
   );
 };
 

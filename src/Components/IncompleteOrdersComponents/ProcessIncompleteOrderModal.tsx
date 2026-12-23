@@ -15,7 +15,7 @@ interface Props {
 const ProcessIncompleteOrderModal = ({
   selectedOrderForProcess,
   handleClose,
-  title = "Process Incomplete Order",
+  title = "Process incomplete order",
   createdFrom = "incomplete order",
   customerId,
   onOrderCreated,

@@ -1,5 +1,16 @@
 import AdminToggleField from "@/Components/ReusableComponents/AdminToggleField";
-import SpinnerLoader from "@/Components/ReusableComponents/SpinnerLoader/SpinnerLoader";
+import {
+  fieldHelperClass,
+  fieldLabelClass,
+  getFieldClass,
+} from "@/Components/ReusableComponents/formFieldStyles";
+import {
+  Button,
+  buttonClass,
+  IconButton,
+  Panel,
+  Skeleton,
+} from "@/Components/ui";
 import {
   AWS_IMAGE_URL,
   BASE_URL_ADMIN,
@@ -25,17 +36,13 @@ import {
 import { LANDING_ICON_OPTIONS } from "@/utils/landingIconOptions";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import axios from "axios";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, useEffect, useId, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
   FiArrowLeft,
   FiExternalLink,
   FiImage,
-  FiLayers,
-  FiMessageSquare,
-  FiPackage,
   FiPlus,
-  FiSave,
   FiSearch,
   FiTrash2,
   FiUpload,
@@ -143,48 +150,45 @@ const saveErrorMessage = (error: unknown, fallback: string) =>
 /* small building blocks                                                     */
 /* ------------------------------------------------------------------------ */
 
-const inputClass =
-  "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 shadow-sm outline-none transition placeholder:text-gray-400 hover:border-gray-300 focus:border-[#8a1538] focus:ring-2 focus:ring-[#8a1538]/20";
-const labelClass = "mb-1 block text-xs font-semibold text-gray-700";
+const inputClass = getFieldClass(false, "px-3 [textarea]:py-2");
 
+/** One section of the form. `id` is the target of the contents list. */
 const Card = ({
   title,
   subtitle,
-  icon,
   action,
   children,
   id,
 }: {
   title: string;
   subtitle?: string;
-  icon?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
   id?: string;
 }) => (
-  <section
+  <Panel
     id={id}
-    className="scroll-mt-24 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+    title={title}
+    description={subtitle}
+    actions={action}
+    className="scroll-mt-28"
   >
-    <header className="flex items-start justify-between gap-2 border-b border-gray-100 bg-gray-50/60 px-4 py-2.5">
-      <div className="flex items-start gap-2.5">
-        {icon ? (
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#8a1538]/10 text-[#8a1538]">
-            {icon}
-          </span>
-        ) : null}
-        <div>
-          <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
-          {subtitle ? (
-            <p className="mt-0.5 text-[11px] text-gray-500">{subtitle}</p>
-          ) : null}
-        </div>
-      </div>
-      {action}
-    </header>
-    <div className="p-4">{children}</div>
-  </section>
+    {children}
+  </Panel>
 );
+
+/** Sections in the order customers meet them on the page. */
+const SECTIONS = [
+  ["product", "Product"],
+  ["hero", "Hero"],
+  ["top-bar", "Top bar and trust stats"],
+  ["problems", "Problems it solves"],
+  ["benefits", "How it works and ingredients"],
+  ["before-after", "Before and after"],
+  ["reviews", "Customer reviews"],
+  ["offer", "Offer card and guarantee"],
+  ["faq", "FAQ"],
+];
 
 const TextField = ({
   label,
@@ -202,29 +206,36 @@ const TextField = ({
   hint?: string;
   multiline?: boolean;
   className?: string;
-}) => (
-  <div className={className}>
-    {label ? <label className={labelClass}>{label}</label> : null}
-    {multiline ? (
-      <textarea
-        rows={2}
-        className={`${inputClass} resize-y`}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    ) : (
-      <input
-        type="text"
-        className={inputClass}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    )}
-    {hint ? <p className="mt-1 text-[10px] text-gray-400">{hint}</p> : null}
-  </div>
-);
+}) => {
+  const id = useId();
+  return (
+    <div className={className}>
+      <label htmlFor={id} className={fieldLabelClass}>
+        {label}
+      </label>
+      {multiline ? (
+        <textarea
+          id={id}
+          rows={3}
+          className={`${inputClass} resize-y`}
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      ) : (
+        <input
+          id={id}
+          type="text"
+          className={inputClass}
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+      {hint ? <p className={fieldHelperClass}>{hint}</p> : null}
+    </div>
+  );
+};
 
 /** Uploads to S3 the same way every admin form does (signed PUT). */
 const uploadImage = async (file: File): Promise<string> => {
@@ -255,9 +266,9 @@ const ImageField = ({
   const [busy, setBusy] = useState(false);
   return (
     <div>
-      <label className={labelClass}>{label}</label>
+      <p className={fieldLabelClass}>{label}</p>
       <div className="flex items-center gap-3">
-        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-gray-300 bg-gray-50">
+        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-gray-50">
           {value ? (
             <img
               src={imageSrc(value)}
@@ -265,17 +276,24 @@ const ImageField = ({
               className="size-full object-cover"
             />
           ) : (
-            <FiImage className="size-5 text-gray-300" />
+            <FiImage aria-hidden className="size-5 text-gray-400" />
           )}
         </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:border-[#8a1538]/40 hover:bg-[#8a1538]/5">
-            <FiUpload className="size-3.5" />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label
+            className={buttonClass(
+              "secondary",
+              "sm",
+              "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-brand-600",
+            )}
+          >
+            <FiUpload aria-hidden className="size-3.5" />
             {busy ? "Uploading…" : value ? "Replace" : "Upload"}
             <input
               type="file"
               accept="image/*"
-              className="hidden"
+              aria-label={`${label}: upload image`}
+              className="sr-only"
               disabled={busy}
               onChange={async (e) => {
                 const file = e.target.files?.[0];
@@ -294,17 +312,18 @@ const ImageField = ({
             />
           </label>
           {value ? (
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="danger-soft"
+              aria-label={`${label}: remove image`}
               onClick={() => onChange("")}
-              className="text-left text-[11px] font-medium text-rose-600 hover:underline"
             >
               Remove
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
-      {hint ? <p className="mt-1 text-[10px] text-gray-400">{hint}</p> : null}
+      {hint ? <p className={fieldHelperClass}>{hint}</p> : null}
     </div>
   );
 };
@@ -338,16 +357,13 @@ function ItemsEditor<T extends object>({
     );
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col divide-y divide-line border-t border-line">
       {items.map((item, index) => (
-        <div
-          key={index}
-          className="flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50/50 p-2.5"
-        >
-          <span className="mt-2 w-5 shrink-0 text-center text-[10px] font-bold text-gray-400">
+        <div key={index} className="flex items-start gap-2 py-3">
+          <span className="mt-2 w-5 shrink-0 text-xs text-gray-500 tabular-nums">
             {index + 1}
           </span>
-          <div className="grid flex-1 grid-cols-1 gap-2 md:grid-cols-12">
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 md:grid-cols-12">
             {fields.map((field) => {
               const value = (item as any)[field.key] ?? "";
               const span =
@@ -358,80 +374,91 @@ function ItemsEditor<T extends object>({
                     : fields.length > 2
                       ? "md:col-span-4"
                       : "md:col-span-12";
+              // A list of single lines is already named by its heading.
+              const isOnlyField = fields.length === 1;
+              const wrap = (control: ReactNode) => (
+                <label key={field.key} className={`block min-w-0 ${span}`}>
+                  <span
+                    className={isOnlyField ? "sr-only" : fieldLabelClass}
+                  >
+                    {field.label}
+                  </span>
+                  {control}
+                </label>
+              );
               if (field.kind === "icon") {
-                return (
+                return wrap(
                   <select
-                    key={field.key}
-                    className={`${inputClass} ${span}`}
+                    className={inputClass}
                     value={value || "check"}
                     onChange={(e) => update(index, field.key, e.target.value)}
-                    title={field.label}
                   >
                     {LANDING_ICON_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
                     ))}
-                  </select>
+                  </select>,
                 );
               }
               if (field.kind === "rating") {
-                return (
+                return wrap(
                   <select
-                    key={field.key}
-                    className={`${inputClass} ${span}`}
+                    className={inputClass}
                     value={value || 5}
                     onChange={(e) =>
                       update(index, field.key, Number(e.target.value))
                     }
-                    title={field.label}
                   >
                     {[5, 4, 3, 2, 1].map((n) => (
                       <option key={n} value={n}>
                         {"★".repeat(n)}
                       </option>
                     ))}
-                  </select>
+                  </select>,
                 );
               }
-              return field.kind === "textarea" ? (
-                <textarea
-                  key={field.key}
-                  rows={2}
-                  className={`${inputClass} ${span} resize-y`}
-                  placeholder={field.placeholder ?? field.label}
-                  value={value}
-                  onChange={(e) => update(index, field.key, e.target.value)}
-                />
-              ) : (
-                <input
-                  key={field.key}
-                  className={`${inputClass} ${span}`}
-                  placeholder={field.placeholder ?? field.label}
-                  value={value}
-                  onChange={(e) => update(index, field.key, e.target.value)}
-                />
+              return wrap(
+                field.kind === "textarea" ? (
+                  <textarea
+                    rows={2}
+                    className={`${inputClass} resize-y`}
+                    placeholder={field.placeholder}
+                    value={value}
+                    onChange={(e) => update(index, field.key, e.target.value)}
+                  />
+                ) : (
+                  <input
+                    className={inputClass}
+                    placeholder={
+                      field.placeholder ?? (isOnlyField ? field.label : undefined)
+                    }
+                    value={value}
+                    onChange={(e) => update(index, field.key, e.target.value)}
+                  />
+                ),
               );
             })}
           </div>
-          <button
-            type="button"
-            title="Remove"
+          <IconButton
+            label={`Remove item ${index + 1}`}
+            tone="danger"
             onClick={() => onChange(items.filter((_, i) => i !== index))}
-            className="mt-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition hover:bg-rose-50 hover:text-rose-600"
           >
-            <FiTrash2 className="size-3.5" />
-          </button>
+            <FiTrash2 className="size-4" />
+          </IconButton>
         </div>
       ))}
       {!max || items.length < max ? (
-        <button
-          type="button"
-          onClick={() => onChange([...items, newItem()])}
-          className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-600 transition hover:border-[#8a1538] hover:text-[#8a1538]"
-        >
-          <FiPlus className="size-3.5" /> {addLabel}
-        </button>
+        <div className="pt-3">
+          <Button
+            size="sm"
+            icon={<FiPlus aria-hidden />}
+            onClick={() => onChange([...items, newItem()])}
+          >
+            {addLabel}
+          </Button>
+        </div>
       ) : null}
     </div>
   );
@@ -472,17 +499,21 @@ const ProductSearch = ({
 
   return (
     <div className="relative">
-      <FiSearch className="pointer-events-none absolute left-3 top-2.5 size-4 text-gray-400" />
+      <FiSearch
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400"
+      />
       <input
-        className={`${inputClass} pl-9`}
+        className={getFieldClass(false, "pr-3 pl-9")}
         placeholder={placeholder}
+        aria-label={placeholder}
         value={term}
         onChange={(e) => setTerm(e.target.value)}
       />
       {query.length >= 2 ? (
-        <div className="absolute z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-xl">
+        <div className="absolute z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-line bg-white shadow-lg">
           {isFetching ? (
-            <p className="p-3 text-xs text-gray-400">Searching…</p>
+            <p className="p-3 text-sm text-gray-500">Searching…</p>
           ) : results.length ? (
             results.map((p: AdminSingleProductType) => (
               <button
@@ -493,18 +524,18 @@ const ProductSearch = ({
                   setTerm("");
                   setQuery("");
                 }}
-                className="flex w-full cursor-pointer items-center gap-2.5 border-b border-gray-50 px-3 py-2 text-left transition last:border-0 hover:bg-[#8a1538]/5"
+                className="flex w-full cursor-pointer items-center gap-2.5 border-b border-line px-3 py-2 text-left transition-colors last:border-0 hover:bg-gray-50 focus-visible:-outline-offset-2"
               >
                 <img
                   src={imageSrc(p.mainImageUrl)}
                   alt=""
-                  className="size-9 shrink-0 rounded border border-gray-100 object-cover"
+                  className="size-9 shrink-0 rounded-md border border-line object-cover"
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-1 text-xs font-semibold text-gray-800">
+                  <span className="line-clamp-1 text-[13px] font-medium text-gray-900">
                     {p.name}
                   </span>
-                  <span className="text-[11px] text-gray-500">
+                  <span className="text-xs text-gray-500">
                     {p.id} · ৳{p.discountPrice || p.price}
                     {p.isAvailable === false ? " · out of stock" : ""}
                   </span>
@@ -512,7 +543,7 @@ const ProductSearch = ({
               </button>
             ))
           ) : (
-            <p className="p-3 text-xs text-gray-400">No products found</p>
+            <p className="p-3 text-sm text-gray-500">No products found</p>
           )}
         </div>
       ) : null}
@@ -529,33 +560,28 @@ const ProductRow = ({
   onRemove?: () => void;
   extra?: ReactNode;
 }) => (
-  <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-2.5">
+  <div className="flex items-center gap-3 py-1">
     <img
       src={imageSrc(product.mainImageUrl)}
       alt=""
-      className="size-11 shrink-0 rounded border border-gray-100 object-cover"
+      className="size-10 shrink-0 rounded-md border border-line object-cover"
     />
     <div className="min-w-0 flex-1">
-      <p className="line-clamp-1 text-xs font-semibold text-gray-800">
+      <p className="line-clamp-1 text-[13px] font-medium text-gray-900">
         {product.name}
       </p>
-      <p className="text-[11px] text-gray-500">
+      <p className="text-xs text-gray-500">
         {product.id} · ৳{product.discountPrice || product.price}
         {product.isAvailable === false ? (
-          <span className="ml-1 font-semibold text-rose-600">· out of stock</span>
+          <span className="text-red-700"> · out of stock</span>
         ) : null}
       </p>
       {extra}
     </div>
     {onRemove ? (
-      <button
-        type="button"
-        title="Remove"
-        onClick={onRemove}
-        className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition hover:bg-rose-50 hover:text-rose-600"
-      >
+      <IconButton label={`Remove ${product.name}`} onClick={onRemove}>
         <FiX className="size-4" />
-      </button>
+      </IconButton>
     ) : null}
   </div>
 );
@@ -800,29 +826,33 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
   const isLegacy = selectedTheme !== NEW_DESIGN;
   const addOnIds = useMemo(() => addOns.map((a) => a._id), [addOns]);
 
-  if (type === "edit" && pageLoading) return <SpinnerLoader />;
+  if (type === "edit" && pageLoading) {
+    return (
+      <div role="status" aria-label="Loading" className="space-y-4">
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-72 w-full" />
+      </div>
+    );
+  }
 
   /* -------------------------------- UI -------------------------------- */
   return (
-    <div className="flex flex-col gap-3 pb-10">
-      {/* header */}
-      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white/95 p-3 shadow-sm backdrop-blur">
-        <div className="flex min-w-0 items-center gap-3">
+    <div className="pb-10">
+      <div className="sticky -top-4 z-20 -mx-4 -mt-4 mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-3 lg:-top-6 lg:-mx-6 lg:-mt-6 lg:px-6">
+        <div className="min-w-0 flex-1 basis-60">
           <Link
             to={ROUTES.PRODUCTS.LANDING("1")}
-            title="Back to landing pages"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-gray-200 text-gray-500 transition hover:border-[#8a1538]/40 hover:bg-[#8a1538]/5 hover:text-[#8a1538]"
+            className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-900"
           >
-            <FiArrowLeft />
+            <FiArrowLeft aria-hidden className="size-3.5" /> Landing pages
           </Link>
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-bold text-gray-900 md:text-lg">
-              {type === "new" ? "New landing page" : title || "Edit landing page"}
-            </h1>
-            <p className="truncate font-mono text-[11px] text-gray-500">
-              /landingpage/{toSlug(slug) || "…"}
-            </p>
-          </div>
+          <h1 className="truncate text-lg font-semibold text-gray-900">
+            {type === "new" ? "New landing page" : title || "Edit landing page"}
+          </h1>
+          <p className="truncate text-xs text-gray-500">
+            /landingpage/{toSlug(slug) || "…"}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           {type === "edit" ? (
@@ -830,53 +860,46 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               href={liveUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-50"
+              className={buttonClass("secondary", "md")}
             >
-              <FiExternalLink className="size-3.5" /> View page
+              <FiExternalLink aria-hidden className="size-3.5" /> View page
             </a>
           ) : null}
-          <button
-            type="button"
+          <Button
+            variant="primary"
             onClick={handleSave}
             disabled={saving || !canSave}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#8a1538] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
           >
-            <FiSave />
             {saving ? "Saving…" : type === "new" ? "Create page" : "Save changes"}
-          </button>
+          </Button>
         </div>
       </div>
 
       {isLegacy ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <span>
             This page uses the old design {selectedTheme}. The sections below
             only appear on the new design.
           </span>
-          <button
-            type="button"
-            onClick={() => setSelectedTheme(NEW_DESIGN)}
-            className="cursor-pointer rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700"
-          >
+          <Button size="sm" onClick={() => setSelectedTheme(NEW_DESIGN)}>
             Switch to the new design
-          </button>
+          </Button>
         </div>
       ) : null}
 
-      <div className="grid grid-cols-12 gap-3">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* ------------------------------- main column ------------------------------- */}
-        <div className="col-span-12 flex flex-col gap-3 xl:col-span-8">
+        <div className="flex min-w-0 flex-col gap-4">
           <Card
-            title="1. Product"
+            id="product" title="Product"
             subtitle="The product this page sells. Its variants appear in the order form automatically."
-            icon={<FiPackage className="size-3.5" />}
           >
             {product ? (
               <ProductRow
                 product={product}
                 extra={
                   product.variantCount ? (
-                    <p className="text-[11px] font-medium text-emerald-700">
+                    <p className="text-xs text-gray-500">
                       {product.variantCount} other variant
                       {product.variantCount === 1 ? "" : "s"} will be selectable
                     </p>
@@ -889,7 +912,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
                 onPick={pickProduct}
                 placeholder={
                   product
-                    ? "Change product — search name or SKU"
+                    ? "Change product: search name or SKU"
                     : "Search product by name or SKU (e.g. GMK-P1553)"
                 }
               />
@@ -897,58 +920,33 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
           </Card>
 
           {/* AI creator */}
-          <section className="overflow-hidden rounded-xl border border-[#8a1538]/30 bg-gradient-to-br from-[#8a1538]/10 via-white to-amber-50 p-4 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#8a1538] text-white shadow">
-                  <FiZap className="size-5" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-bold text-gray-900">
-                    Create with AI
-                  </h2>
-                  <p className="mt-0.5 max-w-md text-[11px] text-gray-600">
-                    Writes every section in Bangla from the product&apos;s
-                    details — headline, problems, benefits, ingredients, FAQ and
-                    more. It replaces the current copy; images, add-ons and
-                    reviews stay as they are.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={runAi}
-                disabled={aiBusy || !product}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#8a1538] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-gray-300"
-              >
-                {aiBusy ? (
-                  <>
-                    <span className="size-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                    Writing…
-                  </>
-                ) : (
-                  <>
-                    <FiZap /> Generate page
-                  </>
-                )}
-              </button>
-            </div>
+          <Card
+            title="Create with AI"
+            subtitle="Writes every section in Bangla from the product's details: headline, problems, benefits, ingredients, FAQ and more. It replaces the current copy; images, add-ons and reviews stay as they are."
+          >
             <TextField
-              className="mt-3"
               label="Notes for the AI (optional)"
               value={aiNotes}
               onChange={setAiNotes}
               multiline
               placeholder="e.g. Eid offer: free delivery this week. Target: wedding guests, first-time buyers. Friendly tone."
             />
-          </section>
+            <Button
+              className="mt-3"
+              icon={<FiZap aria-hidden />}
+              onClick={runAi}
+              loading={aiBusy}
+              disabled={aiBusy || !product}
+            >
+              {aiBusy ? "Writing…" : "Generate page"}
+            </Button>
+          </Card>
 
           <Card
-            title="2. Hero"
+            id="hero" title="Hero"
             subtitle="The first screen customers see."
-            icon={<FiLayers className="size-3.5" />}
           >
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <TextField
                 label="Page title (headline)"
                 value={title}
@@ -1004,8 +1002,8 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
             </div>
           </Card>
 
-          <Card title="3. Top bar & trust stats" icon={<FiLayers className="size-3.5" />}>
-            <label className={labelClass}>Announcement bar</label>
+          <Card id="top-bar" title="Top bar & trust stats">
+            <h3 className={fieldLabelClass}>Announcement bar</h3>
             <ItemsEditor<{ text: string }>
               items={content.announcements.map((text) => ({ text }))}
               onChange={(items) =>
@@ -1019,7 +1017,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               addLabel="Add line"
               max={5}
             />
-            <label className={`${labelClass} mt-4`}>Stats band (4 work best)</label>
+            <h3 className={`${fieldLabelClass} mt-6`}>Stats band (4 work best)</h3>
             <ItemsEditor
               items={content.stats}
               onChange={(items) => set("stats", items)}
@@ -1034,8 +1032,8 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
             />
           </Card>
 
-          <Card title="4. Problems it solves" icon={<FiLayers className="size-3.5" />}>
-            <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Card id="problems" title="Problems it solves">
+            <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
               <TextField
                 label="Section title"
                 value={content.problemsTitle}
@@ -1060,8 +1058,8 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
             />
           </Card>
 
-          <Card title="5. How it works & ingredients" icon={<FiLayers className="size-3.5" />}>
-            <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Card id="benefits" title="How it works & ingredients">
+            <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
               <TextField
                 label="Benefits title"
                 value={content.benefitsTitle}
@@ -1085,7 +1083,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               newItem={() => ({ icon: "sparkle", title: "", description: "" })}
               addLabel="Add benefit"
             />
-            <div className="mb-3 mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="mt-6 mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
               <TextField
                 label="Ingredients title"
                 value={content.ingredientsTitle}
@@ -1111,11 +1109,10 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
           </Card>
 
           <Card
-            title="6. Before & after"
+            id="before-after" title="Before & after"
             subtitle="Shown as a drag-to-compare slider. Both images are needed; use real customer photos."
-            icon={<FiImage className="size-3.5" />}
           >
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <TextField
                 label="Section title"
                 value={content.beforeAfterTitle}
@@ -1153,21 +1150,19 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
           </Card>
 
           <Card
-            title="7. Customer reviews"
-            subtitle="Import the product's real, approved reviews — edit or trim as needed."
-            icon={<FiMessageSquare className="size-3.5" />}
+            id="reviews" title="Customer reviews"
+            subtitle="Import the product's real, approved reviews, then edit or trim as needed."
             action={
-              <button
-                type="button"
+              <Button
+                size="sm"
                 onClick={importReviews}
                 disabled={importingReviews || !product}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-gray-700 transition hover:border-[#8a1538]/40 hover:text-[#8a1538] disabled:opacity-50"
               >
                 {importingReviews ? "Importing…" : "Import reviews"}
-              </button>
+              </Button>
             }
           >
-            <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
               <TextField
                 label="Section title"
                 value={content.testimonialsTitle}
@@ -1195,8 +1190,8 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
             />
           </Card>
 
-          <Card title="8. Offer card & guarantee" icon={<FiLayers className="size-3.5" />}>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Card id="offer" title="Offer card & guarantee">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <ImageField
                 label="Offer card image"
                 value={content.showcaseImage}
@@ -1224,7 +1219,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
             </div>
           </Card>
 
-          <Card title="9. FAQ" icon={<FiMessageSquare className="size-3.5" />}>
+          <Card id="faq" title="FAQ">
             <TextField
               className="mb-3"
               label="Section title"
@@ -1246,10 +1241,31 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
         </div>
 
         {/* ------------------------------- side column ------------------------------- */}
-        <div className="col-span-12 flex flex-col gap-3 xl:col-span-4">
-          <Card title="Design" icon={<FiLayers className="size-3.5" />}>
-            <label className={labelClass}>Layout</label>
+        <div className="flex min-w-0 flex-col gap-4">
+          <nav aria-label="Page sections" className="hidden xl:block">
+            <h2 className="mb-1.5 text-xs font-medium text-gray-700">
+              Sections, in page order
+            </h2>
+            <ul className="m-0 list-none border-l border-line">
+              {SECTIONS.map(([id, label]) => (
+                <li key={id} className="m-0">
+                  <a
+                    href={`#${id}`}
+                    className="block py-1 pl-3 text-[13px] text-gray-500 transition-colors hover:text-gray-900"
+                  >
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <Card title="Design">
+            <label htmlFor="landing-layout" className={fieldLabelClass}>
+              Layout
+            </label>
             <select
+              id="landing-layout"
               className={inputClass}
               value={selectedTheme}
               onChange={(e) => setSelectedTheme(Number(e.target.value))}
@@ -1261,16 +1277,18 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
                 </option>
               ))}
             </select>
-            <label className={`${labelClass} mt-3`}>Brand colour</label>
+            <p className={`${fieldLabelClass} mt-4`}>Brand colour</p>
             <div className="flex items-center gap-2">
               <input
                 type="color"
+                aria-label="Brand colour picker"
                 value={content.accentColor || "#1f5a35"}
                 onChange={(e) => set("accentColor", e.target.value)}
-                className="h-9 w-12 cursor-pointer rounded border border-gray-200"
+                className="h-9 w-12 shrink-0 cursor-pointer rounded-md border border-gray-300 bg-white p-1"
               />
               <input
-                className={`${inputClass} font-mono`}
+                aria-label="Brand colour hex code"
+                className={inputClass}
                 value={content.accentColor}
                 onChange={(e) => set("accentColor", e.target.value)}
               />
@@ -1282,8 +1300,10 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
                     type="button"
                     key={color}
                     title={color}
+                    aria-label={`Use colour ${color}`}
+                    aria-pressed={content.accentColor === color}
                     onClick={() => set("accentColor", color)}
-                    className="size-6 cursor-pointer rounded-full border-2 border-white shadow ring-1 ring-gray-200"
+                    className="size-6 cursor-pointer rounded-full border-2 border-white ring-1 ring-gray-300 aria-pressed:ring-2 aria-pressed:ring-gray-900"
                     style={{ background: color }}
                   />
                 ),
@@ -1294,7 +1314,6 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
           <Card
             title="Order form"
             subtitle="Customers can buy the main product (any variant) plus add-ons in one order."
-            icon={<FiPackage className="size-3.5" />}
           >
             <div className="flex flex-col gap-3">
               <AdminToggleField
@@ -1322,17 +1341,16 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               />
 
               <div>
-                <label className={labelClass}>
+                <h3 className={fieldLabelClass}>
                   Add-on products ({addOns.length})
-                </label>
-                <button
-                  type="button"
+                </h3>
+                <Button
+                  size="sm"
+                  icon={<FiPlus aria-hidden />}
                   onClick={() => setAddOnPickerOpen(true)}
-                  className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#8a1538]/50 bg-[#8a1538]/5 px-3 py-2.5 text-xs font-semibold text-[#8a1538] transition hover:bg-[#8a1538]/10"
                 >
-                  <FiPlus className="size-3.5" />
                   {addOns.length ? "Add or remove products" : "Add products"}
-                </button>
+                </Button>
                 <div className="mt-2 flex flex-col gap-2">
                   {addOns.map((addOn) => (
                     <ProductRow
@@ -1346,7 +1364,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
                     />
                   ))}
                   {!addOns.length ? (
-                    <p className="rounded-lg border border-dashed border-gray-200 p-3 text-center text-[11px] text-gray-400">
+                    <p className="text-xs text-gray-500">
                       No add-ons yet. Out-of-stock add-ons are hidden from
                       customers automatically.
                     </p>
@@ -1372,7 +1390,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
             }
           />
 
-          <p className="px-1 text-[11px] leading-relaxed text-gray-400">
+          <p className="text-xs text-gray-500">
             Tip: empty sections are hidden on the page, so you only fill what you
             have. Delivery charge and cash on delivery / bKash are added to the
             form automatically.

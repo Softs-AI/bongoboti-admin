@@ -1,5 +1,6 @@
-import ReactApexChart from "react-apexcharts";
-import { CHART_PALETTE, formatAmount, formatCompact } from "./reportFormatters";
+import { axisChartOptions, STATUS_SERIES_COLORS } from "../Graphs/chartOptions";
+import ChartFigure from "../Graphs/ChartFigure";
+import { formatAmount, formatCompact, formatTaka } from "./reportFormatters";
 
 export interface TrendSeries {
   name: string;
@@ -7,78 +8,56 @@ export interface TrendSeries {
 }
 
 interface Props {
+  /** Accessible name, e.g. "Daily sales by order status". */
+  label?: string;
   categories: string[];
   series: TrendSeries[];
   height?: number;
   type?: "area" | "bar";
-  /** Suffixes tooltip values and formats the y-axis as money when true. */
+  /** Formats tooltip values and the y-axis as money when true. */
   isCurrency?: boolean;
 }
 
 const ReportTrendChart = ({
+  label = "Order value by status",
   categories,
   series,
-  height = 380,
+  height = 360,
   type = "area",
   isCurrency = true,
 }: Props) => {
-  const options = {
-    chart: {
-      toolbar: { show: true },
-      fontFamily: "inherit",
-      zoom: { enabled: type === "area" },
-    },
-    colors: CHART_PALETTE,
-    dataLabels: { enabled: false },
-    stroke:
-      type === "area"
-        ? { curve: "smooth" as const, width: 2.5 }
-        : { show: true, width: 2, colors: ["transparent"] },
-    fill:
-      type === "area"
-        ? {
-            type: "gradient",
-            gradient: {
-              shadeIntensity: 1,
-              opacityFrom: 0.35,
-              opacityTo: 0.02,
-              stops: [0, 90, 100],
-            },
-          }
-        : { opacity: 1 },
-    plotOptions: {
-      bar: { columnWidth: "60%", borderRadius: 3 },
-    },
-    grid: { borderColor: "#e5e7eb", strokeDashArray: 4 },
-    xaxis: {
-      categories,
-      labels: { rotate: -45, rotateAlways: categories.length > 12 },
-      tooltip: { enabled: false },
-    },
-    yaxis: {
-      labels: { formatter: (value: number) => formatCompact(value) },
-    },
-    legend: {
-      position: "top" as const,
-      horizontalAlign: "right" as const,
-      markers: { shape: "circle" as const },
-    },
-    tooltip: {
-      shared: true,
-      intersect: false,
-      y: {
-        formatter: (value: number) =>
-          isCurrency ? `৳ ${formatAmount(value)}` : formatAmount(value),
-      },
-    },
-  };
+  const isLine = type === "area";
+  const options = axisChartOptions({
+    categories,
+    colors: series.map(({ name }) => STATUS_SERIES_COLORS[name] ?? "#667085"),
+    exportable: true,
+    zoomable: isLine,
+    formatAxis: (value) => `${isCurrency ? "৳" : ""}${formatCompact(value)}`,
+    formatValue: isCurrency ? formatTaka : formatAmount,
+  });
 
   return (
-    <ReactApexChart
-      options={options}
+    <ChartFigure
+      // ApexCharts keeps stale stroke settings when the type changes in place.
+      key={type}
+      label={label}
+      type={isLine ? "line" : "bar"}
       series={series}
-      type={type}
       height={height}
+      options={{
+        ...options,
+        stroke: isLine
+          ? {
+              curve: "straight",
+              width: series.map(({ name }) => (name === "Total" ? 2.5 : 1.5)),
+              // Dashes keep the lost-order lines apart without colour.
+              dashArray: series.map(({ name }) =>
+                name === "Cancelled" ? 5 : name === "Returned" ? 2 : 0,
+              ),
+            }
+          : { show: true, width: 1, colors: ["transparent"] },
+        plotOptions: { bar: { columnWidth: "70%", borderRadius: 1 } },
+      }}
     />
   );
 };

@@ -3,11 +3,7 @@ import { useParams } from "react-router-dom";
 
 const CreateOrEditProductPage = ({ type }: { type: string }) => {
   const { productId } = useParams();
-  return (
-    <div>
-      <AddOrEditProduct type={type} productId={productId ?? ""} />
-    </div>
-  );
+  return <AddOrEditProduct type={type} productId={productId ?? ""} />;
 };
 
 export default CreateOrEditProductPage;

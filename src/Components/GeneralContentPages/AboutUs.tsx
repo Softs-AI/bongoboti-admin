@@ -4,16 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useState } from "react";
 import toast from "react-hot-toast";
+import { getApiErrorMessage } from "@/utils/apiError";
 import CommonContentUpdateComponent from "../ReusableComponents/CommonContentUpdateComponent/CommonContentUpdateComponent";
 
 const AboutUs = () => {
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const { api, getKey } = getAdminAboutApi();
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
   const handleUpdate = async (content: string) => {
+    setIsUploading(true);
     try {
       const data = {
         content,
@@ -24,7 +26,7 @@ const AboutUs = () => {
       toast.success("About Us Updated successfully");
       refetch();
     } catch (error) {
-      toast.error("Error on file banner");
+      toast.error(getApiErrorMessage(error, "Could not save the changes"));
       setIsUploading(false);
     }
   };
@@ -35,6 +37,8 @@ const AboutUs = () => {
         handleUpdate={handleUpdate}
         previousValue={data?.result?.content ?? ""}
         isLoading={isLoading || isUploading}
+        isError={isError}
+        onRetry={refetch}
       />
     </div>
   );

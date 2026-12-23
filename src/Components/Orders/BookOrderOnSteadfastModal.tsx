@@ -10,6 +10,17 @@ import toast from "react-hot-toast";
 import * as Yup from "yup";
 import SinglePage from "../ReusableComponents/PDF/SinglePage";
 import { SingleCourier } from "@/services/courierServices";
+import {
+  BookingFooter,
+  Field,
+  Section,
+  SelectField,
+  TextAreaField,
+} from "./CourierBookingFields";
+import {
+  bookingBodyClass,
+  bookingFormClass,
+} from "./courierBookingStyles";
 
 const validationSchema = Yup.object().shape({
   invoice: Yup.string().required("Invoice is required"),
@@ -150,13 +161,11 @@ const BookOrderOnSteadfastModal = ({
   return (
     <form
       onSubmit={formik.handleSubmit}
-      className="flex min-h-0 flex-1 flex-col"
+      className={bookingFormClass}
     >
-      {/* Scrollable body */}
-      <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4">
+      <div className={bookingBodyClass}>
 
-        {/* Section: Recipient */}
-        <Section title="Recipient Info">
+        <Section title="Recipient">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
               label="Invoice / Order ID"
@@ -165,7 +174,7 @@ const BookOrderOnSteadfastModal = ({
               error={formik.touched.invoice && formik.errors.invoice}
             />
             <Field
-              label="Recipient Name"
+              label="Recipient name"
               value={formik.values.recipient_name}
               onChange={(v) => formik.setFieldValue("recipient_name", v)}
               error={formik.touched.recipient_name && formik.errors.recipient_name}
@@ -178,7 +187,7 @@ const BookOrderOnSteadfastModal = ({
               error={formik.touched.recipient_phone && formik.errors.recipient_phone}
             />
             <Field
-              label="Alternative Phone"
+              label="Alternative phone"
               value={formik.values.alternative_phone}
               onChange={(v) => formik.setFieldValue("alternative_phone", v)}
               inputMode="numeric"
@@ -193,7 +202,7 @@ const BookOrderOnSteadfastModal = ({
               error={formik.touched.recipient_email && formik.errors.recipient_email}
             />
             <Field
-              label="COD Amount"
+              label="COD amount (৳)"
               value={String(formik.values.cod_amount)}
               onChange={(v) => formik.setFieldValue("cod_amount", v)}
               inputMode="numeric"
@@ -201,7 +210,7 @@ const BookOrderOnSteadfastModal = ({
             />
             <div className="sm:col-span-2">
               <TextAreaField
-                label="Delivery Address"
+                label="Delivery address"
                 value={formik.values.recipient_address}
                 onChange={(v) => formik.setFieldValue("recipient_address", v)}
                 error={formik.touched.recipient_address && formik.errors.recipient_address}
@@ -210,18 +219,17 @@ const BookOrderOnSteadfastModal = ({
           </div>
         </Section>
 
-        {/* Section: Order Details */}
-        <Section title="Order Details">
+        <Section title="Parcel">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
-              label="Total Lot (qty)"
+              label="Quantity"
               value={String(formik.values.total_lot)}
               onChange={(v) => formik.setFieldValue("total_lot", v)}
               inputMode="numeric"
               error={formik.touched.total_lot && formik.errors.total_lot}
             />
             <SelectField
-              label="Delivery Type"
+              label="Delivery type"
               value={String(formik.values.delivery_type)}
               onChange={(v) => formik.setFieldValue("delivery_type", v)}
               options={[
@@ -240,10 +248,10 @@ const BookOrderOnSteadfastModal = ({
             </div>
             <div className="sm:col-span-2">
               <TextAreaField
-                label="Item Description"
+                label="Item description"
                 value={formik.values.item_description}
                 onChange={(v) => formik.setFieldValue("item_description", v)}
-                helperText="Auto-filled from products — you can edit this."
+                helperText="Auto-filled from products. You can edit this."
               />
             </div>
           </div>
@@ -251,135 +259,13 @@ const BookOrderOnSteadfastModal = ({
 
       </div>
 
-      {/* Sticky footer — always visible */}
-      <div className="flex flex-shrink-0 items-center gap-3 border-t border-gray-100 bg-white px-5 py-4">
-        <button
-          type="button"
-          onClick={handleClose}
-          disabled={isBooking}
-          className="flex-1 rounded-xl border border-gray-200 bg-gray-50 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:opacity-50"
-        >
-          Close
-        </button>
-        <button
-          type="submit"
-          disabled={isBooking}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
-        >
-          {isBooking ? (
-            <>
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              Booking...
-            </>
-          ) : (
-            "Book on Steadfast"
-          )}
-        </button>
-      </div>
+      <BookingFooter
+        onClose={handleClose}
+        isBooking={isBooking}
+        submitLabel="Book on Steadfast"
+      />
     </form>
   );
 };
-
-const Section = ({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) => (
-  <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-    <p className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-gray-400">
-      {title}
-    </p>
-    {children}
-  </div>
-);
-
-const Field = ({
-  label,
-  value,
-  onChange,
-  error,
-  inputMode,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string | false;
-  inputMode?: "text" | "numeric";
-  placeholder?: string;
-}) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-    <span>{label}</span>
-    <input
-      value={value}
-      inputMode={inputMode}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
-    />
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
-  </label>
-);
-
-const TextAreaField = ({
-  label,
-  value,
-  onChange,
-  error,
-  helperText,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string | false;
-  helperText?: string;
-  placeholder?: string;
-}) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-    <span>{label}</span>
-    <textarea
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      rows={3}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
-    />
-    {helperText ? <span className="text-xs text-gray-400">{helperText}</span> : null}
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
-  </label>
-);
-
-const SelectField = ({
-  label,
-  value,
-  onChange,
-  options,
-  error,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
-  error?: string | false;
-}) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-    <span>{label}</span>
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
-  </label>
-);
 
 export default BookOrderOnSteadfastModal;

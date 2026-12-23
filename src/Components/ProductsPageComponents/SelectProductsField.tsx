@@ -1,21 +1,18 @@
+import { showBlankImage } from "@/utils/imageFallback";
 import { AWS_IMAGE_URL } from "@/environment/environment";
 import { getAdminProductListApi } from "@/services/adminProductsServices";
 import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { FiPlus, FiSearch, FiX } from "react-icons/fi";
+import AdminFormModal from "../ReusableComponents/AdminFormModal";
 import {
-  FiX,
-  FiSearch,
-  FiPlus,
-  FiCheck,
-  FiPackage,
-  FiSliders,
-} from "react-icons/fi";
-import CustomDropdown from "../ReusableComponents/CustomDropdown/CustomDropdown";
+  SearchField,
+  SelectField,
+} from "../ReusableComponents/FilterControls/FilterControls";
 import Modal from "../ReusableComponents/Modal/Modal";
 import CustomPagination from "../ReusableComponents/PaginationComponent/CustomPagination";
-import ReusableFilterInput from "../ReusableComponents/ReusableFilterInput/ReusableFilterInput";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import { Button, EmptyState, IconButton, TableSkeleton } from "../ui";
 import toast from "react-hot-toast";
 
 const PAGE_SIZE = 12;
@@ -164,95 +161,68 @@ const SelectProductsField = ({
   };
 
   return (
-    <div className="w-full z-[999]">
-      {/* Header */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
-            {selectedCount > 0 && (
-              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
+    <div className="w-full">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-medium text-gray-900">
+            {title}
+            {selectedCount > 0 ? (
+              <span className="ml-2 font-normal text-gray-500 tabular-nums">
                 {selectedCount}
-                {maxItems ? ` / ${maxItems}` : ""}
+                {maxItems ? ` of ${maxItems}` : ""}
               </span>
-            )}
-          </div>
+            ) : null}
+          </h3>
           <p className="text-xs text-gray-500">{description}</p>
         </div>
-        <button
+        <Button
+          size="sm"
+          icon={<FiPlus aria-hidden />}
           onClick={() => setIsSelectProductsModalOpen(true)}
-          type="button"
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
         >
-          <FiPlus className="h-4 w-4" />
           {buttonLabel}
-        </button>
+        </Button>
       </div>
 
       {/* Selected products */}
       {selectedCount > 0 ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-x-6 sm:grid-cols-2">
           {selectedProducts?.map((product) => (
-            <div
+            <li
               key={product._id}
-              className="group relative flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm transition-shadow hover:shadow-md"
+              className="mb-0 flex items-center gap-3 border-b border-line py-2"
             >
               <img
                 src={productImage(product)}
-                alt={product.name}
-                className="h-14 w-14 shrink-0 rounded-lg border border-gray-100 object-cover"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src =
-                    "https://via.placeholder.com/56?text=No+Image";
-                }}
+                alt=""
+                onError={showBlankImage}
+                className="size-10 shrink-0 rounded-md border border-line bg-gray-50 object-cover"
               />
               <div className="min-w-0 flex-1">
-                <h4
-                  className="line-clamp-2 text-sm font-medium text-gray-900"
+                <p
+                  className="truncate text-sm text-gray-900"
                   title={product.name}
                 >
                   {product.name}
-                </h4>
-                <div className="mt-1 flex items-center gap-2">
-                  <span className="text-sm font-semibold text-blue-600">
-                    ৳{product.discountPrice || product.price || "N/A"}
-                  </span>
-                  {product.size && (
-                    <span className="truncate text-xs text-gray-400">
-                      {product.size}
-                    </span>
-                  )}
-                </div>
+                </p>
+                <p className="text-xs text-gray-500 tabular-nums">
+                  ৳{product.discountPrice || product.price || "N/A"}
+                  {product.size ? `, ${product.size}` : ""}
+                </p>
               </div>
-              <button
+              <IconButton
+                label={`Remove ${product.name}`}
                 onClick={() => removeProduct(product._id)}
-                type="button"
-                className="absolute right-2 top-2 rounded-full bg-white/90 p-1 text-gray-400 opacity-0 shadow-sm transition-all hover:bg-red-50 hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
-                title="Remove product"
               >
-                <FiX className="h-3.5 w-3.5" />
-              </button>
-            </div>
+                <FiX className="size-4" />
+              </IconButton>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
-        <div className="rounded-xl border-2 border-dashed border-gray-300 bg-gray-50/70 p-10 text-center">
-          <FiPackage className="mx-auto h-10 w-10 text-gray-300" />
-          <h3 className="mt-3 text-sm font-medium text-gray-900">
-            {emptyTitle}
-          </h3>
-          <p className="mx-auto mt-1 max-w-md text-sm text-gray-500">
-            {emptyDescription}
-          </p>
-          <button
-            onClick={() => setIsSelectProductsModalOpen(true)}
-            type="button"
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
-          >
-            <FiPlus className="h-4 w-4" />
-            {buttonLabel}
-          </button>
-        </div>
+        <p className="mt-3 text-sm text-gray-500">
+          {emptyTitle}. {emptyDescription}
+        </p>
       )}
 
       {/* Selection modal */}
@@ -260,78 +230,64 @@ const SelectProductsField = ({
         setShowModal={setIsSelectProductsModalOpen}
         showModal={isSelectProductsModalOpen}
       >
-        <div className="flex h-[85vh] w-[92vw] max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
-          {/* Header */}
-          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-gray-200 px-6 py-4">
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900">
-                {modalTitle}
-              </h2>
-              <p className="mt-0.5 text-sm text-gray-500">{modalDescription}</p>
+        <AdminFormModal
+          title={modalTitle}
+          subtitle={modalDescription}
+          maxWidth="max-w-3xl"
+          onClose={() => setIsSelectProductsModalOpen(false)}
+          footer={
+            <div className="flex w-full flex-wrap items-center justify-between gap-3">
+              <div>
+                {(products?.totalPage ?? 0) > 1 ? (
+                  <CustomPagination
+                    currentPage={page}
+                    totalPages={products?.totalPage ?? 1}
+                    handlePageChange={(value: number) => setPage(value)}
+                  />
+                ) : null}
+              </div>
+              <Button
+                variant="primary"
+                onClick={() => setIsSelectProductsModalOpen(false)}
+              >
+                Done
+              </Button>
             </div>
-            <button
-              className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500"
-              onClick={() => setIsSelectProductsModalOpen(false)}
-              type="button"
-            >
-              <FiX className="h-5 w-5" />
-            </button>
-          </div>
-
+          }
+        >
           {/* Filters */}
-          <div className="shrink-0 border-b border-gray-200 bg-gray-50 px-6 py-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <FiSliders className="h-4 w-4 shrink-0 text-gray-400" />
-              <div className="min-w-[150px] flex-1">
-                <ReusableFilterInput
-                  previousValue={productId}
-                  handleClick={(value: string) =>
-                    applyFilter(() => setProductId(value))
-                  }
-                  placeholder="Product ID..."
-                />
-              </div>
-              <div className="min-w-[150px] flex-1">
-                <ReusableFilterInput
-                  previousValue={productName}
-                  handleClick={(value: string) =>
-                    applyFilter(() => setProductName(value))
-                  }
-                  placeholder="Product name..."
-                />
-              </div>
-              <CustomDropdown
+          <div className="sticky -top-5 z-10 -mx-5 -mt-5 border-b border-line bg-white px-5 py-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4">
+              <SearchField
+                placeholder="Product name"
+                value={productName}
+                onSubmit={(value) => applyFilter(() => setProductName(value))}
+              />
+              <SearchField
+                placeholder="Product ID"
+                value={productId}
+                onSubmit={(value) => applyFilter(() => setProductId(value))}
+              />
+              <SelectField
+                allLabel="All brands"
                 options={brandOptions}
-                selectedValue={brandSlug}
-                onSelect={(value: string) =>
+                value={brandSlug}
+                onChange={(value) =>
                   applyFilter(() => setBrandSlugOverride(value))
                 }
-                width="200px"
-                placeholder="select brand"
               />
-              <CustomDropdown
+              <SelectField
+                allLabel="All categories"
                 options={categoryOptions}
-                selectedValue={categorySlug}
-                onSelect={(value: string) =>
+                value={categorySlug}
+                onChange={(value) =>
                   applyFilter(() => setCategorySlugOverride(value))
                 }
-                width="200px"
-                placeholder="select category"
               />
-              {hasFilters && (
-                <button
-                  onClick={clearFilters}
-                  type="button"
-                  className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-600 transition-colors hover:bg-gray-100"
-                >
-                  Clear
-                </button>
-              )}
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-              <span className="inline-flex items-center gap-1.5">
-                <FiPackage className="h-3.5 w-3.5" />
+            <div className="mt-2 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+              <span className="font-medium text-gray-900">
                 {selectedCount} selected
                 {maxItems ? ` (max ${maxItems})` : ""}
               </span>
@@ -339,154 +295,84 @@ const SelectProductsField = ({
                 <span>{products.totalCount} products found</span>
               )}
               {isLimitReached && (
-                <span className="font-medium text-amber-600">
-                  Limit reached — remove one to add another
+                <span className="text-amber-700">
+                  Limit reached, remove one to add another
                 </span>
               )}
-              {isFetching && !isLoading && (
-                <span className="text-gray-400">Updating…</span>
+              {isFetching && !isLoading && <span>Updating...</span>}
+              {hasFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto"
+                  onClick={clearFilters}
+                >
+                  Clear filters
+                </Button>
               )}
             </div>
           </div>
 
           {/* Results */}
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-            {isLoading ? (
-              <div className="flex h-full items-center justify-center">
-                <SpinnerLoader />
-              </div>
-            ) : products?.results?.length ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {products.results.map((product: AdminSingleProductType) => {
-                  const selected = isSelected(product);
-                  const isSelf = isCurrentProduct(product);
-                  const blockedByLimit = !selected && !isSelf && isLimitReached;
-                  const disabled = isSelf || blockedByLimit;
+          {isLoading ? (
+            <TableSkeleton />
+          ) : products?.results?.length ? (
+            <ul className="m-0 -my-5 list-none divide-y divide-line">
+              {products.results.map((product: AdminSingleProductType) => {
+                const selected = isSelected(product);
+                const isSelf = isCurrentProduct(product);
+                const blockedByLimit = !selected && !isSelf && isLimitReached;
+                const disabled = isSelf || blockedByLimit;
 
-                  return (
-                    <div
-                      key={product._id}
-                      className={`relative flex flex-col rounded-xl border p-3 transition-all ${
-                        isSelf
-                          ? "border-gray-200 bg-gray-50 opacity-60"
-                          : selected
-                            ? "border-blue-500 bg-blue-50/60 shadow-sm"
-                            : "border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm"
-                      }`}
-                    >
-                      {selected && (
-                        <span className="absolute right-2 top-2 rounded-full bg-blue-600 p-1 text-white">
-                          <FiCheck className="h-3 w-3" />
-                        </span>
-                      )}
-
-                      <div className="flex gap-3">
-                        <img
-                          src={productImage(product)}
-                          alt={product.name}
-                          className="h-16 w-16 shrink-0 rounded-lg border border-gray-100 object-cover"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src =
-                              "https://via.placeholder.com/64?text=No+Image";
-                          }}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <h4
-                            className="line-clamp-2 pr-5 text-sm font-medium text-gray-900"
-                            title={product.name}
-                          >
-                            {product.name}
-                          </h4>
-                          <p className="mt-1 text-sm font-semibold text-blue-600">
-                            ৳{product.discountPrice || product.price || "N/A"}
-                          </p>
-                          {product.size && (
-                            <p className="truncate text-xs text-gray-400">
-                              {product.size}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <button
-                        onClick={() => toggleProduct(product)}
-                        type="button"
-                        disabled={disabled}
-                        title={
-                          isSelf
-                            ? "This is the product you are editing"
-                            : blockedByLimit
-                              ? `Maximum ${maxItems} products`
-                              : undefined
-                        }
-                        className={`mt-3 w-full rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 ${
-                          disabled
-                            ? "cursor-not-allowed bg-gray-100 text-gray-400"
-                            : selected
-                              ? "bg-red-600 text-white hover:bg-red-700 focus:ring-red-500"
-                              : "bg-green-600 text-white hover:bg-green-700 focus:ring-green-500"
-                        }`}
-                      >
-                        {isSelf ? (
-                          "Current product"
-                        ) : selected ? (
-                          <span className="flex items-center justify-center gap-1">
-                            <FiX className="h-3 w-3" />
-                            Remove
-                          </span>
-                        ) : (
-                          <span className="flex items-center justify-center gap-1">
-                            <FiPlus className="h-3 w-3" />
-                            Add
-                          </span>
-                        )}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center py-12 text-center">
-                <FiSearch className="h-10 w-10 text-gray-300" />
-                <h3 className="mt-3 text-sm font-medium text-gray-900">
-                  No products found
-                </h3>
-                <p className="mt-1 text-sm text-gray-500">
-                  Try adjusting your search or filters.
-                </p>
-                {hasFilters && (
-                  <button
-                    onClick={clearFilters}
-                    type="button"
-                    className="mt-3 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100"
+                return (
+                  <li
+                    key={product._id}
+                    className={`mb-0 flex items-center gap-3 py-2.5 ${
+                      isSelf ? "opacity-60" : ""
+                    }`}
                   >
-                    Clear filters
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-white px-6 py-3">
-            <div className="order-2 flex-1 md:order-1">
-              {(products?.totalPage ?? 0) > 1 && (
-                <CustomPagination
-                  currentPage={page}
-                  totalPages={products?.totalPage ?? 1}
-                  handlePageChange={(value: number) => setPage(value)}
-                />
-              )}
-            </div>
-            <button
-              onClick={() => setIsSelectProductsModalOpen(false)}
-              type="button"
-              className="order-1 ml-auto rounded-lg bg-gray-900 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 md:order-2"
-            >
-              Done
-            </button>
-          </div>
-        </div>
+                    <img
+                      src={productImage(product)}
+                      alt=""
+                      onError={showBlankImage}
+                      className="size-12 shrink-0 rounded-md border border-line bg-gray-50 object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-sm font-medium text-gray-900">
+                        {product.name}
+                      </p>
+                      <p className="text-xs text-gray-500 tabular-nums">
+                        ৳{product.discountPrice || product.price || "N/A"}
+                        {product.size ? `, ${product.size}` : ""}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant={selected ? "danger-soft" : "secondary"}
+                      onClick={() => toggleProduct(product)}
+                      disabled={disabled}
+                      title={
+                        isSelf
+                          ? "This is the product you are editing"
+                          : blockedByLimit
+                            ? `Maximum ${maxItems} products`
+                            : undefined
+                      }
+                    >
+                      {isSelf ? "Current product" : selected ? "Remove" : "Add"}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <EmptyState
+              icon={<FiSearch />}
+              title="No products found"
+              message="Try fewer or different filters."
+            />
+          )}
+        </AdminFormModal>
       </Modal>
     </div>
   );

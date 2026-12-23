@@ -20,7 +20,7 @@ axios.interceptors.request.use(
     return config;
   },
   (error) => {
-    Promise.reject(error);
+    return Promise.reject(error);
   }
 );
 
@@ -43,5 +43,7 @@ axios.interceptors.response.use(
       document.cookie = `GMK-ADMIN=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
       window.location.href = ROUTES.LOG_IN;
     }
+    // Without this a failed request resolves, and callers report success.
+    return Promise.reject(error);
   }
 );

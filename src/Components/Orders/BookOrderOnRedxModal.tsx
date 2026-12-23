@@ -16,6 +16,17 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import * as Yup from "yup";
 import SinglePage from "../ReusableComponents/PDF/SinglePage";
+import {
+  BookingFooter,
+  Field,
+  Section,
+  SelectField,
+  TextAreaField,
+} from "./CourierBookingFields";
+import {
+  bookingBodyClass,
+  bookingFormClass,
+} from "./courierBookingStyles";
 
 const MAX_AREA_OPTIONS = 100;
 
@@ -233,11 +244,10 @@ const BookOrderOnRedxModal = ({
   return (
     <form
       onSubmit={formik.handleSubmit}
-      className="flex min-h-0 flex-1 flex-col"
+      className={bookingFormClass}
     >
-      {/* Scrollable body */}
-      <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4">
-        <Section title="Customer Info">
+      <div className={bookingBodyClass}>
+        <Section title="Recipient">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
               label="Invoice / Order ID"
@@ -249,7 +259,7 @@ const BookOrderOnRedxModal = ({
               }
             />
             <Field
-              label="Customer Name"
+              label="Recipient name"
               value={formik.values.customer_name}
               onChange={(v) => formik.setFieldValue("customer_name", v)}
               error={
@@ -266,7 +276,7 @@ const BookOrderOnRedxModal = ({
               }
             />
             <Field
-              label="COD Amount"
+              label="COD amount (৳)"
               value={String(formik.values.cash_collection_amount)}
               onChange={(v) =>
                 formik.setFieldValue("cash_collection_amount", v)
@@ -279,7 +289,7 @@ const BookOrderOnRedxModal = ({
             />
             <div className="sm:col-span-2">
               <TextAreaField
-                label="Delivery Address"
+                label="Delivery address"
                 value={formik.values.customer_address}
                 onChange={(v) => formik.setFieldValue("customer_address", v)}
                 error={
@@ -294,7 +304,7 @@ const BookOrderOnRedxModal = ({
         <Section title="Delivery">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
-              label="Search Area"
+              label="Search area"
               value={areaSearch}
               onChange={setAreaSearch}
               placeholder={
@@ -306,7 +316,7 @@ const BookOrderOnRedxModal = ({
               }
             />
             <SelectField
-              label="Delivery Area"
+              label="Delivery area"
               value={String(formik.values.delivery_area_id || "")}
               onChange={(v) =>
                 formik.setFieldValue("delivery_area_id", Number(v) || 0)
@@ -331,7 +341,7 @@ const BookOrderOnRedxModal = ({
               }
             />
             <SelectField
-              label="Pickup Store"
+              label="Pickup store"
               value={formik.values.pickup_store_id}
               onChange={(v) => formik.setFieldValue("pickup_store_id", v)}
               options={[
@@ -349,11 +359,11 @@ const BookOrderOnRedxModal = ({
                 })),
               ]}
             />
-            <div className="flex flex-col justify-end rounded-lg border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-sm">
-              <span className="text-xs font-medium text-gray-500">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-gray-700">
                 Estimated charge
               </span>
-              <span className="font-semibold text-gray-800">
+              <span className="flex min-h-9 items-center text-sm text-gray-900 tabular-nums">
                 {!deliveryAreaId || !selectedStore
                   ? "Select area and pickup store"
                   : isChargeLoading
@@ -378,7 +388,7 @@ const BookOrderOnRedxModal = ({
               }
             />
             <Field
-              label="Declared Value"
+              label="Declared value (৳)"
               value={String(formik.values.value)}
               onChange={(v) => formik.setFieldValue("value", v)}
               inputMode="numeric"
@@ -391,7 +401,7 @@ const BookOrderOnRedxModal = ({
                 onChange={(e) =>
                   formik.setFieldValue("is_closed_box", e.target.checked)
                 }
-                className="h-4 w-4 rounded border-gray-300"
+                className="size-4 accent-brand-600"
               />
               Closed box (customer cannot open the parcel before paying)
             </label>
@@ -405,13 +415,13 @@ const BookOrderOnRedxModal = ({
             </div>
             {parcelDetails.length ? (
               <div className="sm:col-span-2 text-xs text-gray-500">
-                <p className="mb-1 font-medium text-gray-600">
+                <p className="mb-1 font-medium text-gray-700">
                   Items sent to RedX
                 </p>
-                <ul className="space-y-0.5">
+                <ul className="m-0 list-none space-y-0.5 [&>li]:mb-0">
                   {parcelDetails.map((item, index) => (
                     <li key={`${item.name}-${index}`}>
-                      {index + 1}. {item.name} — ৳{item.value}
+                      {index + 1}. {item.name}, ৳{item.value}
                     </li>
                   ))}
                 </ul>
@@ -421,132 +431,13 @@ const BookOrderOnRedxModal = ({
         </Section>
       </div>
 
-      {/* Sticky footer — always visible */}
-      <div className="flex flex-shrink-0 items-center gap-3 border-t border-gray-100 bg-white px-5 py-4">
-        <button
-          type="button"
-          onClick={handleClose}
-          disabled={isBooking}
-          className="flex-1 rounded-xl border border-gray-200 bg-gray-50 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:opacity-50"
-        >
-          Close
-        </button>
-        <button
-          type="submit"
-          disabled={isBooking}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
-        >
-          {isBooking ? (
-            <>
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              Booking...
-            </>
-          ) : (
-            "Book on RedX"
-          )}
-        </button>
-      </div>
+      <BookingFooter
+        onClose={handleClose}
+        isBooking={isBooking}
+        submitLabel="Book on RedX"
+      />
     </form>
   );
 };
-
-const Section = ({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) => (
-  <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-    <p className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-gray-400">
-      {title}
-    </p>
-    {children}
-  </div>
-);
-
-const Field = ({
-  label,
-  value,
-  onChange,
-  error,
-  inputMode,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string | false;
-  inputMode?: "text" | "numeric";
-  placeholder?: string;
-}) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-    <span>{label}</span>
-    <input
-      value={value}
-      inputMode={inputMode}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
-    />
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
-  </label>
-);
-
-const TextAreaField = ({
-  label,
-  value,
-  onChange,
-  error,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string | false;
-  placeholder?: string;
-}) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-    <span>{label}</span>
-    <textarea
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      rows={3}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
-    />
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
-  </label>
-);
-
-const SelectField = ({
-  label,
-  value,
-  onChange,
-  options,
-  error,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
-  error?: string | false;
-}) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-    <span>{label}</span>
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
-  </label>
-);
 
 export default BookOrderOnRedxModal;

@@ -1,11 +1,5 @@
 import ProductsList from "@/Components/ProductsPageComponents/ProductsList";
 
-const ProductsPage = () => {
-  return (
-    <div>
-      <ProductsList />
-    </div>
-  );
-};
+const ProductsPage = () => <ProductsList />;
 
 export default ProductsPage;

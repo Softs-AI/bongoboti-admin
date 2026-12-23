@@ -1,3 +1,8 @@
+import {
+  parseInputValue,
+  toInputValue,
+} from "../ReusableComponents/ReportsUI/reportFormatters";
+
 export interface ReportFilters {
   startDate: string;
   endDate: string;
@@ -12,29 +17,11 @@ export const SORT_OPTIONS: { value: ProductSortKey; label: string }[] = [
   { value: "totalProfit", label: "Profit" },
 ];
 
-// Local date parts on purpose: toISOString() rolls the day backwards for
-// anything east of UTC, which silently picks the wrong date in Dhaka.
-export const toInputValue = (date: Date) => {
-  const month = `${date.getMonth() + 1}`.padStart(2, "0");
-  const day = `${date.getDate()}`.padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-};
-
-export const parseInputValue = (value: string) => new Date(`${value}T00:00:00`);
-
 export const addDays = (value: string, days: number) => {
   const date = parseInputValue(value);
   date.setDate(date.getDate() + days);
   return toInputValue(date);
 };
-
-export const formatAmount = (value?: number) =>
-  new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(
-    Number(value ?? 0)
-  );
-
-export const formatNumber = (value?: number) =>
-  new Intl.NumberFormat("en-IN").format(Number(value ?? 0));
 
 export const formatRangeLabel = (startDate: string, endDate: string) => {
   if (!startDate || !endDate) return "";

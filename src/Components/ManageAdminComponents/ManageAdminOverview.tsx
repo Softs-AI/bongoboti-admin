@@ -6,19 +6,29 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import toast from "react-hot-toast";
-import Modal from "../ReusableComponents/Modal/Modal";
-import { NoCartItemFound } from "../ReusableComponents/NoResultFound/NoResultFound";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
-import MakeNewAdminModal from "./MakeNewAdminModal";
-import { RoleBadge, UserAvatar } from "./AdminRoleBits";
-import { ROLE_META, roleMeta } from "./adminRoles";
 import {
-  FiEdit2,
-  FiMonitor,
-  FiSearch,
-  FiUserPlus,
-  FiUsers,
-} from "react-icons/fi";
+  Button,
+  buttonClass,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  TableSkeleton,
+  Tabs,
+  Toolbar,
+} from "@/Components/ui";
+import {
+  adminRowClass,
+  AdminTable,
+  AdminTableWrap,
+  adminTd,
+  adminTh,
+} from "../ReusableComponents/AdminTable/AdminTable";
+import { getFieldClass } from "../ReusableComponents/formFieldStyles";
+import Modal from "../ReusableComponents/Modal/Modal";
+import MakeNewAdminModal from "./MakeNewAdminModal";
+import { UserAvatar } from "./AdminRoleBits";
+import { ROLE_META, roleMeta } from "./adminRoles";
+import { FiPlus, FiSearch } from "react-icons/fi";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { ROUTES } from "@/Routes";
 import { Link } from "react-router-dom";
@@ -34,6 +44,7 @@ const ManageAdminOverview = () => {
   const {
     data: users,
     isLoading,
+    isError,
     refetch,
   } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
@@ -88,152 +99,147 @@ const ManageAdminOverview = () => {
     }))
     .filter((entry) => entry.count > 0);
 
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-3 pb-1">
-      {/* Header */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-gradient-to-r from-[#faebef] via-white to-white p-4 shadow-sm">
-        <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#da1849] to-[#6b1030] text-white shadow-md shadow-[#8a1538]/30">
-            <FiUsers size={20} />
-          </span>
-          <div>
-            <h1 className="text-lg font-bold text-gray-900">Team & Admins</h1>
-            <p className="text-xs text-gray-500">
-              {members.length} member{members.length === 1 ? "" : "s"} with
-              admin panel access
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {userDetails?.role === "super-admin" ? (
-            <Link
-              to={ROUTES.ADMIN_SESSIONS}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-700 transition hover:border-[#8a1538]/40 hover:text-[#8a1538]"
-            >
-              <FiMonitor className="size-4" /> View sessions
-            </Link>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => setShowModal(true)}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#8a1538] px-4 text-sm font-semibold text-white shadow-md shadow-[#8a1538]/30 transition hover:bg-[#860f2d]"
-          >
-            <FiUserPlus className="size-4" /> Add admin
-          </button>
-        </div>
-      </div>
+  const roleTabs = [
+    { value: "", label: "All", count: members.length },
+    ...roleCounts.map(({ role, count }) => ({
+      value: role,
+      label: roleMeta(role).label,
+      count,
+    })),
+  ];
 
-      {/* Search + role filter */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-72">
-          <FiSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, email or phone"
-            className="h-9 w-full rounded-xl border border-gray-200 bg-white pr-3 pl-9 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#8a1538] focus:ring-2 focus:ring-[#8a1538]/15"
+  return (
+    <div className="flex flex-col md:h-full md:min-h-0">
+      <PageHeader
+        title="Admins"
+        count={isLoading ? undefined : members.length}
+        description="People who can use this panel, and what each of them can open."
+        actions={
+          <>
+            {userDetails?.role === "super-admin" ? (
+              <Link
+                to={ROUTES.ADMIN_SESSIONS}
+                className={buttonClass("secondary")}
+              >
+                View sessions
+              </Link>
+            ) : null}
+            <Button
+              variant="primary"
+              icon={<FiPlus aria-hidden />}
+              onClick={() => setShowModal(true)}
+            >
+              Add admin
+            </Button>
+          </>
+        }
+      />
+
+      {isLoading ? (
+        <div className="rounded-lg border border-line bg-surface">
+          <TableSkeleton rows={6} />
+        </div>
+      ) : isError ? (
+        <div className="rounded-lg border border-line bg-surface">
+          <ErrorState
+            message="The admin list could not be loaded."
+            onRetry={() => refetch()}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setRoleFilter("")}
-            className={`h-8 cursor-pointer rounded-full px-3 text-xs font-semibold transition ${
-              !roleFilter
-                ? "bg-gray-900 text-white"
-                : "bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50"
-            }`}
-          >
-            All · {members.length}
-          </button>
-          {roleCounts.map(({ role, count }) => {
-            const meta = roleMeta(role);
-            const isActive = roleFilter === role;
-            return (
-              <button
-                key={role}
-                type="button"
-                onClick={() => setRoleFilter(isActive ? "" : role)}
-                className={`h-8 cursor-pointer rounded-full px-3 text-xs font-semibold ring-1 transition ${
-                  isActive
-                    ? `${meta.badge} ring-2`
-                    : "bg-white text-gray-600 ring-gray-200 hover:bg-gray-50"
-                }`}
-              >
-                {meta.label} · {count}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      ) : members.length ? (
+        <>
+          <Tabs
+            label="Filter by role"
+            value={roleFilter}
+            onChange={setRoleFilter}
+            options={roleTabs}
+            className="mb-3 overflow-y-hidden"
+          />
+          <Toolbar>
+            <div className="relative w-full sm:w-72">
+              <FiSearch
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400"
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, email or phone"
+                aria-label="Search name, email or phone"
+                className={getFieldClass(false, "pr-3 pl-9")}
+              />
+            </div>
+          </Toolbar>
 
-      {!isLoading ? (
-        members.length ? (
-          <div className="flex min-h-[260px] flex-1 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-            {/* Only this area scrolls; the header row stays pinned. */}
-            <div className="min-h-0 flex-1 overflow-auto">
-              <table className="w-full border-separate border-spacing-0 text-sm">
+          {visibleMembers.length ? (
+            <AdminTableWrap>
+              <AdminTable minWidth="min-w-[820px]">
                 <thead>
                   <tr>
-                    {["Member", "Phone", "Address", "Role", ""].map(
-                      (heading, i) => (
-                        <th
-                          key={i}
-                          className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-4 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase"
-                        >
-                          {heading}
-                        </th>
-                      ),
-                    )}
+                    <th scope="col" className={adminTh}>
+                      Member
+                    </th>
+                    <th scope="col" className={adminTh}>
+                      Phone
+                    </th>
+                    <th scope="col" className={adminTh}>
+                      Address
+                    </th>
+                    <th scope="col" className={adminTh}>
+                      Role
+                    </th>
+                    <th scope="col" className={adminTh}>
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleMembers.map((user) => {
                     const isSelf = user._id === userDetails?._id;
                     return (
-                      <tr
-                        key={user._id}
-                        className="transition-colors hover:bg-[#fcf3f5]"
-                      >
-                        <td className="border-b border-gray-100 px-4 py-3">
+                      <tr key={user._id} className={adminRowClass()}>
+                        <td className={adminTd}>
                           <div className="flex items-center gap-3">
                             <UserAvatar
                               name={user.name}
                               picture={user.profilePicture}
                             />
                             <div className="min-w-0">
-                              <p className="flex items-center gap-1.5 font-semibold text-gray-900">
-                                <span className="truncate">{user.name}</span>
+                              <p className="truncate font-medium text-gray-900">
+                                {user.name}
                                 {isSelf ? (
-                                  <span className="rounded-full bg-gray-900 px-1.5 py-px text-[9px] font-bold tracking-wide text-white uppercase">
-                                    You
+                                  <span className="font-normal text-gray-500">
+                                    {" "}
+                                    (you)
                                   </span>
                                 ) : null}
                               </p>
                               <p className="truncate text-xs text-gray-500">
-                                {user.email || "—"}
+                                {user.email || "No email"}
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="border-b border-gray-100 px-4 py-3 whitespace-nowrap text-gray-700 tabular-nums">
-                          {user.mobileNumber || "—"}
+                        <td
+                          className={`${adminTd} whitespace-nowrap tabular-nums`}
+                        >
+                          {user.mobileNumber || "–"}
                         </td>
-                        <td className="max-w-[360px] border-b border-gray-100 px-4 py-3 text-xs text-gray-500">
+                        <td className={`${adminTd} max-w-[360px]`}>
                           <span
-                            className="line-clamp-2"
+                            className="line-clamp-2 text-xs"
                             title={user.deliveryAddress}
                           >
-                            {user.deliveryAddress || "—"}
+                            {user.deliveryAddress || "–"}
                           </span>
                         </td>
-                        <td className="border-b border-gray-100 px-4 py-3">
-                          <RoleBadge role={user.role} />
+                        <td className={`${adminTd} whitespace-nowrap`}>
+                          {roleMeta(user.role).label}
                         </td>
-                        <td className="border-b border-gray-100 px-4 py-3 text-right">
-                          <button
-                            type="button"
+                        <td className={`${adminTd} !text-right`}>
+                          <Button
+                            size="sm"
                             onClick={() => {
                               setEditUserData(user);
                               setShowEditModal(true);
@@ -242,30 +248,31 @@ const ManageAdminOverview = () => {
                             title={
                               isSelf
                                 ? "You can't change your own role"
-                                : "Change role"
+                                : undefined
                             }
-                            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold whitespace-nowrap text-gray-700 transition hover:border-[#8a1538]/50 hover:text-[#8a1538] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-gray-200 disabled:hover:text-gray-700"
                           >
-                            <FiEdit2 className="size-3.5" /> Change role
-                          </button>
+                            Change role
+                          </Button>
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
-              </table>
-              {!visibleMembers.length ? (
-                <p className="px-4 py-10 text-center text-sm text-gray-400">
-                  No members match your search.
-                </p>
-              ) : null}
+              </AdminTable>
+            </AdminTableWrap>
+          ) : (
+            <div className="rounded-lg border border-line bg-surface">
+              <EmptyState
+                title="No members match"
+                message="Try another name, email, phone number or role."
+              />
             </div>
-          </div>
-        ) : (
-          <NoCartItemFound />
-        )
+          )}
+        </>
       ) : (
-        <SpinnerLoader />
+        <div className="rounded-lg border border-line bg-surface">
+          <EmptyState title="No admins found" />
+        </div>
       )}
       <Modal showModal={showModal} setShowModal={setShowModal}>
         <MakeNewAdminModal

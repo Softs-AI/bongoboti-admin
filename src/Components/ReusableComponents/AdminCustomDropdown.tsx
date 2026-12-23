@@ -45,7 +45,7 @@ const AdminCustomDropdown = ({
       {label ? (
         <label htmlFor={name} className={fieldLabelClass}>
           {label}
-          {isRequired ? <span className="text-rose-500">*</span> : null}
+          {isRequired ? <span className="text-red-600">*</span> : null}
         </label>
       ) : null}
 
@@ -54,8 +54,8 @@ const AdminCustomDropdown = ({
           id={name}
           className={getFieldClass(
             showError,
-            `cursor-pointer appearance-none py-2 pr-9 pl-3 ${
-              value ? "" : "text-gray-400"
+            `cursor-pointer appearance-none pr-9 pl-3 ${
+              value ? "" : "text-gray-500"
             }`
           )}
           name={name}
@@ -63,6 +63,11 @@ const AdminCustomDropdown = ({
           onBlur={handleBlur}
           value={value}
           disabled={disabled}
+          aria-required={isRequired || undefined}
+          aria-invalid={showError || undefined}
+          aria-describedby={
+            showError || helperText ? `${name}-message` : undefined
+          }
         >
           <option value="" disabled label={placeHolder} />
           {options?.map((option: Option) => (
@@ -70,21 +75,26 @@ const AdminCustomDropdown = ({
               key={option.value}
               value={option.value}
               label={option.label}
-              className="text-gray-800"
+              className="text-gray-900"
             />
           ))}
         </select>
 
-        <FiChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-400" />
+        <FiChevronDown
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-400"
+        />
       </div>
 
       {showError ? (
-        <p className={fieldErrorClass}>
-          <FiAlertCircle className="mt-px shrink-0" />
+        <p id={`${name}-message`} className={fieldErrorClass}>
+          <FiAlertCircle aria-hidden className="mt-0.5 shrink-0" />
           {error}
         </p>
       ) : helperText ? (
-        <p className={fieldHelperClass}>{helperText}</p>
+        <p id={`${name}-message`} className={fieldHelperClass}>
+          {helperText}
+        </p>
       ) : null}
     </div>
   );

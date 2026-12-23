@@ -2,6 +2,7 @@ import { exportMetaCatalogCsvApi } from "@/services/metaCatalogServices";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { FiDownload } from "react-icons/fi";
+import { Button } from "../ui";
 
 /**
  * Downloads every product as a CSV in Meta's catalogue data-feed format
@@ -39,19 +40,17 @@ const ExportMetaCatalogueButton = ({ className }: { className?: string }) => {
   };
 
   return (
-    <button
-      type="button"
+    <Button
       onClick={handleExport}
-      disabled={isExporting}
+      loading={isExporting}
+      icon={<FiDownload aria-hidden />}
       title="Download all products as a Meta (Facebook) catalogue CSV"
-      className={
-        className ??
-        "inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-      }
+      className={className}
     >
-      <FiDownload className="h-3 w-3" />
-      {isExporting ? "Exporting..." : "Meta Catalogue"}
-    </button>
+      <span className="max-sm:sr-only">
+        {isExporting ? "Exporting..." : "Meta catalogue"}
+      </span>
+    </Button>
   );
 };
 

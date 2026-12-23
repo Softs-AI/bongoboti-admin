@@ -1,3 +1,4 @@
+import type { Tone } from "@/Components/ui";
 import {
   NOTIFICATIONS_KEY,
   NotificationSeverity,
@@ -11,25 +12,25 @@ export const NOTIFICATION_ROLES = ["super-admin", "admin"];
 
 export const SEVERITY_STYLES: Record<
   NotificationSeverity,
-  { label: string; badge: string; dot: string; iconWrap: string }
+  { label: string; badge: Tone; dot: string; iconWrap: string }
 > = {
   critical: {
     label: "Critical",
-    badge: "bg-red-50 text-red-700 ring-red-200",
+    badge: "danger",
     dot: "bg-red-500",
-    iconWrap: "bg-red-50 text-red-600",
+    iconWrap: "text-red-600",
   },
   warning: {
     label: "Warning",
-    badge: "bg-amber-50 text-amber-700 ring-amber-200",
+    badge: "warning",
     dot: "bg-amber-500",
-    iconWrap: "bg-amber-50 text-amber-600",
+    iconWrap: "text-amber-600",
   },
   info: {
     label: "Info",
-    badge: "bg-sky-50 text-sky-700 ring-sky-200",
-    dot: "bg-sky-500",
-    iconWrap: "bg-sky-50 text-sky-600",
+    badge: "info",
+    dot: "bg-blue-500",
+    iconWrap: "text-blue-600",
   },
 };
 

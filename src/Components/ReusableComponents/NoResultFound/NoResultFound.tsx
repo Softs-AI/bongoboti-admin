@@ -1,50 +1,27 @@
-export const NoWishlistFound = () => {
-  return (
-    <div
-      className="flex items-center justify-center flex-col"
-      style={{ minHeight: "60vh" }}
-    >
-      <img
-        height={100}
-        width={100}
-        src="https://behalacollege.in/display_board/assets/images/empty-wishlist.png"
-        alt=" wishlist"
-        className="h-[350px] md:h-[400px] w-3/4"
-      />
-    </div>
-  );
-};
-export const NoCartItemFound = () => {
-  return (
-    <div
-      className="flex items-center justify-center flex-col"
-      style={{ minHeight: "60vh" }}
-    >
-      <img
-        height={100}
-        width={100}
-        src="https://cdni.iconscout.com/illustration/premium/thumb/empty-cart-2130356-1800917.png"
-        alt="cart"
-        className="h-[350px] md:h-[400px] w-3/4"
-      />
-    </div>
-  );
-};
+import { EmptyState } from "@/Components/ui";
+import { FiHeart, FiInbox, FiPackage } from "react-icons/fi";
 
-export const NoProductsFound = () => {
-  return (
-    <div
-      className="flex items-center justify-center flex-col"
-      style={{ minHeight: "60vh" }}
-    >
-      <img
-        height={100}
-        width={100}
-        src="https://cdni.iconscout.com/illustration/premium/thumb/product-is-empty-8044861-6430770.png?f=webp"
-        alt=""
-        className="h-[350px] md:h-[400px] w-3/4"
-      />
-      <p>No Products Found</p>
-    </div>
-  );
-};
+export const NoWishlistFound = () => (
+  <EmptyState
+    icon={<FiHeart />}
+    title="Wishlist is empty"
+    message="Nothing has been saved here yet."
+  />
+);
+
+/** Generic "nothing in this list" state used by orders, users and admins. */
+export const NoCartItemFound = () => (
+  <EmptyState
+    icon={<FiInbox />}
+    title="Nothing to show"
+    message="No records match this view. Try another filter or date."
+  />
+);
+
+export const NoProductsFound = () => (
+  <EmptyState
+    icon={<FiPackage />}
+    title="No products found"
+    message="Try another search or clear the filters."
+  />
+);

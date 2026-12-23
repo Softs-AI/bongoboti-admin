@@ -1,4 +1,14 @@
-import { NoCartItemFound } from "@/Components/ReusableComponents/NoResultFound/NoResultFound";
+import {
+  AdminListFooter,
+  adminTableWrapClass,
+} from "@/Components/ReusableComponents/AdminTable/AdminTable";
+import {
+  Button,
+  buttonClass,
+  EmptyState,
+  ErrorState,
+  TableSkeleton,
+} from "@/Components/ui";
 import { orderStatusList } from "@/Components/utils/filterOptionData";
 import { ROUTES } from "@/Routes";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
@@ -8,13 +18,28 @@ import {
 } from "@/services/adminOrdersServices";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import ProductsListSkeleton from "../ReusableComponents/Loaders/ProductListSkeleton";
+import { FiInbox, FiPlus } from "react-icons/fi";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Modal from "../ReusableComponents/Modal/Modal";
-import CustomPagination from "../ReusableComponents/PaginationComponent/CustomPagination";
 import OrdersFilterBar from "./OrdersFilterBar";
 import OrderSummaryStrip from "./OrderSummaryStrip";
 import SingleOrderRow from "./SingleOrderRowComponents/SingleOrderRow";
+
+const BusyNotice = ({ text }: { text: string }) => (
+  <div
+    role="status"
+    className="flex items-center gap-3 rounded-2xl bg-surface p-6 text-sm text-gray-700 shadow-dialog"
+  >
+    <span
+      aria-hidden
+      className="size-5 animate-spin rounded-full border-2 border-brand-600 border-t-transparent"
+    />
+    {text}
+  </div>
+);
+
+const headCell =
+  "sticky top-0 z-10 border-b border-line bg-gray-50 px-3 py-2 text-left text-xs font-medium whitespace-nowrap text-gray-500";
 
 const OrdersList = () => {
   // const { userDetails }: ContextDataType = useContext(DataContext);
@@ -63,6 +88,7 @@ const OrdersList = () => {
   const {
     data: orders,
     isLoading,
+    isError,
     refetch,
   } = useQuery(getKey(), api, {
     refetchOnWindowFocus: true,
@@ -161,173 +187,128 @@ const OrdersList = () => {
     window.open(url);
   }; */
 
-  return (
-    // Fills the layout's content area exactly; only the table body scrolls,
-    // so the page itself never gets a vertical scrollbar.
-    <div className="flex h-full min-h-0 flex-col pb-1">
-      <div className="shrink-0">
-      <OrdersFilterBar
-        values={{
-          phoneNumber,
-          name,
-          orderId,
-          orderStatus,
-          createdFrom,
-          customerSource,
-        }}
-        statusOptions={orderStatusList}
-        createdFromOptions={summary?.createdFromOptions}
-        customerSourceOptions={summary?.customerSourceOptions}
-        totalCount={orders?.totalCount}
-        onChange={(key, value) => handleFilter(value, key)}
-        onClear={() => navigate(ROUTES.ORDERS.HOME)}
-      />
+  const hasFilters = Boolean(
+    phoneNumber ||
+      name ||
+      orderId ||
+      orderStatus ||
+      createdFrom ||
+      customerSource,
+  );
 
-      <OrderSummaryStrip
-        summary={summary}
-        activeStatus={orderStatus}
-        onSelect={(status) => handleFilter(status, "orderStatus")}
-      />
+  return (
+    // Fills the content area so only the table scrolls; below lg the page does.
+    <div className="flex h-full min-h-0 flex-col max-lg:h-auto">
+      <div className="shrink-0">
+        <OrdersFilterBar
+          values={{
+            phoneNumber,
+            name,
+            orderId,
+            orderStatus,
+            createdFrom,
+            customerSource,
+          }}
+          statusOptions={orderStatusList}
+          createdFromOptions={summary?.createdFromOptions}
+          customerSourceOptions={summary?.customerSourceOptions}
+          totalCount={orders?.totalCount}
+          onChange={(key, value) => handleFilter(value, key)}
+          onClear={() => navigate(ROUTES.ORDERS.HOME)}
+          headerActions={
+            <Link
+              to={ROUTES.ORDERS.ADD_NEW}
+              className={buttonClass("primary")}
+            >
+              <FiPlus aria-hidden /> Add order
+            </Link>
+          }
+        />
+
+        <OrderSummaryStrip
+          summary={summary}
+          activeStatus={orderStatus}
+          onSelect={(status) => handleFilter(status, "orderStatus")}
+        />
       </div>
 
-      {!isLoading ? (
-        <div className="min-h-[320px] flex-1 overflow-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
-          {orders?.results?.length ? (
-            <table className="relative w-full border-separate border-spacing-0">
-              <thead>
-                <tr>
-                  {/* <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    <input
-                      type="checkbox"
-                      checked={
-                        selectedOrders?.length === orders?.results?.length
-                      }
-                      onClick={() => handleSelectOrUnselectAll()}
-                    />
-                  </th> */}
-                  <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    #
-                  </th>
-                  <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    Order Details
-                  </th>
-                  {/* <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    Date
-                  </th> */}
-                  <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    Customer & history
-                  </th>
-                  {/* <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    Items(Q)
-                  </th> */}
-                  <th className="hidden xl:table-cell sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    Notes
-                  </th>
-                  <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    Payment
-                  </th>
-                  {/* <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    Payment Details
-                  </th> */}
-                  {/* {userDetails?.role !== "biller" ? (
-                    <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                      TP
-                    </th>
-                  ) : (
-                    ""
-                  )} */}
-                  <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    POS & Tracking
-                  </th>
-                  <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-center text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    Status & Source
-                  </th>
-                  {/* <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-left text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    Tracking
-                  </th> */}
-                  <th className="sticky top-0 z-10 border-b border-[#8a1538]/20 bg-[#f7e9ed] px-2 py-2.5 text-center text-[10px] font-bold tracking-wider whitespace-nowrap text-[#6b1030] uppercase">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders?.results?.map(
-                  (order: AdminSingleOrderDetails, index) => (
-                    <SingleOrderRow
-                      key={order._id}
-                      order={order}
-                      index={index}
-                      selectedOrders={selectedOrders}
-                      handleSelectOrUnSelect={handleSelectOrUnSelect}
-                      recentClick={recentClick}
-                      setRecentClick={setRecentClick}
-                      refetch={refetch}
-                    />
-                  ),
-                )}
+      <div className={`@container ${adminTableWrapClass}`}>
+        {isLoading ? (
+          <TableSkeleton />
+        ) : isError ? (
+          <ErrorState
+            message="Orders could not be loaded."
+            onRetry={() => refetch()}
+          />
+        ) : orders?.results?.length ? (
+          <table className="relative block w-full border-separate border-spacing-0 @4xl:table @4xl:table-fixed">
+            <thead className="hidden @4xl:table-header-group">
+              <tr>
+                <th className={`${headCell} w-[18%] pl-4`}>Order</th>
+                <th className={`${headCell} w-[27%]`}>Customer</th>
+                <th className={`${headCell} w-[8%]`}>Items</th>
+                <th className={`${headCell} w-[11%] text-right`}>Total (৳)</th>
+                <th className={`${headCell} w-[14%]`}>Courier and POS</th>
+                <th className={`${headCell} w-[17%]`}>Status and source</th>
+                <th className={headCell}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            {orders?.results?.map((order: AdminSingleOrderDetails, index) => (
+              <tbody
+                key={order._id}
+                className="group/order block border-b border-line last:border-b-0 @4xl:table-row-group @4xl:[&:not(:last-child)>tr:last-child>td]:border-b @4xl:[&>tr:last-child>td]:border-line"
+              >
+                <SingleOrderRow
+                  order={order}
+                  index={index}
+                  selectedOrders={selectedOrders}
+                  handleSelectOrUnSelect={handleSelectOrUnSelect}
+                  recentClick={recentClick}
+                  setRecentClick={setRecentClick}
+                  refetch={refetch}
+                />
               </tbody>
-            </table>
-          ) : (
-            <NoCartItemFound />
-          )}
-        </div>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <ProductsListSkeleton />
-        </div>
-      )}
-      <div className="grid w-full shrink-0 grid-cols-12 items-center pt-1">
-        <div className="col-span-5">
-          {orders?.totalCount ? (
-            <span className="text-xs">
-              Showing {(Number(page) - 1) * 20 + 1}-
-              {Number(page) * 20 < orders?.totalCount
-                ? Number(page) * 20
-                : orders?.totalCount}{" "}
-              out of {orders?.totalCount}
-            </span>
-          ) : (
-            ""
-          )}
-        </div>
-        <div className="col-span-7">
-          <CustomPagination
-            currentPage={Number(page)}
-            totalPages={Number(orders?.totalPage) ?? 1}
-            handlePageChange={(page: number) =>
-              handleFilter(page.toString(), "page")
+            ))}
+          </table>
+        ) : (
+          <EmptyState
+            icon={<FiInbox />}
+            title={hasFilters ? "No orders match these filters" : "No orders yet"}
+            message={
+              hasFilters
+                ? "Remove a filter or search for something else."
+                : "New orders from the storefront appear here."
+            }
+            action={
+              hasFilters ? (
+                <Button onClick={() => navigate(ROUTES.ORDERS.HOME)}>
+                  Clear filters
+                </Button>
+              ) : undefined
             }
           />
-        </div>
+        )}
       </div>
+
+      <AdminListFooter
+        totalCount={orders?.totalCount ?? 0}
+        page={Number(page)}
+        pageSize={20}
+        totalPages={Number(orders?.totalPage) || 1}
+        onPageChange={(page: number) => handleFilter(page.toString(), "page")}
+        emptyLabel="No orders"
+      />
+
       <Modal
         showModal={isSyncingWithPathao}
         setShowModal={setIsSyncingWithPathao}
       >
-        <div>
-          <div
-            className="flex items-center justify-center"
-            style={{ height: "40vh" }}
-          >
-            <div className="h-20 w-20 animate-spin rounded-full border-t-4 border-blue-500"></div>
-          </div>
-          <h2 className="text-2xl font-bold text-red-600">
-            Please wait Updating Order status...
-          </h2>
-        </div>
+        <BusyNotice text="Updating order statuses. Please wait." />
       </Modal>
       <Modal showModal={isPdfGenerating} setShowModal={setIsPdfGenerating}>
-        <div>
-          <div
-            className="flex items-center justify-center"
-            style={{ height: "40vh" }}
-          >
-            <div className="h-20 w-20 animate-spin rounded-full border-t-4 border-blue-500"></div>
-          </div>
-          <h2 className="text-2xl font-bold text-red-600">
-            Please wait generating PDF...
-          </h2>
-        </div>
+        <BusyNotice text="Preparing the PDF. Please wait." />
       </Modal>
     </div>
   );

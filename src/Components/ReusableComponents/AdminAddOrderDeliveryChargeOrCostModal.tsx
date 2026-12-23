@@ -6,6 +6,8 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import AdminFormModal, { FormActions, FormField } from "./AdminFormModal";
+import { getFieldClass } from "./formFieldStyles";
 
 interface Props {
   handleClose: () => void;
@@ -22,7 +24,10 @@ const AdminAddOrderDeliveryChargeOrCostModal = ({
   const [deliveryCost, setDeliveryCost] = useState<number>(0);
 
   const { api: updateOrderDeliveryCostApi } = adminAddOrderDeliveryCostApi();
-  const { mutateAsync: updateOrderDeliveryCostMutateAsync } = useMutation(
+  const {
+    mutateAsync: updateOrderDeliveryCostMutateAsync,
+    isLoading: isSavingCost,
+  } = useMutation(
     updateOrderDeliveryCostApi,
     {
       onSuccess: () => {
@@ -34,7 +39,10 @@ const AdminAddOrderDeliveryChargeOrCostModal = ({
 
   const { api: updateOrderDeliveryChargeApi } =
     adminAddOrderDeliveryChargeApi();
-  const { mutateAsync: updateOrderDeliveryChargeMutateAsync } = useMutation(
+  const {
+    mutateAsync: updateOrderDeliveryChargeMutateAsync,
+    isLoading: isSavingCharge,
+  } = useMutation(
     updateOrderDeliveryChargeApi,
     {
       onSuccess: () => {
@@ -92,12 +100,27 @@ const AdminAddOrderDeliveryChargeOrCostModal = ({
     }
   }, [orderDetails]);
   return (
-    <div className="flex w-full items-center justify-center">
-      <div className="flex w-full flex-col items-center justify-center gap-4 rounded-lg bg-white p-4">
-        <p className="text-center text-xl font-bold">Delivery {type}</p>
+    <AdminFormModal
+      title={`Update delivery ${type}`}
+      subtitle={
+        orderDetails?.orderId ? `Order ${orderDetails.orderId}` : undefined
+      }
+      maxWidth="max-w-sm"
+      onClose={handleClose}
+      footer={
+        <FormActions
+          onCancel={handleClose}
+          onSave={handleUpdateOrderTrackingId}
+          isSaving={isSavingCost || isSavingCharge}
+          saveLabel="Update"
+        />
+      }
+    >
+      <FormField label={`Delivery ${type} (৳)`} required>
         <input
+          autoFocus
           type="number"
-          className=" w-full rounded-lg bg-slate-200 p-2"
+          className={getFieldClass(false, "px-3")}
           onChange={(e) => setDeliveryCost(Number(e.target.value))}
           value={deliveryCost}
           required
@@ -107,24 +130,8 @@ const AdminAddOrderDeliveryChargeOrCostModal = ({
             }
           }}
         />
-        <div className="flex gap-4">
-          <button
-            className="w-[150px] rounded-lg bg-red-600 p-2 text-white"
-            onClick={() => {
-              handleClose();
-            }}
-          >
-            Close
-          </button>
-          <button
-            className="bg-primary w-[150px] rounded-lg p-2 text-white"
-            onClick={() => handleUpdateOrderTrackingId()}
-          >
-            Update
-          </button>
-        </div>
-      </div>
-    </div>
+      </FormField>
+    </AdminFormModal>
   );
 };
 

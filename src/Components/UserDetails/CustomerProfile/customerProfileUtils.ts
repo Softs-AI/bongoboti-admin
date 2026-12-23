@@ -1,3 +1,4 @@
+import { Tone } from "@/Components/ui";
 import { AWS_IMAGE_URL } from "@/environment/environment";
 
 export const imageUrl = (key?: string) =>
@@ -13,7 +14,7 @@ export const formatDate = (value?: string | null) =>
         month: "short",
         year: "numeric",
       }).format(new Date(value))
-    : "—";
+    : "–";
 
 export const formatDateTime = (value?: string | null) =>
   value
@@ -24,10 +25,10 @@ export const formatDateTime = (value?: string | null) =>
         hour: "2-digit",
         minute: "2-digit",
       }).format(new Date(value))
-    : "—";
+    : "–";
 
 export const timeAgo = (value?: string | null) => {
-  if (!value) return "—";
+  if (!value) return "–";
   const diff = Date.now() - new Date(value).getTime();
   const day = 86_400_000;
   if (diff < 60_000) return "just now";
@@ -71,9 +72,9 @@ export const orderBucket = (status: string): Exclude<OrderBucket, "all"> =>
 export const statusColor = (status: string) => {
   const bucket = orderBucket(status);
   if (bucket === "delivered") return "bg-emerald-500";
-  if (bucket === "lost") return "bg-rose-500";
-  if (status === "Pending") return "bg-amber-400";
-  return "bg-sky-500";
+  if (bucket === "lost") return "bg-red-500";
+  if (status === "Pending") return "bg-amber-500";
+  return "bg-blue-500";
 };
 
 /** How the shop should treat this customer, from their record. */
@@ -82,16 +83,27 @@ export const customerSegment = (stats: {
   deliveredOrders: number;
   lostOrders: number;
   daysSinceLastOrder: number | null;
-}) => {
+}): { label: string; tone: Tone } => {
   if (stats.lostOrders > stats.deliveredOrders && stats.lostOrders >= 2)
-    return { label: "Risky", tone: "bg-rose-50 text-rose-700 ring-rose-200" };
+    return { label: "Risky", tone: "danger" };
   if (!stats.totalOrders)
-    return { label: "No orders yet", tone: "bg-slate-100 text-slate-600 ring-slate-200" };
+    return { label: "No orders yet", tone: "neutral" };
   if (stats.deliveredOrders >= 5)
-    return { label: "Loyal", tone: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
+    return { label: "Loyal", tone: "success" };
   if (stats.deliveredOrders >= 2)
-    return { label: "Repeat", tone: "bg-sky-50 text-sky-700 ring-sky-200" };
+    return { label: "Repeat", tone: "info" };
   if (stats.daysSinceLastOrder !== null && stats.daysSinceLastOrder > 90)
-    return { label: "Dormant", tone: "bg-amber-50 text-amber-700 ring-amber-200" };
-  return { label: "New", tone: "bg-violet-50 text-violet-700 ring-violet-200" };
+    return { label: "Dormant", tone: "warning" };
+  return { label: "New", tone: "neutral" };
+};
+
+/** userIpAddress is stored either as a plain IP or as {"at","value"} JSON. */
+export const parseIp = (raw?: string) => {
+  if (!raw) return "";
+  try {
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.value === "string" ? parsed.value : raw;
+  } catch {
+    return raw;
+  }
 };

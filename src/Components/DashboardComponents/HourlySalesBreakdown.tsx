@@ -1,7 +1,15 @@
+import { Panel, Segmented } from "@/Components/ui";
 import { DailyOrderSummeryData } from "@/Types/dashboardTypes";
-import type { ApexOptions } from "apexcharts";
-import { useMemo, useState } from "react";
-import ReactApexChart from "react-apexcharts";
+import { ReactNode, useState } from "react";
+import { axisChartOptions } from "../ReusableComponents/Graphs/chartOptions";
+import ChartFigure from "../ReusableComponents/Graphs/ChartFigure";
+import {
+  formatCompact,
+  formatDayLabel,
+  formatNumber,
+  formatTaka,
+} from "../ReusableComponents/ReportsUI/reportFormatters";
+import ChangeLine from "../ReusableComponents/SellSummeryComponents/ChangeLine";
 
 const HourlySalesBreakdown = ({
   dailyOrderSummeryData,
@@ -9,9 +17,9 @@ const HourlySalesBreakdown = ({
   dailyOrderSummeryData: DailyOrderSummeryData;
 }) => {
   const selectedDateLabel =
-    dailyOrderSummeryData?.selectedDate?.date ?? "Today (selected)";
+    formatDayLabel(dailyOrderSummeryData?.selectedDate?.date) || "Selected day";
   const previousDateLabel =
-    dailyOrderSummeryData?.previousDate?.date ?? "Yesterday (previous)";
+    formatDayLabel(dailyOrderSummeryData?.previousDate?.date) || "Previous day";
 
   const formatHourRange = (hour: number) => {
     const to12Hour = (h: number) => {
@@ -23,14 +31,14 @@ const HourlySalesBreakdown = ({
     const start = to12Hour(hour);
     const end = to12Hour((hour + 1) % 24);
 
-    return `${start.hour12}${start.period}-${end.hour12}${end.period}`;
+    return `${start.hour12} ${start.period} – ${end.hour12} ${end.period}`;
   };
 
-  /** "2PM" — the axis reads better with a single hour than a range. */
+  /** "2 PM" — the axis reads better with a single hour than a range. */
   const formatHour = (hour: number) => {
     const period = hour < 12 ? "AM" : "PM";
     const hour12 = hour % 12 === 0 ? 12 : hour % 12;
-    return `${hour12}${period}`;
+    return `${hour12} ${period}`;
   };
 
   // Always show graph from 12AM → 11PM
@@ -126,8 +134,6 @@ const HourlySalesBreakdown = ({
     .slice(0, currentHour + 1)
     .reduce((sum, value) => sum + value, 0);
 
-  const comparisonDiff = todayTillCurrentHour - yesterdayTillCurrentHour;
-
   // Order Amount
   const todayAmountTillCurrentHour = todayAmountSeriesData
     .slice(0, currentHour + 1)
@@ -136,9 +142,6 @@ const HourlySalesBreakdown = ({
   const yesterdayAmountTillCurrentHour = yesterdayAmountSeriesData
     .slice(0, currentHour + 1)
     .reduce((sum, value) => sum + value, 0);
-
-  const amountComparisonDiff =
-    todayAmountTillCurrentHour - yesterdayAmountTillCurrentHour;
 
   /*
   =========================================
@@ -155,17 +158,8 @@ const HourlySalesBreakdown = ({
     ? yesterdayAmountSeriesData
     : yesterdaySeriesData;
 
-  const peak = useMemo(() => {
-    let index = 0;
-    let value = 0;
-    todayValues.forEach((entry: number, hour: number) => {
-      if (entry > value) {
-        value = entry;
-        index = hour;
-      }
-    });
-    return { hour: index, value };
-  }, [todayValues]);
+  const peakValue = Math.max(...todayValues);
+  const peakHour = todayValues.indexOf(peakValue);
 
   const todayTotal = todayValues.reduce(
     (sum: number, value: number) => sum + value,
@@ -180,207 +174,137 @@ const HourlySalesBreakdown = ({
     dailyOrderSummeryData?.selectedDate?.hourlyBreakdown ?? []
   ).reduce((sum, h) => sum + Number(h.cancelledSales ?? 0), 0);
 
-  const formatValue = (value: number) =>
-    isSales ? `৳${Math.round(value).toLocaleString()}` : `${value}`;
+  const formatValue = isSales ? formatTaka : formatNumber;
+  const hasOrders = todayTotal > 0 || previousTotal > 0;
 
-  const series = [
-    {
-      name: selectedDateLabel,
-      type: "column",
-      data: todayValues,
-    },
-    {
-      name: previousDateLabel,
-      type: "line",
-      data: previousValues,
-    },
-  ];
-
-  const options: ApexOptions = {
-    chart: {
-      type: "line",
-      toolbar: { show: false },
-      fontFamily: "inherit",
-      zoom: { enabled: false },
-    },
-    plotOptions: {
-      bar: {
-        horizontal: false,
-        columnWidth: "45%",
-        borderRadius: 3,
-      },
-    },
-    dataLabels: { enabled: false },
-    stroke: {
-      width: [0, 3],
-      curve: "smooth",
-    },
-    markers: { size: 0, hover: { size: 4 } },
-    xaxis: {
-      categories: hours.map((hour) => formatHour(hour)),
-      tickPlacement: "on",
-      axisBorder: { show: false },
-      axisTicks: { show: false },
-      labels: { style: { colors: "#9ca3af", fontSize: "10px" } },
-    },
-    yaxis: {
-      labels: {
-        style: { colors: "#9ca3af", fontSize: "10px" },
-        formatter: (value) =>
-          isSales ? `${Math.round(value / 1000)}k` : `${Math.round(value)}`,
-      },
-    },
-    legend: {
-      position: "top",
-      horizontalAlign: "right",
-      markers: { size: 5 },
-      fontSize: "11px",
-    },
-    tooltip: {
-      shared: true,
-      intersect: false,
-      y: {
-        formatter: (value) =>
-          isSales
-            ? `৳${Math.round(value ?? 0).toLocaleString()}`
-            : `${value ?? 0} orders`,
-      },
-    },
-    colors: ["#3B82F6", "#F59E0B"],
-    grid: {
-      borderColor: "#f1f5f9",
-      strokeDashArray: 4,
-    },
-  };
+  const options = axisChartOptions({
+    categories: hours.map((hour) => formatHour(hour)),
+    tickAmount: 8,
+    formatAxis: (value) =>
+      isSales
+        ? `৳${formatCompact(value)}`
+        : Number.isInteger(value)
+          ? formatNumber(value)
+          : "",
+    formatValue: (value) =>
+      isSales
+        ? formatTaka(value)
+        : `${formatNumber(value)} ${value === 1 ? "order" : "orders"}`,
+  });
 
   return (
-    <div className="mt-3 overflow-hidden rounded-xl border border-sky-100 bg-white shadow-sm">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 bg-sky-50/70 px-4 py-3">
-        <div>
-          <h2 className="text-sm font-bold text-gray-900">
-            Hourly order comparison
-          </h2>
-          <p className="mt-0.5 text-[11px] text-gray-500">
-            {selectedDateLabel} against {previousDateLabel}
+    <Panel
+      title="Hour by hour"
+      description={`${selectedDateLabel} against ${previousDateLabel}`}
+      actions={
+        <Segmented
+          label="Chart figure"
+          value={metric}
+          onChange={setMetric}
+          options={[
+            { value: "orders", label: "Orders" },
+            { value: "sales", label: "Sales" },
+          ]}
+        />
+      }
+      flush
+    >
+      {hasOrders ? (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 pt-4">
+          <p className="text-xl font-semibold text-gray-900 tabular-nums">
+            {formatValue(
+              isSales ? todayAmountTillCurrentHour : todayTillCurrentHour,
+            )}
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* how the day is tracking against the same point yesterday */}
-          <span
-            title={
-              isViewingToday
-                ? `${selectedDateLabel} vs ${previousDateLabel}, both up to ${formatHourRange(currentHour)}`
-                : `${selectedDateLabel} vs ${previousDateLabel}, whole day`
+          <ChangeLine
+            current={isSales ? todayAmountTillCurrentHour : todayTillCurrentHour}
+            previous={
+              isSales
+                ? yesterdayAmountTillCurrentHour
+                : yesterdayTillCurrentHour
             }
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-              (isSales ? amountComparisonDiff : comparisonDiff) >= 0
-                ? "bg-emerald-50 text-emerald-700"
-                : "bg-rose-50 text-rose-700"
-            }`}
-          >
-            {(isSales ? amountComparisonDiff : comparisonDiff) >= 0 ? "+" : "-"}
-            {formatValue(Math.abs(isSales ? amountComparisonDiff : comparisonDiff))}
-            <span className="font-medium opacity-70">
-              {isViewingToday ? `vs same time ${previousDateLabel}` : `vs ${previousDateLabel}`}
-            </span>
-          </span>
-
-          {/* segmented metric switch */}
-          <div className="flex items-center rounded-lg bg-white p-0.5 shadow-sm ring-1 ring-sky-100">
-            {(["orders", "sales"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setMetric(option)}
-                className={`cursor-pointer rounded-md px-3 py-1 text-[11px] font-semibold capitalize transition ${
-                  metric === option
-                    ? "bg-sky-500 text-white shadow-sm"
-                    : "text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
+            format={formatValue}
+            suffix={
+              isViewingToday
+                ? `vs ${previousDateLabel} up to the same hour`
+                : `vs ${previousDateLabel}`
+            }
+          />
         </div>
-      </header>
+      ) : null}
 
-      <div className="px-2 pt-2">
-        <ReactApexChart
-          options={options}
-          series={series}
+      <div className={hasOrders ? "px-2 pt-2" : "py-12"}>
+        <ChartFigure
+          label={`${isSales ? "Sales" : "Orders"} per hour, ${selectedDateLabel} against ${previousDateLabel}`}
           type="line"
-          height={300}
+          height={280}
+          series={[
+            { name: selectedDateLabel, type: "column", data: todayValues },
+            { name: previousDateLabel, type: "line", data: previousValues },
+          ]}
+          options={{
+            ...options,
+            plotOptions: { bar: { columnWidth: "55%", borderRadius: 2 } },
+            stroke: { width: [0, 2], curve: "straight" },
+            markers: { size: 0, hover: { size: 4 } },
+            yaxis: { ...options.yaxis, min: 0, forceNiceScale: true },
+          }}
+          emptyMessage={`No orders on ${selectedDateLabel} or ${previousDateLabel}.`}
         />
       </div>
 
-      {/* peak + comparison strip */}
-      <div className="grid grid-cols-2 gap-px border-t border-sky-100 bg-sky-100 md:grid-cols-4">
-        <PeakStat label="Peak hour" value={formatHourRange(peak.hour)} />
-        <PeakStat label="At peak" value={formatValue(peak.value)} />
-        <PeakStat
-          label="By peak hour"
-          value={
-            <>
-              {formatValue(
-                todayValues
-                  .slice(0, peak.hour + 1)
-                  .reduce((sum: number, value: number) => sum + value, 0)
-              )}
-              <span className="ml-1 text-[11px] font-normal text-gray-400">
-                of {formatValue(todayTotal)}
-              </span>
-            </>
-          }
-        />
-        <PeakStat
-          label={`Whole day vs ${previousDateLabel}`}
-          value={
-            <>
-              {formatValue(todayTotal)}
-              <span className="ml-1 text-[11px] font-normal text-gray-400">
-                vs {formatValue(previousTotal)}
-              </span>
-              <span
-                className={`ml-1.5 text-[11px] font-semibold ${
-                  todayTotal - previousTotal >= 0 ? "text-emerald-600" : "text-rose-600"
-                }`}
-              >
-                {todayTotal - previousTotal >= 0 ? "+" : "-"}
-                {formatValue(Math.abs(todayTotal - previousTotal))}
-                {previousTotal > 0
-                  ? ` (${todayTotal - previousTotal >= 0 ? "+" : ""}${Math.round(((todayTotal - previousTotal) / previousTotal) * 100)}%)`
-                  : ""}
-              </span>
-            </>
-          }
-          hint={
-            isSales && todayCancelled > 0
-              ? `incl. ${formatValue(todayCancelled)} cancelled`
-              : undefined
-          }
-        />
-      </div>
-    </div>
+      {hasOrders ? (
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line px-4 py-3 lg:grid-cols-4">
+          <HourStat label="Peak hour">
+            {peakValue ? formatHourRange(peakHour) : "–"}
+          </HourStat>
+          <HourStat label="In the peak hour">{formatValue(peakValue)}</HourStat>
+          <HourStat label="By the end of it">
+            {formatValue(
+              todayValues
+                .slice(0, peakHour + 1)
+                .reduce((sum, value) => sum + value, 0),
+            )}
+            <span className="ml-1 font-normal text-gray-500">
+              of {formatValue(todayTotal)}
+            </span>
+          </HourStat>
+          <HourStat label="Whole day">
+            {formatValue(todayTotal)}
+            <span className="ml-1 font-normal text-gray-500">
+              vs {formatValue(previousTotal)}
+            </span>
+            {isViewingToday ? (
+              <ChangeLine
+                current={todayTotal}
+                previous={previousTotal}
+                format={formatValue}
+              />
+            ) : null}
+            {isSales && todayCancelled > 0 ? (
+              <p className="text-xs font-normal text-gray-500">
+                Includes {formatValue(todayCancelled)} cancelled
+              </p>
+            ) : null}
+          </HourStat>
+        </dl>
+      ) : null}
+    </Panel>
   );
 };
 
-const PeakStat = ({
+const HourStat = ({
   label,
-  value,
-  hint,
+  children,
 }: {
   label: string;
-  value: React.ReactNode;
-  hint?: string;
+  children: ReactNode;
 }) => (
-  <div className="bg-sky-50/40 px-4 py-3">
-    <p className="text-[10px] font-semibold tracking-wide text-sky-700/70 uppercase">
-      {label}
-    </p>
-    <p className="mt-0.5 text-sm font-bold text-gray-900">{value}</p>
-    {hint ? <p className="mt-0.5 text-[10px] text-gray-400">{hint}</p> : null}
+  <div className="min-w-0">
+    <dt className="text-xs text-gray-500">{label}</dt>
+    <dd className="mt-0.5 text-sm font-medium text-gray-900 tabular-nums">
+      {children}
+    </dd>
   </div>
 );
 

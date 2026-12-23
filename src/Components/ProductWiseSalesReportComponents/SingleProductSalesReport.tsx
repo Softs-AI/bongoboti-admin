@@ -1,22 +1,28 @@
+import { ErrorState, PageHeader, Panel, StatStrip } from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import { getSingleProductSalesSummeryApi } from "@/services/dashboardServices";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { BiArrowBack, BiPackage, BiTrendingUp } from "react-icons/bi";
-import { BsBoxSeam, BsTag } from "react-icons/bs";
 import { useLocation, useNavigate } from "react-router-dom";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
+import ReportEmptyState from "../ReusableComponents/ReportsUI/ReportEmptyState";
+import {
+  formatNumber,
+  formatTaka,
+  parseInputValue,
+} from "../ReusableComponents/ReportsUI/reportFormatters";
+import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
+import {
+  reportRowClass,
+  reportTdClass,
+  reportThClass,
+} from "../ReusableComponents/ReportsUI/reportStyles";
 import SalesSummaryGraphPieOnly from "../ReusableComponents/SellSummeryComponents/SalesSummaryGraphPieOnly";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
 import ReportFilterBar from "./ReportFilterBar";
-import StatCard from "./StatCard";
 import {
   buildDefaultFilters,
-  formatAmount,
-  formatNumber,
   formatRangeLabel,
   isFilterRangeValid,
-  parseInputValue,
   ReportFilters,
   stripSkuPrefix,
 } from "./productSalesReportHelpers";
@@ -59,7 +65,7 @@ const SingleProductSalesReport = ({ productId }: Props) => {
     productId
   );
 
-  const { data, isLoading, isFetching } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
     keepPreviousData: true,
     refetchOnWindowFocus: false,
     enabled: !!productId,
@@ -105,35 +111,18 @@ const SingleProductSalesReport = ({ productId }: Props) => {
   const discountGiven = totals.totalRevenue - totals.totalDiscountedRevenue;
 
   return (
-    <div className="space-y-4 pb-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() =>
-              navigate(`${ROUTES.PRODUCT_WISE_SALES}${search}`)
-            }
-            className="rounded-lg border border-gray-300 p-2 text-gray-600 transition hover:border-blue-500 hover:bg-blue-50 hover:text-blue-600"
-            title="Back to product wise report"
-          >
-            <BiArrowBack size={18} />
-          </button>
-          <div>
-            <h2 className="text-2xl font-bold text-gray-800">
-              Single Product Report
-            </h2>
-            <p className="mt-0.5 text-sm font-semibold text-gray-500">
-              {formatRangeLabel(
-                appliedFilters.startDate,
-                appliedFilters.endDate
-              )}
-              {appliedFilters.orderStatus
-                ? ` · ${appliedFilters.orderStatus}`
-                : " · All statuses"}
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        back={{
+          to: `${ROUTES.PRODUCT_WISE_SALES}${search}`,
+          label: "Product report",
+        }}
+        title={product?.name ?? `SKU ${stripSkuPrefix(productId)}`}
+        description={`${formatRangeLabel(
+          appliedFilters.startDate,
+          appliedFilters.endDate,
+        )}, ${appliedFilters.orderStatus || "all statuses"}`}
+      />
 
       <ReportFilterBar
         draft={draft}
@@ -144,128 +133,123 @@ const SingleProductSalesReport = ({ productId }: Props) => {
       />
 
       {isLoading ? (
-        <SpinnerLoader />
-      ) : !product ? (
-        <div className="rounded-2xl border border-dashed border-gray-300 bg-white py-16 text-center">
-          <p className="text-lg font-bold text-gray-700">
-            No sales for this product
-          </p>
-          <p className="mt-1 text-sm font-semibold text-gray-500">
-            SKU {stripSkuPrefix(productId)} had no orders in this range.
-          </p>
+        <ReportSkeleton />
+      ) : isError ? (
+        <div className="rounded-lg border border-line bg-surface">
+          <ErrorState
+            message="This product's sales could not be loaded."
+            onRetry={() => refetch()}
+          />
         </div>
+      ) : !product ? (
+        <ReportEmptyState
+          title="No sales for this product"
+          message={`SKU ${stripSkuPrefix(productId)} had no orders in this range.`}
+        />
       ) : (
-        <div className={isFetching ? "opacity-60 transition" : "transition"}>
-          <div className="flex flex-wrap items-center gap-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <div className="w-24 shrink-0">
-              <ImageViewer imageUrl={product.image} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h3 className="text-lg font-bold text-gray-800">
-                {product.name}
-              </h3>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-gray-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-gray-600">
-                  SKU {stripSkuPrefix(product.productId)}
-                </span>
-                {product.category && (
-                  <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-600">
+        <div
+          aria-busy={isFetching}
+          className={`space-y-4 transition-opacity duration-150 ${isFetching ? "opacity-60" : ""}`}
+        >
+          <div className="flex items-center gap-4">
+            <ImageViewer
+              imageUrl={product.image}
+              alt={product.name}
+              size="size-16"
+            />
+            <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+              <div>
+                <dt className="text-xs text-gray-500">SKU</dt>
+                <dd className="font-medium text-gray-900">
+                  {stripSkuPrefix(product.productId)}
+                </dd>
+              </div>
+              {product.category ? (
+                <div>
+                  <dt className="text-xs text-gray-500">Category</dt>
+                  <dd className="font-medium text-gray-900">
                     {product.category}
-                  </span>
-                )}
-                {variants.length > 1 && (
-                  <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-600">
-                    {variants.length} size variants
-                  </span>
-                )}
-              </div>
-            </div>
+                  </dd>
+                </div>
+              ) : null}
+              {variants.length > 1 ? (
+                <div>
+                  <dt className="text-xs text-gray-500">Sizes sold</dt>
+                  <dd className="font-medium text-gray-900">
+                    {variants.length}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
           </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard
-              label="UNITS SOLD"
-              value={formatNumber(totals.totalQuantity)}
-              hint={`Across ${formatNumber(totalOrders)} orders`}
-              icon={<BsBoxSeam size={20} />}
-              tone="blue"
-            />
-            <StatCard
-              label="REVENUE"
-              value={`${formatAmount(totals.totalDiscountedRevenue)} TK`}
-              hint="After product discounts"
-              icon={<BiTrendingUp size={20} />}
-              tone="green"
-            />
-            <StatCard
-              label="PROFIT"
-              value={`${formatAmount(totals.totalProfit)} TK`}
-              hint="Discount price minus buying price"
-              icon={<BiPackage size={20} />}
-              tone="amber"
-            />
-            <StatCard
-              label="DISCOUNT GIVEN"
-              value={`${formatAmount(discountGiven)} TK`}
-              hint={`On ${formatAmount(totals.totalRevenue)} TK list value`}
-              icon={<BsTag size={20} />}
-              tone="violet"
-            />
-          </div>
+          <StatStrip
+            items={[
+              {
+                key: "units",
+                label: "Units sold",
+                value: formatNumber(totals.totalQuantity),
+                hint: `Across ${formatNumber(totalOrders)} orders`,
+              },
+              {
+                key: "revenue",
+                label: "Revenue",
+                value: formatTaka(totals.totalDiscountedRevenue),
+                hint: "After product discounts",
+              },
+              {
+                key: "profit",
+                label: "Profit",
+                value: formatTaka(totals.totalProfit),
+                hint: "Discount price minus buying price",
+              },
+              {
+                key: "discount",
+                label: "Discount given",
+                value: formatTaka(discountGiven),
+                hint: `On ${formatTaka(totals.totalRevenue)} list value`,
+              },
+            ]}
+          />
 
-          {variants.length > 1 && (
-            <div className="mt-4 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-              <div className="border-b border-gray-100 px-4 py-3">
-                <p className="font-bold text-gray-800">Variant breakdown</p>
-              </div>
+          {variants.length > 1 ? (
+            <Panel title="By size" flush>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-left text-sm">
-                  <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                  <thead className="bg-gray-50">
                     <tr>
-                      <th className="px-4 py-2.5 font-bold">Size</th>
-                      <th className="px-4 py-2.5 text-right font-bold">
-                        Units
-                      </th>
-                      <th className="px-4 py-2.5 text-right font-bold">
+                      <th className={reportThClass}>Size</th>
+                      <th className={`${reportThClass} text-right`}>Units</th>
+                      <th className={`${reportThClass} text-right`}>
                         Revenue
                       </th>
-                      <th className="px-4 py-2.5 text-right font-bold">
-                        Profit
-                      </th>
+                      <th className={`${reportThClass} text-right`}>Profit</th>
                     </tr>
                   </thead>
                   <tbody>
                     {variants.map((variant) => (
-                      <tr
-                        key={variant.size}
-                        className="border-t border-gray-50 hover:bg-blue-50/40"
-                      >
-                        <td className="px-4 py-2.5 font-semibold text-gray-700">
-                          {variant.size || "-"}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-bold text-gray-800">
+                      <tr key={variant.size} className={reportRowClass}>
+                        <td className={reportTdClass}>{variant.size || "–"}</td>
+                        <td className={`${reportTdClass} text-right`}>
                           {formatNumber(variant.totalQuantity)}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-semibold text-gray-800">
-                          {formatAmount(variant.totalDiscountedRevenue)} TK
+                        <td className={`${reportTdClass} text-right`}>
+                          {formatTaka(variant.totalDiscountedRevenue)}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-semibold text-green-600">
-                          {formatAmount(variant.totalProfit)} TK
+                        <td className={`${reportTdClass} text-right`}>
+                          {formatTaka(variant.totalProfit)}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </div>
-          )}
+            </Panel>
+          ) : null}
 
-          <div className="mt-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p className="font-bold text-gray-800">
-              Order status &amp; source breakdown
-            </p>
+          <Panel title="Orders by status and source">
             <SalesSummaryGraphPieOnly data={data?.metrics} />
-          </div>
+          </Panel>
         </div>
       )}
     </div>

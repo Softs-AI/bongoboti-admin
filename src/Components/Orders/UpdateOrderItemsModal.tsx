@@ -8,11 +8,16 @@ import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { BiX } from "react-icons/bi";
+
 import ProductListToSelectForOrder from "../Orders/ProductListToSelectForOrder";
 import SelectedProductsForOrder from "../Orders/SelectedProductsForOrder";
+import AdminFormModal, {
+  FormActions,
+  FormField,
+} from "../ReusableComponents/AdminFormModal";
+import { getFieldClass } from "../ReusableComponents/formFieldStyles";
 import ReusableFilterInput from "../ReusableComponents/ReusableFilterInput/ReusableFilterInput";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import { TableSkeleton } from "../ui";
 
 interface SelectedProductType {
   _id: string;
@@ -161,230 +166,147 @@ const UpdateOrderItemsModal = ({ orderDetails, handleClose }: Props) => {
     }
   );
 
+  const total =
+    totalProductPrice -
+    totalDiscount +
+    deliveryCharge -
+    offerDiscount -
+    adminDiscount;
+
   return (
-    <div className="flex w-full items-center justify-center">
-      <div className="flex flex-col gap-2 rounded-lg bg-slate-200 p-4 md:w-[95%]">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Update Order Items</h2>
-          <button onClick={handleClose}>
-            <BiX className="text-2xl" />
-          </button>
-        </div>
-        <div className="mt-2 w-full">
-          <div className="grid grid-cols-12 gap-2">
-            <div className="col col-span-4 w-full">
-              <div className="my-2 flex w-full items-center gap-4">
-                <ReusableFilterInput
-                  previousValue=""
-                  handleClick={(value: string) => setProductId(value)}
-                  placeholder="Product SKU"
-                />
-                <ReusableFilterInput
-                  previousValue=""
-                  handleClick={(value: string) => setProductName(value)}
-                  placeholder="Product Name"
-                />
-              </div>
-              <div className="h-[430px] overflow-y-auto">
-                {!isLoading ? (
-                  <ProductListToSelectForOrder
-                    products={products?.results}
-                    handleSelectProduct={handleSelectProduct}
-                  />
-                ) : (
-                  <SpinnerLoader />
-                )}
-              </div>
-            </div>
-            <div className="col col-span-5 w-full">
-              <div className="h-[480px] overflow-y-auto">
-                <SelectedProductsForOrder
-                  products={selectedProducts}
-                  handleDeleteProduct={handleDeleteProduct}
-                  handleUpdateProductQuantity={handleUpdateProductQuantity}
-                  refresh={refresh}
-                />
-              </div>
-            </div>
-            <div className="col col-span-3 w-full rounded-lg border-2 border-black p-2">
-              <h2 className="mb-4 text-center text-2xl font-semibold">
-                Order Summary
-              </h2>
-              <div className="flex w-full gap-4 ">
-                <div className=" w-full">
-                  <label htmlFor="name" className="block text-sm font-normal">
-                    Admin Discount :
-                  </label>
-                  <input
-                    type="number"
-                    id="adminDiscount"
-                    name="adminDiscount"
-                    value={adminDiscount}
-                    onChange={(e) => setAdminDiscount(Number(e.target.value))}
-                    className="w-full rounded border border-slate-400 p-2 text-sm font-normal"
-                  />
-                </div>
-                {/* <div className="mb-4 w-full">
-                  <label htmlFor="name" className="block text-sm font-normal">
-                    Bkash Number :
-                  </label>
-                  <input
-                    type="text"
-                    id="bkashAccount"
-                    name="bkashAccount"
-                    value={formik.values.bkashAccount}
-                    onChange={formik.handleChange}
-                    className="w-full rounded border border-slate-400 p-2 text-sm  font-normal"
-                  />
-                  {formik.errors.name && formik.touched.name && (
-                    <p className="text-xs text-red-600">{formik.errors.name}</p>
-                  )}
-                </div> */}
-                <div className="w-full">
-                  <label htmlFor="name" className="block text-sm font-normal">
-                    Paid Amount :
-                  </label>
-                  <input
-                    type="number"
-                    id="paidAmount"
-                    name="paidAmount"
-                    value={paidAmount}
-                    onChange={(e) => setPaidAmount(Number(e.target.value))}
-                    className="w-full rounded border border-slate-400 p-2 text-sm font-normal"
-                  />
-                  {/* {formik.errors.name && formik.touched.name && (
-                    <p className="text-xs text-red-600">{formik.errors.name}</p>
-                  )} */}
-                </div>
-              </div>
-              <div className="rounded-lg border-2 py-4 shadow-lg">
-                <table className="w-full ">
-                  <tbody>
-                    <tr style={{ backgroundColor: "#E1E3E7" }}>
-                      <td className="p-2 text-sm font-normal">Quantity</td>
-                      <td className="p-2 text-sm font-normal">:</td>
-                      <td className="p-2 text-sm font-normal">
-                        {totalQuantity}
-                      </td>
-                    </tr>
-                    <tr style={{ backgroundColor: "white" }}>
-                      <td className="p-2 text-sm font-normal">Product Price</td>
-                      <td className="p-2 text-sm font-normal">:</td>
-                      <td className="p-2 text-sm font-normal">
-                        ৳ {totalProductPrice}
-                      </td>
-                    </tr>
-                    <tr style={{ backgroundColor: "#E1E3E7" }}>
-                      <td className="p-2 text-sm font-normal">Discount</td>
-                      <td className="p-2 text-sm font-normal">:</td>
-                      <td className="p-2 text-sm font-normal">
-                        ৳ {totalDiscount}
-                      </td>
-                    </tr>
-                    {offerDiscount > 0 && (
-                      <tr style={{ backgroundColor: "white" }}>
-                        <td className="p-2 text-sm font-normal">
-                          Offer Discount
-                        </td>
-                        <td className="p-2 text-sm font-normal">:</td>
-                        <td className="p-2 text-sm font-normal">
-                          ৳ {offerDiscount}
-                        </td>
-                      </tr>
-                    )}
-                    <tr style={{ backgroundColor: "white" }}>
-                      <td className="p-2 text-sm font-normal">
-                        Admin Discount
-                      </td>
-                      <td className="p-2 text-sm font-normal">:</td>
-                      <td className="p-2 text-sm font-normal">
-                        ৳ {adminDiscount ?? 0}
-                      </td>
-                    </tr>
-                    <tr style={{ backgroundColor: "#E1E3E7" }}>
-                      <td className="p-2 text-sm font-normal">
-                        Subtotal Price
-                      </td>
-                      <td className="p-2 text-sm font-normal">:</td>
-                      <td className="p-2 text-sm font-normal">
-                        ৳ {totalProductPrice - totalDiscount}
-                      </td>
-                    </tr>
-                    <tr style={{ backgroundColor: "white" }}>
-                      <td className="p-2 text-sm font-normal">
-                        Delivery Charge
-                      </td>
-                      <td className="p-2 text-sm font-normal">:</td>
-                      <td className="p-2 text-sm font-normal">
-                        ৳ {deliveryCharge}
-                      </td>
-                    </tr>
-                    <tr style={{ backgroundColor: "#E1E3E7" }}>
-                      <td className="p-2 text-sm font-normal">Total</td>
-                      <td className="p-2 text-sm font-normal">:</td>
-                      <td className="p-2 text-sm font-normal">
-                        ৳{" "}
-                        {totalProductPrice -
-                          totalDiscount +
-                          deliveryCharge -
-                          offerDiscount -
-                          adminDiscount}
-                      </td>
-                    </tr>
-                    <tr style={{ backgroundColor: "white" }}>
-                      <td className="p-2 text-sm font-normal">Paid Amount</td>
-                      <td className="p-2 text-sm font-normal">:</td>
-                      <td className="p-2 text-sm font-normal">
-                        ৳ {paidAmount}
-                      </td>
-                    </tr>
-                    <tr style={{ backgroundColor: "#E1E3E7" }}>
-                      <td className="p-2 text-sm font-normal">Due Amount</td>
-                      <td className="p-2 text-sm font-normal">:</td>
-                      <td className="p-2 text-sm font-normal">
-                        ৳{" "}
-                        {totalProductPrice -
-                          totalDiscount +
-                          deliveryCharge -
-                          offerDiscount -
-                          adminDiscount -
-                          paidAmount}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+    <AdminFormModal
+      title="Edit order items"
+      subtitle={orderDetails?.orderId}
+      maxWidth="max-w-7xl"
+      onClose={handleClose}
+      footer={
+        <FormActions
+          onCancel={() => {
+            handleClose();
+          }}
+          saveLabel="Update order"
+          disabled={!selectedProducts?.length}
+          onSave={() =>
+            updateOrderDeliveryCostMutateAsync({
+              orderId: orderDetails?.orderId,
+              products: selectedProducts,
+              userId: orderDetails?.userId,
+              adminDiscount: adminDiscount,
+              paidAmount: paidAmount,
+            })
+          }
+        />
+      }
+    >
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_280px]">
+        <section className="min-w-0">
+          <h3 className="mb-3 text-sm font-semibold text-gray-900">
+            Add products
+          </h3>
+          <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <ReusableFilterInput
+              previousValue=""
+              handleClick={(value: string) => setProductId(value)}
+              placeholder="Product SKU"
+            />
+            <ReusableFilterInput
+              previousValue=""
+              handleClick={(value: string) => setProductName(value)}
+              placeholder="Product name"
+            />
           </div>
-        </div>
-        <div className="flex items-center justify-center gap-4">
-          <button
-            className="w-[150px] rounded-lg bg-red-600 p-2 text-white"
-            onClick={() => {
-              handleClose();
-            }}
-          >
-            Close
-          </button>
-          <button
-            className="bg-primary w-[150px] rounded-lg p-2 text-white disabled:cursor-not-allowed disabled:bg-slate-400"
-            disabled={!selectedProducts?.length}
-            onClick={() =>
-              updateOrderDeliveryCostMutateAsync({
-                orderId: orderDetails?.orderId,
-                products: selectedProducts,
-                userId: orderDetails?.userId,
-                adminDiscount: adminDiscount,
-                paidAmount: paidAmount,
-              })
-            }
-          >
-            Update
-          </button>
-        </div>
+          <div className="relative max-h-[52dvh] overflow-auto rounded-lg border border-line">
+            {!isLoading ? (
+              <ProductListToSelectForOrder
+                products={products?.results}
+                handleSelectProduct={handleSelectProduct}
+              />
+            ) : (
+              <TableSkeleton rows={6} />
+            )}
+          </div>
+        </section>
+
+        <section className="min-w-0">
+          <SelectedProductsForOrder
+            products={selectedProducts}
+            handleDeleteProduct={handleDeleteProduct}
+            handleUpdateProductQuantity={handleUpdateProductQuantity}
+            refresh={refresh}
+          />
+        </section>
+
+        <section className="min-w-0 lg:col-span-2 xl:col-span-1">
+          <h3 className="mb-3 text-sm font-semibold text-gray-900">Summary</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Admin discount">
+              <input
+                type="number"
+                id="adminDiscount"
+                name="adminDiscount"
+                value={adminDiscount}
+                onChange={(e) => setAdminDiscount(Number(e.target.value))}
+                className={getFieldClass(false, "px-3")}
+              />
+            </FormField>
+            <FormField label="Paid amount">
+              <input
+                type="number"
+                id="paidAmount"
+                name="paidAmount"
+                value={paidAmount}
+                onChange={(e) => setPaidAmount(Number(e.target.value))}
+                className={getFieldClass(false, "px-3")}
+              />
+            </FormField>
+          </div>
+          <dl className="mt-4">
+            <SummaryLine label="Quantity" value={totalQuantity} />
+            <SummaryLine label="Product price" value={`৳${totalProductPrice}`} />
+            <SummaryLine label="Discount" value={`−৳${totalDiscount}`} />
+            {offerDiscount > 0 && (
+              <SummaryLine
+                label="Offer discount"
+                value={`−৳${offerDiscount}`}
+              />
+            )}
+            <SummaryLine
+              label="Admin discount"
+              value={`−৳${adminDiscount ?? 0}`}
+            />
+            <SummaryLine
+              label="Subtotal"
+              value={`৳${totalProductPrice - totalDiscount}`}
+            />
+            <SummaryLine label="Delivery charge" value={`৳${deliveryCharge}`} />
+            <div className="my-2 border-t border-line" />
+            <SummaryLine label="Total" value={`৳${total}`} strong />
+            <SummaryLine label="Paid" value={`−৳${paidAmount}`} />
+            <SummaryLine label="Due" value={`৳${total - paidAmount}`} strong />
+          </dl>
+        </section>
       </div>
-    </div>
+    </AdminFormModal>
   );
 };
+
+const SummaryLine = ({
+  label,
+  value,
+  strong,
+}: {
+  label: string;
+  value: string | number;
+  strong?: boolean;
+}) => (
+  <div
+    className={`flex items-baseline justify-between gap-4 py-1 text-sm ${
+      strong ? "font-semibold text-gray-900" : "text-gray-700"
+    }`}
+  >
+    <dt>{label}</dt>
+    <dd className="tabular-nums">{value}</dd>
+  </div>
+);
 
 export default UpdateOrderItemsModal;

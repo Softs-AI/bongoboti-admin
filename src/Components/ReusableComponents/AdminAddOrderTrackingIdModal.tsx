@@ -3,6 +3,8 @@ import { adminAddOrderTrackingApi } from "@/services/adminOrdersServices";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import AdminFormModal, { FormActions, FormField } from "./AdminFormModal";
+import { getFieldClass } from "./formFieldStyles";
 
 interface Props {
   handleClose: () => void;
@@ -14,7 +16,7 @@ const AdminAddOrderTrackingIdModal = ({ handleClose, orderDetails }: Props) => {
   const [trackingId, setTrackingId] = useState<string>("");
   const { api: updateOrderTrackingApi } = adminAddOrderTrackingApi();
 
-  const { mutateAsync: updateOrderTrackingMutateAsync } = useMutation(
+  const { mutateAsync: updateOrderTrackingMutateAsync, isLoading } = useMutation(
     updateOrderTrackingApi,
     {
       onSuccess: () => {
@@ -49,35 +51,38 @@ const AdminAddOrderTrackingIdModal = ({ handleClose, orderDetails }: Props) => {
     }
   }, [orderDetails]);
 
+  const handleCancel = () => {
+    handleClose();
+    setTrackingId("");
+  };
+
   return (
-    <div className="flex items-center justify-center w-full">
-      <div className="flex flex-col gap-4 items-center justify-center w-full bg-white rounded-lg p-4">
-        <p className="text-center text-xl font-bold">Add Tracking ID</p>
+    <AdminFormModal
+      title="Tracking ID"
+      subtitle={
+        orderDetails?.orderId ? `Order ${orderDetails.orderId}` : undefined
+      }
+      maxWidth="max-w-md"
+      onClose={handleCancel}
+      footer={
+        <FormActions
+          onCancel={handleCancel}
+          onSave={handleUpdateOrderTrackingId}
+          isSaving={isLoading}
+          saveLabel="Save tracking ID"
+        />
+      }
+    >
+      <FormField label="Courier tracking ID">
         <input
+          autoFocus
           type="text"
-          className=" w-full p-2 bg-slate-300 rounded-lg"
+          className={getFieldClass(false, "px-3")}
           onChange={(e) => setTrackingId(e.target.value)}
           value={trackingId}
         />
-        <div className="flex gap-4">
-          <button
-            className="w-[150px] bg-red-500 p-2 rounded-lg text-white"
-            onClick={() => {
-              handleClose();
-              setTrackingId("");
-            }}
-          >
-            Close
-          </button>
-          <button
-            className="w-[150px] bg-blue-500 p-2 rounded-lg text-white"
-            onClick={() => handleUpdateOrderTrackingId()}
-          >
-            Add
-          </button>
-        </div>
-      </div>
-    </div>
+      </FormField>
+    </AdminFormModal>
   );
 };
 

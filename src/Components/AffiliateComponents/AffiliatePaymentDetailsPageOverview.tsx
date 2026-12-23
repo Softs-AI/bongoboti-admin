@@ -1,137 +1,170 @@
+import {
+  Badge,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Panel,
+  TableSkeleton,
+} from "@/Components/ui";
+import { ROUTES } from "@/Routes";
 import { getAffiliatePaymentDetailsApi } from "@/services/affiliateServices";
 import { useQuery } from "@tanstack/react-query";
+import { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import {
+  AdminTable,
+  adminRowClass,
+  adminTd,
+  adminTdRight,
+  adminTh,
+  adminThRight,
+} from "../ReusableComponents/AdminTable/AdminTable";
+import StatusViewer from "../ReusableComponents/StatusViewer";
+import { paymentTone, taka } from "./affiliateFigures";
+
+const BACK = { to: ROUTES.AFFILIATE.PAYMENTS, label: "Affiliate payments" };
+
+const dateTime = (value: string) =>
+  new Date(value).toLocaleString("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 
 const AffiliatePaymentDetailsPageOverview = ({ id }: { id: string }) => {
   const { api, getKey } = getAffiliatePaymentDetailsApi(id ?? "");
 
-  const { data, isLoading } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: true,
   });
 
   const payment = data?.result;
 
-  if (isLoading) {
-    return <div className="p-6 text-center">Loading...</div>;
-  }
-
-  if (!payment) {
-    return <div className="p-6 text-center">No payment data found.</div>;
+  if (isLoading || !payment) {
+    return (
+      <>
+        <PageHeader title="Payment request" back={BACK} />
+        <Panel flush>
+          {isLoading ? (
+            <TableSkeleton rows={5} />
+          ) : isError ? (
+            <ErrorState onRetry={() => refetch()} />
+          ) : (
+            <EmptyState title="Payment request not found" />
+          )}
+        </Panel>
+      </>
+    );
   }
 
   return (
-    <div className="space-y-8 p-1">
-      <h2 className="text-2xl font-semibold">Affiliate Payment Details</h2>
+    <div className="pb-6">
+      <PageHeader
+        back={BACK}
+        title={
+          <span className="flex flex-wrap items-center gap-2.5 tabular-nums">
+            {taka(payment.amount)}
+            <Badge tone={paymentTone(payment.status)} className="capitalize">
+              {payment.status.toLowerCase()}
+            </Badge>
+          </span>
+        }
+        description={`Requested by ${payment.affiliateUser.name} on ${dateTime(payment.createdAt)}`}
+      />
 
-      <div className="flex items-center justify-between gap-4">
-        {/* Affiliate Info */}
-        <div className="w-full rounded-lg bg-white p-6 shadow">
-          <h3 className="mb-4 text-lg font-medium">Affiliate User Info</h3>
-          <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-            <div>
-              <span className="font-medium">Name:</span>{" "}
-              {payment.affiliateUser.name}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <Panel
+          title={`Coupon orders (${payment.couponOrders.length})`}
+          flush
+        >
+          {payment.couponOrders.length ? (
+            <div className="overflow-x-auto rounded-b-lg">
+              <AdminTable minWidth="min-w-[960px]">
+                <thead>
+                  <tr>
+                    <th className={adminTh}>Order</th>
+                    <th className={adminTh}>Customer</th>
+                    <th className={adminTh}>Order status</th>
+                    <th className={adminThRight}>Total</th>
+                    <th className={adminThRight}>Gross profit</th>
+                    <th className={adminThRight}>Discount</th>
+                    <th className={adminThRight}>Net profit</th>
+                    <th className={adminTh}>Payment</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payment.couponOrders.map((order) => (
+                    <tr key={order._id} className={adminRowClass()}>
+                      <td className={adminTd}>
+                        {order.orderDetails?.orderId ? (
+                          <Link
+                            to={ROUTES.ORDERS.VIEW(order.orderDetails.orderId)}
+                            className="font-medium whitespace-nowrap text-gray-900 hover:text-brand-600 hover:underline"
+                          >
+                            {order.orderDetails.orderId}
+                          </Link>
+                        ) : (
+                          "–"
+                        )}
+                      </td>
+                      <td className={adminTd}>
+                        {order.orderDetails?.name || "–"}
+                        <p className="text-xs text-gray-500 tabular-nums">
+                          {order.orderDetails?.phoneNumber || "–"}
+                        </p>
+                      </td>
+                      <td className={adminTd}>
+                        {order.orderDetails?.orderStatus ? (
+                          <StatusViewer
+                            status={order.orderDetails.orderStatus}
+                          />
+                        ) : (
+                          "–"
+                        )}
+                      </td>
+                      <td className={adminTdRight}>
+                        {taka(order.totalOrderAmount)}
+                      </td>
+                      <td className={adminTdRight}>
+                        {taka(order.generatedProfitOnAffiliate)}
+                      </td>
+                      <td className={adminTdRight}>{taka(order.discount)}</td>
+                      <td
+                        className={`${adminTdRight} font-medium text-gray-900`}
+                      >
+                        {taka(order.generatedProfitOnAffiliate - order.discount)}
+                      </td>
+                      <td className={`${adminTd} capitalize`}>
+                        {order.paymentStatus?.toLowerCase()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </AdminTable>
             </div>
-            <div>
-              <span className="font-medium">Email:</span>{" "}
-              {payment.affiliateUser.email}
-            </div>
-            <div>
-              <span className="font-medium">Phone:</span>{" "}
-              {payment.affiliateUser.mobileNumber}
-            </div>
-            <div>
-              <span className="font-medium">Role:</span>{" "}
-              {payment.affiliateUser.role}
-            </div>
-          </div>
-        </div>
+          ) : (
+            <EmptyState title="No coupon orders" />
+          )}
+        </Panel>
 
-        {/* Payment Info */}
-        <div className="w-full rounded-lg bg-white p-6 shadow">
-          <h3 className="mb-4 text-lg font-medium">Payment Summary</h3>
-          <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-            <div>
-              <span className="font-medium">Amount:</span> ৳
-              {payment.amount.toFixed(2)}
-            </div>
-            <div>
-              <span className="font-medium">Status:</span> {payment.status}
-            </div>
-            <div>
-              <span className="font-medium">Created:</span>{" "}
-              {new Date(payment.createdAt).toLocaleString()}
-            </div>
-            <div>
-              <span className="font-medium">Updated:</span>{" "}
-              {new Date(payment.updatedAt).toLocaleString()}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Coupon Orders */}
-      <div className="rounded-lg bg-white p-1 shadow">
-        <h3 className="mb-4 text-lg font-medium">
-          Coupon Orders ({payment.couponOrders.length})
-        </h3>
-        <div className="overflow-x-auto">
-          <table className="min-w-full border border-gray-200 text-sm">
-            <thead className="bg-gray-100">
-              <tr>
-                <th className="border px-4 py-2 text-left">Order ID</th>
-                <th className="border px-4 py-2 text-left">Customer</th>
-                <th className="border px-4 py-2 text-left">Phone</th>
-                <th className="border px-4 py-2 text-left">Order Status</th>
-                <th className="border px-4 py-2 text-left">Total Amount</th>
-                <th className="border px-4 py-2 text-left">Gross Profit</th>
-                <th className="border px-4 py-2 text-left">
-                  Customer Discount
-                </th>
-                <th className="border px-4 py-2 text-left">Net Profit</th>
-                <th className="border px-4 py-2 text-left">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {payment.couponOrders.map((order) => (
-                <tr key={order._id} className="border-t">
-                  <td className="border px-4 py-2">
-                    {order.orderDetails?.orderId || "-"}
-                  </td>
-                  <td className="border px-4 py-2">
-                    {order.orderDetails?.name || "-"}
-                  </td>
-                  <td className="border px-4 py-2">
-                    {order.orderDetails?.phoneNumber || "-"}
-                  </td>
-                  <td className="border px-4 py-2">
-                    {order.orderDetails?.orderStatus || "-"}
-                  </td>
-                  <td className="border px-4 py-2">
-                    ৳{order.totalOrderAmount.toFixed(2)}
-                  </td>
-                  <td className="border px-4 py-2">
-                    ৳{order.generatedProfitOnAffiliate.toFixed(2)}
-                  </td>
-                  <td className="border px-4 py-2">
-                    ৳{order.discount.toFixed(2)}
-                  </td>
-                  <td className="border px-4 py-2">
-                    ৳
-                    {(
-                      order.generatedProfitOnAffiliate - order.discount
-                    ).toFixed(2)}
-                  </td>
-                  <td className="border px-4 py-2 capitalize">
-                    {order.paymentStatus}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Panel title="Affiliate">
+          <dl className="flex flex-col gap-3 text-sm">
+            <Info label="Name">{payment.affiliateUser.name}</Info>
+            <Info label="Email">{payment.affiliateUser.email}</Info>
+            <Info label="Phone">{payment.affiliateUser.mobileNumber}</Info>
+            <Info label="Role">{payment.affiliateUser.role}</Info>
+            <Info label="Last updated">{dateTime(payment.updatedAt)}</Info>
+          </dl>
+        </Panel>
       </div>
     </div>
   );
 };
+
+const Info = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div>
+    <dt className="text-xs text-gray-500">{label}</dt>
+    <dd className="break-words text-gray-900">{children || "–"}</dd>
+  </div>
+);
 
 export default AffiliatePaymentDetailsPageOverview;

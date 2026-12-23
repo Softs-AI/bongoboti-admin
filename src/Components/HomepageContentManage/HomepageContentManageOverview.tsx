@@ -7,8 +7,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FaRegTrashAlt } from "react-icons/fa";
-import { FiEdit, FiImage } from "react-icons/fi";
+import { FiEdit2, FiImage, FiPlus, FiTrash2 } from "react-icons/fi";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  PageHeader,
+} from "../ui";
 import { RxDragHandleDots2 } from "react-icons/rx";
 import { useNavigate } from "react-router-dom";
 import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
@@ -17,6 +24,7 @@ import { handleDeleteImageFromAws } from "../utils/deleteImage";
 
 import {
   DndContext,
+  KeyboardSensor,
   PointerSensor,
   closestCenter,
   useSensor,
@@ -25,10 +33,106 @@ import {
 import {
   SortableContext,
   arrayMove,
+  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+
+const SortableSection = ({
+  homepage,
+  position,
+  onEdit,
+  onDelete,
+}: {
+  homepage: SingleHomeContent;
+  position: number;
+  onEdit: () => void;
+  onDelete: () => void;
+}) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: homepage._id });
+  const name = homepage.name || homepage.selectedOption;
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`m-0 flex items-center gap-3 bg-surface py-2.5 pr-3 pl-1.5 ${
+        isDragging ? "relative z-10 shadow-popover" : ""
+      }`}
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        aria-label={`Reorder ${name}`}
+        title="Drag to reorder"
+        className="flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-gray-400 transition-colors hover:text-gray-900 active:cursor-grabbing"
+      >
+        <RxDragHandleDots2 aria-hidden size={18} />
+      </button>
+      <span className="w-5 shrink-0 text-right text-sm text-gray-500 tabular-nums">
+        {position}
+      </span>
+
+      <div className="hidden h-12 w-16 shrink-0 overflow-hidden rounded-md border border-line bg-gray-50 sm:block">
+        {homepage.imageUrl ? (
+          <img
+            src={`${AWS_IMAGE_URL}/${homepage.imageUrl}`}
+            alt={homepage.imageAlt || ""}
+            loading="lazy"
+            className="size-full object-cover"
+          />
+        ) : (
+          <span className="flex size-full items-center justify-center text-gray-400">
+            <FiImage aria-hidden className="size-4" />
+          </span>
+        )}
+      </div>
+
+      <div className="grid min-w-0 flex-1 gap-x-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div className="min-w-0">
+          <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-gray-900">
+            <span className="truncate" title={name}>
+              {name}
+            </span>
+            <Badge className="capitalize">{homepage.selectedType}</Badge>
+          </p>
+          <p className="truncate text-xs text-gray-500">
+            /{homepage.selectedOption}
+            {homepage.products?.length
+              ? `, ${homepage.products.length} products`
+              : ""}
+          </p>
+        </div>
+        <p className="flex flex-wrap gap-x-3 text-xs text-gray-500 tabular-nums lg:flex-col lg:text-right">
+          <span>
+            Created {new Date(homepage.createdAt).toLocaleDateString()}
+          </span>
+          <span>
+            Updated {new Date(homepage.updatedAt).toLocaleDateString()}
+          </span>
+        </p>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-0.5">
+        <IconButton label={`Edit ${name}`} onClick={onEdit}>
+          <FiEdit2 className="size-3.5" />
+        </IconButton>
+        <IconButton label={`Delete ${name}`} tone="danger" onClick={onDelete}>
+          <FiTrash2 className="size-3.5" />
+        </IconButton>
+      </div>
+    </li>
+  );
+};
 
 const HomepageContentManageOverview = () => {
   const navigate = useNavigate();
@@ -36,7 +140,7 @@ const HomepageContentManageOverview = () => {
   const [hasChanged, setHasChanged] = useState(false);
 
   const { api, getKey } = getAdminHomeContentListApi();
-  const { data, isLoading, refetch } = useQuery(getKey(), api);
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api);
 
   const reorderMutation = useMutation(
     (ids: string[]) =>
@@ -58,7 +162,12 @@ const HomepageContentManageOverview = () => {
     }
   }, [data]);
 
-  const sensors = useSensors(useSensor(PointerSensor));
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
 
   const handleDragEnd = (event: any) => {
     const { active, over } = event;
@@ -88,145 +197,47 @@ const HomepageContentManageOverview = () => {
     }
   };
 
-  const SortableCard = ({
-    homepage,
-    index,
-  }: {
-    homepage: SingleHomeContent;
-    index: number;
-  }) => {
-    const { attributes, listeners, setNodeRef, transform, transition } =
-      useSortable({ id: homepage._id });
-
-    const style = {
-      transform: CSS.Transform.toString(transform),
-      transition,
-    };
-
-    return (
-      <div
-        ref={setNodeRef}
-        style={style}
-        className="group flex flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm transition hover:border-gray-200 hover:shadow-md sm:flex-row sm:items-center"
-      >
-        <div className="flex flex-1 items-center gap-4">
-          {/* Drag Handle */}
-          <div
-            {...listeners}
-            {...attributes}
-            className="flex h-10 w-7 flex-shrink-0 cursor-grab select-none items-center justify-center rounded-lg text-gray-300 transition hover:bg-gray-100 hover:text-gray-500 active:cursor-grabbing"
-            title="Drag to reorder"
-          >
-            <RxDragHandleDots2 size={20} />
-          </div>
-
-          {/* Position */}
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gray-900 text-xs font-bold text-white">
-            {index + 1}
-          </div>
-
-          {/* Image */}
-          <div className="h-16 w-20 flex-shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-gray-50">
-            {homepage.imageUrl ? (
-              <img
-                src={`${AWS_IMAGE_URL}/${homepage.imageUrl}`}
-                alt={homepage.imageAlt || homepage.selectedType}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-gray-300">
-                <FiImage size={22} />
-              </div>
-            )}
-          </div>
-
-          {/* Info */}
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="truncate text-sm font-semibold text-gray-800">
-                {homepage.name || homepage.selectedOption}
-              </p>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                  homepage.selectedType === "brand"
-                    ? "bg-purple-50 text-purple-600"
-                    : "bg-blue-50 text-blue-600"
-                }`}
-              >
-                {homepage.selectedType}
-              </span>
-              {homepage.products?.length ? (
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-600">
-                  {homepage.products.length} products
-                </span>
-              ) : null}
-            </div>
-            <p className="mt-0.5 truncate text-xs text-gray-400">
-              /{homepage.selectedOption}
-            </p>
-            <p className="mt-1 text-[11px] text-gray-400">
-              Created {new Date(homepage.createdAt).toLocaleDateString()} ·
-              Updated {new Date(homepage.updatedAt).toLocaleDateString()}
-            </p>
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div className="flex flex-shrink-0 items-center gap-2 self-end sm:self-center">
-          <button
-            className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 transition hover:border-gray-800 hover:bg-gray-900 hover:text-white"
-            onClick={() => navigate(`/homepage/edit/${homepage._id}`)}
-          >
-            <FiEdit size={13} /> Edit
-          </button>
-          <button
-            className="flex items-center gap-1.5 rounded-lg border border-red-100 px-3 py-1.5 text-xs font-medium text-red-500 transition hover:border-red-500 hover:bg-red-500 hover:text-white"
-            onClick={() =>
-              deleteModal("Homepage Content", () =>
-                handleDeleteCategory(homepage._id, homepage.imageUrl),
-              )
-            }
-          >
-            <FaRegTrashAlt size={12} /> Delete
-          </button>
-        </div>
-      </div>
-    );
-  };
-
   return (
-    <div className="p-4 md:p-6">
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl md:text-2xl font-bold text-gray-800">
-            Homepage Content
-          </h2>
-          <p className="mt-0.5 text-xs text-gray-400">
-            Drag the handle to reorder how sections appear on the homepage
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {hasChanged && (
-            <button
-              onClick={handleUpdateOrder}
-              disabled={reorderMutation.isLoading}
-              className="rounded-xl bg-green-600 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-green-700 disabled:bg-slate-300"
+    <div>
+      <PageHeader
+        title="Homepage content"
+        count={
+          isLoading || isError
+            ? undefined
+            : `${homepages.length} ${homepages.length === 1 ? "section" : "sections"}`
+        }
+        description={
+          homepages.length > 1
+            ? "Sections appear on the homepage in this order. Drag a row by its handle to move it."
+            : undefined
+        }
+        actions={
+          <>
+            {hasChanged ? (
+              <Button
+                variant="primary"
+                loading={reorderMutation.isLoading}
+                onClick={handleUpdateOrder}
+              >
+                Save order
+              </Button>
+            ) : null}
+            <Button
+              variant={hasChanged ? "secondary" : "primary"}
+              icon={<FiPlus />}
+              onClick={() => navigate("/homepage/create")}
             >
-              {reorderMutation.isLoading ? "Updating..." : "Update Order"}
-            </button>
-          )}
-          <button
-            onClick={() => navigate("/homepage/create")}
-            className="rounded-xl bg-primary px-6 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
-          >
-            + Add New Content
-          </button>
-        </div>
-      </div>
+              Add section
+            </Button>
+          </>
+        }
+      />
 
-      {/* Cards */}
-      {!isLoading ? (
+      {isLoading ? (
+        <SpinnerLoader />
+      ) : isError ? (
+        <ErrorState onRetry={refetch} />
+      ) : homepages.length ? (
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -236,31 +247,36 @@ const HomepageContentManageOverview = () => {
             items={homepages.map((h) => h._id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="flex flex-col gap-3">
-              {homepages.map((homepage, idx) => (
-                <SortableCard
+            <ol className="m-0 list-none divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+              {homepages.map((homepage, index) => (
+                <SortableSection
                   key={homepage._id}
                   homepage={homepage}
-                  index={idx}
+                  position={index + 1}
+                  onEdit={() => navigate(`/homepage/edit/${homepage._id}`)}
+                  onDelete={() =>
+                    deleteModal("Homepage section", () =>
+                      handleDeleteCategory(homepage._id, homepage.imageUrl),
+                    )
+                  }
                 />
               ))}
-              {!homepages.length && (
-                <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-gray-200 bg-white py-16 text-gray-400">
-                  <FiImage size={28} />
-                  <p className="text-sm">No homepage content yet</p>
-                  <button
-                    onClick={() => navigate("/homepage/create")}
-                    className="mt-1 text-sm font-medium text-primary hover:underline"
-                  >
-                    Create your first section
-                  </button>
-                </div>
-              )}
-            </div>
+            </ol>
           </SortableContext>
         </DndContext>
       ) : (
-        <SpinnerLoader />
+        <div className="rounded-lg border border-line bg-surface">
+          <EmptyState
+            icon={<FiImage />}
+            title="No homepage sections yet"
+            message="A section features products from one category or brand."
+            action={
+              <Button onClick={() => navigate("/homepage/create")}>
+                Create the first section
+              </Button>
+            }
+          />
+        </div>
       )}
     </div>
   );

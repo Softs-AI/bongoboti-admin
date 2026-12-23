@@ -1,23 +1,24 @@
-/** Shared look for the admin form controls (AdminCustomInput / AdminCustomDropdown). */
+/** Shared look for every admin form control. */
 
 export const fieldWrapperClass = "mb-4 w-full";
 
 export const fieldLabelClass =
-  "mb-1.5 flex items-center gap-1 text-xs font-semibold text-gray-700";
+  "mb-1.5 flex items-center gap-1 text-xs font-medium text-gray-700";
 
 export const fieldErrorClass =
-  "mt-1 flex items-start gap-1 text-[11px] font-medium text-rose-600";
+  "mt-1.5 flex items-start gap-1 text-xs text-red-600";
 
-export const fieldHelperClass = "mt-1 text-[11px] text-gray-400";
+export const fieldHelperClass = "mt-1.5 text-xs text-gray-500";
 
+// Inputs and selects are 36px tall; textareas set their own height.
 const BASE_FIELD =
-  "w-full rounded-lg border bg-white text-sm text-gray-800 shadow-sm outline-none transition placeholder:text-gray-400 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400";
+  "w-full rounded-md border bg-white text-sm text-gray-900 outline-none transition-colors duration-150 not-[textarea]:h-9 placeholder:text-gray-400 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500";
 
 const NEUTRAL_FIELD =
-  "border-gray-200 hover:border-gray-300 focus:border-[#8a1538] focus:ring-2 focus:ring-[#8a1538]/20";
+  "border-gray-300 hover:border-gray-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 disabled:hover:border-gray-300";
 
 const ERROR_FIELD =
-  "border-rose-300 hover:border-rose-400 focus:border-rose-400 focus:ring-2 focus:ring-rose-100";
+  "border-red-500 focus:border-red-600 focus:ring-2 focus:ring-red-600/15";
 
 export const getFieldClass = (hasError?: boolean, extra = "") =>
   `${BASE_FIELD} ${hasError ? ERROR_FIELD : NEUTRAL_FIELD} ${extra}`;

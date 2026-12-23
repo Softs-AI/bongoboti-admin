@@ -2,7 +2,6 @@ import { BASE_URL_ADMIN } from "@/environment/environment";
 import axios from "axios";
 import { ReactNode, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiFileText, FiSearch } from "react-icons/fi";
 import AdminFormModal, {
   FormActions,
   FormField,
@@ -147,7 +146,6 @@ const TaxonomyFormModal = ({
           ? name || `Edit this ${lower}'s details and SEO.`
           : `Create a ${lower} with its image, brief and SEO details.`
       }
-      icon={config.icon}
       onClose={handleClose}
       footer={
         <FormActions
@@ -159,14 +157,18 @@ const TaxonomyFormModal = ({
         />
       }
     >
-      <div className="relative space-y-4">
+      <div className="relative space-y-5">
         {isFetching && (
-          <div className="absolute inset-0 z-10 flex items-start justify-center rounded-xl bg-white/70 pt-24">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#8a1538] border-t-transparent" />
+          <div className="absolute inset-0 z-10 flex items-start justify-center bg-white/70 pt-24">
+            <div
+              role="status"
+              aria-label="Loading"
+              className="size-6 animate-spin rounded-full border-2 border-gray-200 border-t-brand-600"
+            />
           </div>
         )}
 
-        <FormSection title={`${config.singular} details`} icon={config.icon}>
+        <FormSection title={`${config.singular} details`}>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
             <div className="md:col-span-3">
               <AdminImageSelector
@@ -186,7 +188,7 @@ const TaxonomyFormModal = ({
                 <input
                   type="text"
                   value={name}
-                  className={getFieldClass(false, "px-3 py-2")}
+                  className={getFieldClass(false, "px-3")}
                   placeholder={config.namePlaceholder}
                   onChange={(e) => setName(e.target.value)}
                 />
@@ -209,7 +211,6 @@ const TaxonomyFormModal = ({
         <FormSection
           title="SEO"
           subtitle={`Optional, but improves how this ${lower} appears in search.`}
-          icon={<FiSearch className="size-3.5" />}
         >
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div className="md:col-span-2">
@@ -217,7 +218,7 @@ const TaxonomyFormModal = ({
                 <input
                   type="text"
                   value={metaTitle}
-                  className={getFieldClass(false, "px-3 py-2")}
+                  className={getFieldClass(false, "px-3")}
                   placeholder="Enter meta title"
                   onChange={(e) => setMetaTitle(e.target.value)}
                 />
@@ -251,10 +252,7 @@ const TaxonomyFormModal = ({
           </div>
         </FormSection>
 
-        <FormSection
-          title={`${config.singular} description`}
-          icon={<FiFileText className="size-3.5" />}
-        >
+        <FormSection title={`${config.singular} description`}>
           <CustomTextEditorTwo
             placeholder="Write your content here"
             value={description || ""}

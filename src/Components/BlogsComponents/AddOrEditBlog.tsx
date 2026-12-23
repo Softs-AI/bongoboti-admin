@@ -27,16 +27,14 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
   FiAlertTriangle,
-  FiArrowLeft,
-  FiCalendar,
   FiCheck,
-  FiClock,
   FiExternalLink,
-  FiFileText,
   FiLoader,
   FiX,
 } from "react-icons/fi";
 import { Link, useNavigate } from "react-router-dom";
+import { Badge, Button, EmptyState, PageHeader, buttonClass, type Tone } from "../ui";
+import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
 import AdminImageSelector from "../ReusableComponents/AdminImageSelector";
 import {
   EditorCard,
@@ -51,7 +49,7 @@ import {
   type ChecklistItem,
 } from "./BlogEditorParts";
 import { BlogSectionEntry, type BlogSection } from "./BlogSectionsEntry";
-import { inputClass } from "./blogEditorStyles";
+import { inputClass, prefixFieldClass } from "./blogEditorStyles";
 
 interface Props {
   type: string;
@@ -194,10 +192,10 @@ const toPayload = (form: FormState, status: BlogStatus): BlogPayload => ({
 
 type SlugState = "idle" | "checking" | "available" | "taken";
 
-const STATUS_BADGE = {
-  draft: "bg-gray-100 text-gray-700 ring-gray-200",
-  scheduled: "bg-violet-50 text-violet-700 ring-violet-200",
-  published: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+const STATUS_TONE: Record<string, Tone> = {
+  draft: "neutral",
+  scheduled: "info",
+  published: "success",
 };
 
 const AddOrEditBlog = ({ type, blogId }: Props) => {
@@ -432,21 +430,17 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
 
   /* ------------------------------------------------------------ view */
 
-  if (isEdit && detailsLoading) {
-    return (
-      <div className="flex items-center justify-center py-24 text-gray-500">
-        <FiLoader className="mr-2 h-5 w-5 animate-spin" /> Loading post…
-      </div>
-    );
-  }
+  if (isEdit && detailsLoading) return <SpinnerLoader />;
   if (isEdit && !saved) {
     return (
-      <div className="py-24 text-center">
-        <p className="font-semibold text-gray-800">Post not found</p>
-        <Link to={ROUTES.BLOGS.HOME} className="mt-2 inline-block text-sm text-blue-600">
-          Back to all posts
-        </Link>
-      </div>
+      <EmptyState
+        title="Post not found"
+        action={
+          <Link to={ROUTES.BLOGS.HOME} className={buttonClass("secondary", "md")}>
+            Back to all posts
+          </Link>
+        }
+      />
     );
   }
 
@@ -463,93 +457,83 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
 
   return (
     <>
-      {/* top bar */}
+      {/* Title and actions stay in reach while the long form scrolls. */}
       <div
-        className="fixed left-0 right-0 top-[50px] z-40 border-b border-gray-200 bg-white/95 py-2.5 shadow-sm backdrop-blur-sm md:left-[220px] xl:left-[240px]"
+        className="sticky -top-4 z-20 -mx-4 -mt-4 mb-4 border-b border-line bg-canvas px-4 pt-3 lg:-top-6 lg:-mx-6 lg:-mt-6 lg:px-6"
         role="region"
         aria-label="Post actions"
       >
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              to={ROUTES.BLOGS.HOME}
-              className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100"
-              aria-label="Back to posts"
-            >
-              <FiArrowLeft className="h-4 w-4" />
-            </Link>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-gray-900">
-                {form.title || (isEdit ? "Untitled post" : "New post")}
-              </p>
-              <p className="flex items-center gap-2 text-xs text-gray-500">
+        <PageHeader
+          back={{ to: ROUTES.BLOGS.HOME, label: "Blog posts" }}
+          title={
+            <span className="line-clamp-1">
+              {form.title || (isEdit ? "Untitled post" : "New post")}
+            </span>
+          }
+          description={
+            isEdit || dirty ? (
+              <span className="flex items-center gap-2 text-xs">
                 {isEdit ? (
-                  <span
-                    className={`rounded-full px-2 py-px text-[11px] font-semibold capitalize ring-1 ${STATUS_BADGE[savedState]}`}
-                  >
+                  <Badge dot tone={STATUS_TONE[savedState]} className="capitalize">
                     {savedState}
-                  </span>
+                  </Badge>
                 ) : null}
                 {dirty ? (
-                  <span className="text-amber-700">Unsaved changes</span>
-                ) : isEdit ? (
-                  <span>All changes saved</span>
-                ) : null}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {isEdit && savedState !== "draft" ? (
-              <a
-                href={liveUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="hidden items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 sm:inline-flex"
-              >
-                <FiExternalLink className="h-4 w-4" /> View
-              </a>
-            ) : null}
-            {savedState === "draft" ? (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => save("draft")}
-                className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-              >
-                Save draft
-              </button>
-            ) : null}
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => save("published")}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:bg-gray-400"
-            >
-              {saving ? <FiLoader className="h-4 w-4 animate-spin" /> : null}
-              {primaryLabel}
-            </button>
-          </div>
-        </div>
+                  <span className="text-amber-800">Unsaved changes</span>
+                ) : (
+                  "All changes saved"
+                )}
+              </span>
+            ) : undefined
+          }
+          actions={
+            <>
+              {isEdit && savedState !== "draft" ? (
+                <a
+                  href={liveUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonClass("ghost", "md")}
+                >
+                  <FiExternalLink aria-hidden /> View
+                </a>
+              ) : null}
+              {savedState === "draft" ? (
+                <Button disabled={saving} onClick={() => save("draft")}>
+                  Save draft
+                </Button>
+              ) : null}
+              <Button variant="primary" loading={saving} onClick={() => save("published")}>
+                {primaryLabel}
+              </Button>
+            </>
+          }
+        />
       </div>
 
-      <div className="mx-auto w-full max-w-7xl pb-16 pt-[4.5rem]">
+      <div>
         {showErrors && errorList.length ? (
-          <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-            <FiAlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            <FiAlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
             <div>
-              <p className="font-semibold">Fix these before saving:</p>
-              <ul className="mt-1 list-disc pl-5">
+              <p className="font-medium">Fix these before saving:</p>
+              <ul className="mx-0 mt-1 mb-0 list-disc pl-5">
                 {errorList.map((e) => (
-                  <li key={e}>{e}</li>
+                  <li key={e} className="m-0">
+                    {e}
+                  </li>
                 ))}
               </ul>
             </div>
           </div>
         ) : null}
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           {/* ------------------------------------------------ main column */}
-          <div className="min-w-0 space-y-5">
+          <div className="min-w-0 space-y-4">
             <EditorCard title="Headline" description="What readers and Google see first.">
               <div className="space-y-4">
                 <div>
@@ -561,10 +545,10 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                     maxLength={200}
                     onChange={(e) => set("title", e.target.value)}
                     placeholder="e.g. How to Choose Your First Jamdani Saree"
-                    className={`${inputClass} text-base font-semibold`}
+                    className={`${inputClass} font-medium`}
                   />
                   {showErrors && errors.title ? (
-                    <p className="mt-1 text-xs text-rose-600">{errors.title}</p>
+                    <p className="mt-1 text-xs text-red-600">{errors.title}</p>
                   ) : null}
                 </div>
 
@@ -581,7 +565,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
 
                 <div>
                   <FieldLabel required>URL</FieldLabel>
-                  <div className="flex items-stretch overflow-hidden rounded-lg border border-slate-300 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100">
+                  <div className={prefixFieldClass}>
                     <span className="hidden items-center bg-gray-50 px-3 text-xs text-gray-500 sm:flex">
                       bongoboti.com/blogs/
                     </span>
@@ -593,7 +577,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                       }}
                       onBlur={() => set("slug", slugifyBlog(form.slug))}
                       placeholder="post-url"
-                      className="min-w-0 flex-1 border-0 px-3 py-2 text-sm outline-none"
+                      className="min-w-0 flex-1 border-0 px-3 text-sm outline-none"
                     />
                     <span className="flex items-center px-3 text-xs">
                       {slugState === "checking" ? (
@@ -603,7 +587,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                           <FiCheck className="h-4 w-4" /> Available
                         </span>
                       ) : slugState === "taken" ? (
-                        <span className="inline-flex items-center gap-1 text-rose-600">
+                        <span className="inline-flex items-center gap-1 text-red-600">
                           <FiX className="h-4 w-4" /> Taken
                         </span>
                       ) : null}
@@ -613,7 +597,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                     {slugTouched && !isEdit ? (
                       <button
                         type="button"
-                        className="text-blue-600 hover:underline"
+                        className="text-brand-600 hover:underline"
                         onClick={() => setSlugTouched(false)}
                       >
                         Generate from title
@@ -627,12 +611,12 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                     )}
                   </p>
                   {showErrors && errors.slug ? (
-                    <p className="mt-1 text-xs text-rose-600">{errors.slug}</p>
+                    <p className="mt-1 text-xs text-red-600">{errors.slug}</p>
                   ) : null}
                 </div>
 
                 <div>
-                  <FieldLabel required hint={`${form.brief.length} chars · 120–300 ideal`}>
+                  <FieldLabel required hint={`${form.brief.length} characters, 120–300 ideal`}>
                     Summary
                   </FieldLabel>
                   <textarea
@@ -644,7 +628,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                     className={`${inputClass} resize-y leading-relaxed`}
                   />
                   {showErrors && errors.brief ? (
-                    <p className="mt-1 text-xs text-rose-600">{errors.brief}</p>
+                    <p className="mt-1 text-xs text-red-600">{errors.brief}</p>
                   ) : null}
                 </div>
               </div>
@@ -671,7 +655,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                   />
                   <SeoFieldMeter kind="alt" value={form.imageAlt} />
                   {showErrors && errors.image ? (
-                    <p className="mt-2 text-xs text-rose-600">{errors.image}</p>
+                    <p className="mt-2 text-xs text-red-600">{errors.image}</p>
                   ) : null}
                 </div>
               </div>
@@ -688,7 +672,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
               title="Article body"
               description="Ordered sections. Use Heading 2 for main sections and Heading 3 inside them: they build the table of contents."
               action={
-                <span className="shrink-0 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
+                <span className="shrink-0 text-xs text-gray-500 tabular-nums">
                   {form.descriptions.length} section{form.descriptions.length === 1 ? "" : "s"}
                 </span>
               }
@@ -698,7 +682,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                 setBlogSections={(v) => set("descriptions", v ?? [])}
               />
               {showErrors && errors.body ? (
-                <p className="mt-2 text-xs text-rose-600">{errors.body}</p>
+                <p className="mt-2 text-xs text-red-600">{errors.body}</p>
               ) : null}
             </EditorCard>
 
@@ -751,8 +735,8 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                   />
                   <SeoFieldMeter kind="keywords" value={form.keywords} />
                 </div>
-                <details className="rounded-lg border border-gray-200 px-3 py-2">
-                  <summary className="cursor-pointer text-sm font-semibold text-gray-700">
+                <details className="border-t border-line pt-3">
+                  <summary className="cursor-pointer text-sm font-medium text-gray-900">
                     Advanced
                   </summary>
                   <div className="mt-3 space-y-4 pb-1">
@@ -781,31 +765,16 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
           </div>
 
           {/* --------------------------------------------------- sidebar */}
-          <aside className="space-y-5 lg:sticky lg:top-[120px] lg:max-h-[calc(100vh-130px)] lg:self-start lg:overflow-y-auto lg:pb-4">
+          <aside className="min-w-0 space-y-4">
             <EditorCard title="Publish">
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-2 text-center">
-                  <div className="rounded-lg bg-gray-50 px-2 py-2">
-                    <p className="flex items-center justify-center gap-1 text-lg font-bold text-gray-900">
-                      <FiClock className="h-4 w-4 text-gray-400" />
-                      {stats.readingTime} min
-                    </p>
-                    <p className="text-[11px] text-gray-500">read time</p>
-                  </div>
-                  <div className="rounded-lg bg-gray-50 px-2 py-2">
-                    <p className="flex items-center justify-center gap-1 text-lg font-bold text-gray-900">
-                      <FiFileText className="h-4 w-4 text-gray-400" />
-                      {stats.wordCount.toLocaleString()}
-                    </p>
-                    <p className="text-[11px] text-gray-500">words</p>
-                  </div>
-                </div>
+                <p className="text-sm text-gray-600 tabular-nums">
+                  {stats.wordCount.toLocaleString()} words, {stats.readingTime} min read
+                </p>
 
                 <div>
                   <FieldLabel hint="Your local time">
-                    <span className="inline-flex items-center gap-1">
-                      <FiCalendar className="h-3.5 w-3.5" /> Publish date
-                    </span>
+                    Publish date
                   </FieldLabel>
                   <input
                     type="datetime-local"
@@ -824,7 +793,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                     <button
                       type="button"
                       onClick={() => set("publishedAt", "")}
-                      className="mt-1 text-xs text-blue-600 hover:underline"
+                      className="mt-1 text-xs text-brand-600 hover:underline"
                     >
                       Clear date
                     </button>
@@ -832,7 +801,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                 </div>
 
                 {isEdit && saved ? (
-                  <dl className="space-y-1 border-t border-gray-100 pt-3 text-xs">
+                  <dl className="space-y-1 border-t border-line pt-3 text-xs">
                     {saved.publishedAt && savedState !== "draft" ? (
                       <div className="flex justify-between gap-2">
                         <dt className="text-gray-500">{savedState === "scheduled" ? "Goes live" : "Published"}</dt>
@@ -857,14 +826,9 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                 ) : null}
 
                 {isEdit && savedState !== "draft" ? (
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => save("draft")}
-                    className="w-full rounded-lg border border-gray-200 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50"
-                  >
+                  <Button className="w-full" disabled={saving} onClick={() => save("draft")}>
                     Unpublish (move to drafts)
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             </EditorCard>
@@ -886,7 +850,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                     ))}
                   </select>
                   {showErrors && errors.category ? (
-                    <p className="mt-1 text-xs text-rose-600">{errors.category}</p>
+                    <p className="mt-1 text-xs text-red-600">{errors.category}</p>
                   ) : null}
                 </div>
                 <div>
@@ -915,14 +879,14 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                     {authors.map((a) => (
                       <option key={a._id} value={a._id}>
                         {a.name}
-                        {a.designation ? ` · ${a.designation}` : ""}
+                        {a.designation ? `, ${a.designation}` : ""}
                       </option>
                     ))}
                   </select>
                   {author && !author.profileComplete ? (
-                    <p className="mt-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+                    <p className="mt-1.5 text-xs text-amber-800">
                       Profile missing: {author.missing.join(", ")}.{" "}
-                      <Link to={ROUTES.BLOGS.AUTHORS} className="font-semibold underline">
+                      <Link to={ROUTES.BLOGS.AUTHORS} className="font-medium underline">
                         Complete it
                       </Link>
                     </p>
@@ -941,7 +905,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                       .map((a) => (
                         <option key={a._id} value={a._id}>
                           {a.name}
-                          {a.designation ? ` · ${a.designation}` : ""}
+                          {a.designation ? `, ${a.designation}` : ""}
                         </option>
                       ))}
                   </select>

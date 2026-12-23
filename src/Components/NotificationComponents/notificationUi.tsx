@@ -1,3 +1,4 @@
+import { Badge } from "@/Components/ui";
 import { NotificationSeverity } from "@/services/notificationServices";
 import {
   FiAlertOctagon,
@@ -12,7 +13,7 @@ import { SEVERITY_STYLES } from "./notificationUtils";
 export const NotificationIcon = ({
   type,
   severity,
-  className = "size-9",
+  className = "",
 }: {
   type: string;
   severity: NotificationSeverity;
@@ -35,7 +36,7 @@ export const NotificationIcon = ({
     );
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full ${style.iconWrap} ${className}`}
+      className={`inline-flex shrink-0 ${style.iconWrap} ${className}`}
     >
       {icon}
     </span>
@@ -49,11 +50,8 @@ export const SeverityBadge = ({
 }) => {
   const style = SEVERITY_STYLES[severity] ?? SEVERITY_STYLES.info;
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${style.badge}`}
-    >
-      <span className={`size-1.5 rounded-full ${style.dot}`} />
+    <Badge tone={style.badge} dot>
       {style.label}
-    </span>
+    </Badge>
   );
 };

@@ -1,5 +1,17 @@
-import CustomDropdown from "@/Components/ReusableComponents/CustomDropdown/CustomDropdown";
-import SpinnerLoader from "@/Components/ReusableComponents/SpinnerLoader/SpinnerLoader";
+import {
+  adminListPageClass,
+  adminTableWrapClass,
+} from "@/Components/ReusableComponents/AdminTable/AdminTable";
+import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Segmented,
+  TableSkeleton,
+  Toolbar,
+} from "@/Components/ui";
 import { AWS_IMAGE_URL } from "@/environment/environment";
 import {
   SingleBrand,
@@ -15,7 +27,7 @@ import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiImage } from "react-icons/fi";
+import { FiImage, FiMove } from "react-icons/fi";
 import { RxDragHandleDots2 } from "react-icons/rx";
 
 import {
@@ -76,67 +88,73 @@ const SortableProductRow = ({
   };
 
   return (
-    <div
+    <li
       ref={setNodeRef}
       style={style}
-      className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3 shadow-sm transition hover:border-gray-200 hover:shadow-md"
+      className="mb-0 flex items-center gap-3 border-b border-line bg-surface px-3 py-2 last:border-b-0"
     >
-      {/* Drag Handle */}
+      {/* Drag handle */}
       <div
         {...listeners}
         {...attributes}
-        className="flex h-9 w-6 flex-shrink-0 cursor-grab select-none items-center justify-center rounded-lg text-gray-300 transition hover:bg-gray-100 hover:text-gray-500 active:cursor-grabbing"
+        aria-label={`Drag ${product.name}`}
+        className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-gray-400 select-none hover:bg-gray-100 hover:text-gray-700 active:cursor-grabbing"
         title="Drag to reorder"
       >
-        <RxDragHandleDots2 size={18} />
+        <RxDragHandleDots2 aria-hidden className="size-4.5" />
       </div>
 
-      {/* Serial Number (editable — type a position & press Enter) */}
-      <input
-        type="number"
-        min={1}
-        max={total}
-        value={positionValue}
-        onChange={(e) => setPositionValue(e.target.value)}
-        onBlur={commitPosition}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        }}
-        title="Type a serial number and press Enter to move"
-        className="h-9 w-14 flex-shrink-0 rounded-lg border border-gray-200 bg-gray-50 text-center text-xs font-bold text-gray-800 outline-none transition focus:border-black focus:bg-white focus:ring-2 focus:ring-black/10 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-      />
+      {/* Position: type a number and press Enter to move */}
+      <div className="w-14 shrink-0">
+        <input
+          type="number"
+          min={1}
+          max={total}
+          value={positionValue}
+          onChange={(e) => setPositionValue(e.target.value)}
+          onBlur={commitPosition}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          }}
+          aria-label={`Position of ${product.name}`}
+          title="Type a position and press Enter to move"
+          className={getFieldClass(
+            false,
+            "text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+          )}
+        />
+      </div>
 
-      {/* Image */}
-      <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg border border-gray-100 bg-gray-50">
+      <div className="size-10 shrink-0 overflow-hidden rounded-md border border-line bg-gray-50">
         {product.mainImageUrl ? (
           <img
             src={`${AWS_IMAGE_URL}/${product.mainImageUrl}`}
-            alt={product.name}
-            className="h-full w-full object-cover"
+            alt=""
+            className="size-full object-cover"
             loading="lazy"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-gray-300">
-            <FiImage size={18} />
+          <div className="flex size-full items-center justify-center text-gray-400">
+            <FiImage aria-hidden />
           </div>
         )}
       </div>
 
-      {/* Info */}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-gray-800">
+        <p className="truncate text-sm font-medium text-gray-900">
           {product.name}
         </p>
-        <p className="mt-0.5 truncate text-[11px] text-gray-400">
-          SKU: {product.id} · {product.brand} · {product.productCategory}
+        <p className="mt-0.5 truncate text-xs text-gray-500">
+          {[product.id, product.brand, product.productCategory]
+            .filter(Boolean)
+            .join(", ")}
         </p>
       </div>
 
-      {/* Price */}
-      <p className="flex-shrink-0 text-sm font-semibold text-gray-700">
-        ৳ {product.price}
+      <p className="shrink-0 text-sm text-gray-900 tabular-nums">
+        ৳{product.price}
       </p>
-    </div>
+    </li>
   );
 };
 
@@ -191,7 +209,7 @@ const ProductSortingPage = () => {
     page: 1,
   } as any);
 
-  const { data: products, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data: products, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
     enabled: !!selectedSlug,
   });
@@ -267,123 +285,110 @@ const ProductSortingPage = () => {
 
   /* -------------------- UI -------------------- */
 
+  const typeLabel = sortType === "brand" ? "brand" : "category";
+
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-8">
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-gray-800 md:text-2xl">
-            🗂️ Product Sorting
-          </h2>
-          <p className="mt-0.5 text-xs text-gray-400">
-            Pick a brand or category, then drag products — or type a serial
-            number and press Enter — to set the order they appear in
-          </p>
-        </div>
-        {hasChanged && (
-          <button
-            onClick={handleSaveOrder}
-            disabled={reorderMutation.isLoading}
-            className="w-full rounded-xl bg-green-600 px-8 py-2.5 text-sm font-medium text-white transition hover:bg-green-700 disabled:bg-slate-300 sm:w-auto"
+    <div className={`${adminListPageClass} max-lg:h-auto`}>
+      <PageHeader
+        title="Product sorting"
+        description="Drag products, or type a position and press Enter, to set the order they appear in."
+        actions={
+          <>
+            {hasChanged ? (
+              <span role="status" className="text-xs text-amber-700">
+                Unsaved order
+              </span>
+            ) : null}
+            <Button
+              variant="primary"
+              onClick={handleSaveOrder}
+              disabled={!hasChanged}
+              loading={reorderMutation.isLoading}
+            >
+              {reorderMutation.isLoading ? "Saving..." : "Save order"}
+            </Button>
+          </>
+        }
+      />
+
+      <Toolbar>
+        <Segmented
+          label="Sort by"
+          value={sortType}
+          options={[
+            { value: "category", label: "Category" },
+            { value: "brand", label: "Brand" },
+          ]}
+          onChange={handleTypeChange}
+        />
+        <div className="w-full sm:w-64">
+          <select
+            aria-label={`Select ${typeLabel}`}
+            value={selectedSlug}
+            onChange={(e) => setSelectedSlug(e.target.value)}
+            className={getFieldClass(false, "cursor-pointer px-2.5")}
           >
-            {reorderMutation.isLoading ? "Saving..." : "Save Order"}
-          </button>
+            <option value="">Select {typeLabel}</option>
+            {options.map((option: { label: string; value: string }) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {selectedSlug && !isLoading ? (
+          <p className="text-xs text-gray-500">
+            {sortedProducts.length} products in {selectedLabel} (max{" "}
+            {MAX_PRODUCTS})
+          </p>
+        ) : null}
+      </Toolbar>
+
+      <div className={adminTableWrapClass}>
+        {!selectedSlug ? (
+          <EmptyState
+            icon={<FiMove />}
+            title={`Select a ${typeLabel}`}
+            message="Its products load here in their current order."
+          />
+        ) : isLoading ? (
+          <TableSkeleton />
+        ) : isError ? (
+          <ErrorState
+            message="Products could not be loaded."
+            onRetry={() => refetch()}
+          />
+        ) : sortedProducts.length ? (
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext
+              items={sortedProducts.map((p) => p._id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <ul className="m-0 list-none">
+                {sortedProducts.map((product, index) => (
+                  <SortableProductRow
+                    key={product._id}
+                    product={product}
+                    index={index}
+                    total={sortedProducts.length}
+                    onMove={handleMoveToPosition}
+                  />
+                ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
+        ) : (
+          <EmptyState
+            icon={<FiImage />}
+            title="No products"
+            message={`This ${typeLabel} has no products to sort.`}
+          />
         )}
       </div>
-
-      {/* Filter Card */}
-      <div className="mb-6 rounded-2xl bg-white p-4 shadow-md sm:p-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="flex flex-col">
-            <label className="mb-1 text-sm font-medium">Sort Based On</label>
-            <div className="flex rounded-xl border border-gray-200 bg-gray-50 p-1">
-              {(["category", "brand"] as SortType[]).map((type) => (
-                <button
-                  key={type}
-                  onClick={() => handleTypeChange(type)}
-                  className={`flex-1 rounded-lg px-4 py-2 text-sm font-medium capitalize transition ${
-                    sortType === type
-                      ? "bg-gray-900 text-white shadow"
-                      : "text-gray-500 hover:text-gray-800"
-                  }`}
-                >
-                  {type}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-col">
-            <label className="mb-1 text-sm font-medium">
-              Select {sortType === "brand" ? "Brand" : "Category"}
-            </label>
-            <CustomDropdown
-              options={options}
-              selectedValue={selectedSlug}
-              onSelect={(value: string) => setSelectedSlug(value)}
-              width="100%"
-              placeholder={`Select ${
-                sortType === "brand" ? "brand" : "category"
-              }`}
-            />
-          </div>
-
-          {selectedSlug && !isLoading ? (
-            <div className="flex flex-col justify-end">
-              <p className="rounded-xl bg-gray-50 px-4 py-2.5 text-sm text-gray-600">
-                <span className="font-semibold text-gray-800">
-                  {sortedProducts.length}
-                </span>{" "}
-                products loaded for{" "}
-                <span className="font-semibold text-gray-800">
-                  {selectedLabel}
-                </span>{" "}
-                (max {MAX_PRODUCTS})
-              </p>
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      {/* Product List */}
-      {!selectedSlug ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-gray-200 bg-white py-20 text-gray-400">
-          <FiImage size={28} />
-          <p className="text-sm">
-            Select a {sortType} above to load its products
-          </p>
-        </div>
-      ) : isLoading ? (
-        <SpinnerLoader />
-      ) : sortedProducts.length ? (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext
-            items={sortedProducts.map((p) => p._id)}
-            strategy={verticalListSortingStrategy}
-          >
-            <div className="flex flex-col gap-2">
-              {sortedProducts.map((product, index) => (
-                <SortableProductRow
-                  key={product._id}
-                  product={product}
-                  index={index}
-                  total={sortedProducts.length}
-                  onMove={handleMoveToPosition}
-                />
-              ))}
-            </div>
-          </SortableContext>
-        </DndContext>
-      ) : (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-gray-200 bg-white py-20 text-gray-400">
-          <FiImage size={28} />
-          <p className="text-sm">No products found for this {sortType}</p>
-        </div>
-      )}
     </div>
   );
 };

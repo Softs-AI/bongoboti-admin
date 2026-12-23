@@ -16,12 +16,11 @@ import {
   AdminListHeader,
   DateCell,
   IndexCell,
-  NameCell,
+  NameSlugCell,
   RowActions,
-  SlugCell,
 } from "@/Components/ReusableComponents/AdminListPage";
+import { adminListPageClass } from "@/Components/ReusableComponents/AdminTable/AdminTable";
 import Modal from "../ReusableComponents/Modal/Modal";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
 import { deleteModal } from "../utils/commonModal";
 import AddOrEditOriginModal from "./AddOrEditOriginModal";
 
@@ -55,7 +54,7 @@ const OriginPageOverview = () => {
   const [search, setSearch] = useState<string>("");
 
   const { api, getKey } = getAdminOriginListApi();
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
@@ -90,21 +89,20 @@ const OriginPageOverview = () => {
       width: "w-12",
       render: (_row, index) => IndexCell(index),
     },
-    { key: "name", label: "Region / Weave", render: (row) => NameCell(row.name) },
+    {
+      key: "name",
+      label: "Region / weave",
+      render: (row) => NameSlugCell(row.name, row.slug),
+    },
     {
       key: "title",
       label: "Title",
       render: (row) =>
         row.title ? (
-          <span className="text-xs text-gray-700">{row.title}</span>
+          row.title
         ) : (
-          <span className="text-[11px] text-gray-300">—</span>
+          <span className="text-gray-400">—</span>
         ),
-    },
-    {
-      key: "slug",
-      label: "Slug",
-      render: (row) => SlugCell(row.slug || "—"),
     },
     {
       key: "createdAt",
@@ -122,7 +120,7 @@ const OriginPageOverview = () => {
       key: "actions",
       label: "Actions",
       width: "w-24",
-      align: "center",
+      align: "right",
       render: (row) => (
         <RowActions
           onEdit={() => {
@@ -138,12 +136,11 @@ const OriginPageOverview = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-3 pb-6">
+    <div className={adminListPageClass}>
       <AdminListHeader
-        title="Regions / Weaves"
-        icon={<FiFlag />}
+        title="Regions and weaves"
         count={rows.length}
-        countLabel="regions"
+        countLabel={rows.length === 1 ? "region" : "regions"}
         matchCount={filteredRows.length}
         search={search}
         onSearchChange={setSearch}
@@ -152,32 +149,33 @@ const OriginPageOverview = () => {
         onAction={() => setIsAddBannerModalOpen(true)}
       />
 
-      {isLoading ? (
-        <SpinnerLoader />
-      ) : filteredRows.length ? (
-        <AdminDataTable
-          columns={columns}
-          rows={filteredRows}
-          rowKey={(row) => row._id}
-          minWidth="min-w-[680px]"
-        />
-      ) : (
-        <AdminListEmptyState
-          icon={<FiFlag />}
-          title={
-            search.trim() ? "Nothing matches your search" : "No regions yet"
-          }
-          message={
-            search.trim()
-              ? "Try a different region name."
-              : "Add a region or weave (e.g. Dhakai, Tangail, Benarasi)."
-          }
-          actionLabel={search.trim() ? undefined : "Add region"}
-          onAction={
-            search.trim() ? undefined : () => setIsAddBannerModalOpen(true)
-          }
-        />
-      )}
+      <AdminDataTable
+        columns={columns}
+        rows={filteredRows}
+        rowKey={(row) => row._id}
+        minWidth="min-w-[680px]"
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={refetch}
+        empty={
+          search.trim() ? (
+            <AdminListEmptyState
+              title="Nothing matches your search"
+              message="Try a different region name."
+              actionLabel="Clear search"
+              onAction={() => setSearch("")}
+            />
+          ) : (
+            <AdminListEmptyState
+              icon={<FiFlag />}
+              title="No regions yet"
+              message="Add a region or weave (e.g. Dhakai, Tangail, Benarasi)."
+              actionLabel="Add region"
+              onAction={() => setIsAddBannerModalOpen(true)}
+            />
+          )
+        }
+      />
 
       <Modal
         setShowModal={setIsAddBannerModalOpen}

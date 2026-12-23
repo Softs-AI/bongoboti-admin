@@ -2,10 +2,13 @@ import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { getAdminCouriersApi, SingleCourier } from "@/services/courierServices";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { FiX } from "react-icons/fi";
+import { Button, EmptyState, IconButton, TableSkeleton } from "../ui";
 import BookOrderOnPathaoModal from "./BookOrderOnPathaoModal";
 import BookOrderOnSteadfastModal from "./BookOrderOnSteadfastModal";
 import BookOrderOnRedxModal from "./BookOrderOnRedxModal";
 import BookOrderOnCarrybeeModal from "./BookOrderOnCarrybeeModal";
+import { bookingControlClass, bookingLabelClass } from "./courierBookingStyles";
 
 const SUPPORTED_COURIER_TYPES = [
   "PATHAO",
@@ -78,33 +81,20 @@ const BookOrderOnCourierModal = ({
 
   if (isCouriersLoading) {
     return (
-      <div className="flex w-[min(94vw,860px)] flex-col items-center justify-center gap-4 rounded-2xl bg-white p-10 shadow-2xl">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
-        <p className="text-sm font-medium text-slate-600">
-          Loading couriers...
-        </p>
+      <div className="w-[min(94vw,720px)] rounded-2xl bg-surface shadow-dialog">
+        <TableSkeleton rows={6} />
       </div>
     );
   }
 
   if (!selectedCourier) {
     return (
-      <div className="w-[min(94vw,860px)] rounded-2xl bg-white p-8 shadow-2xl">
-        <h2 className="text-center text-lg font-semibold text-slate-800">
-          No supported couriers found
-        </h2>
-        <p className="mt-2 text-center text-sm text-slate-500">
-          Add a Pathao, Steadfast, RedX or Carrybee courier in Courier Settings first.
-        </p>
-        <div className="mt-6 flex justify-center">
-          <button
-            type="button"
-            onClick={handleClose}
-            className="rounded-lg bg-slate-700 px-6 py-2 text-sm font-medium text-white hover:bg-slate-800"
-          >
-            Close
-          </button>
-        </div>
+      <div className="w-[min(94vw,480px)] rounded-2xl bg-surface shadow-dialog">
+        <EmptyState
+          title="No supported courier found"
+          message="Add a Pathao, Steadfast, RedX or Carrybee courier in courier settings first."
+          action={<Button onClick={handleClose}>Close</Button>}
+        />
       </div>
     );
   }
@@ -113,28 +103,31 @@ const BookOrderOnCourierModal = ({
 
   return (
     <div
-      className="flex w-[min(94vw,860px)] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+      className="flex w-[min(94vw,720px)] flex-col overflow-hidden rounded-2xl bg-surface shadow-dialog"
       style={{ maxHeight: "90vh" }}
     >
-      {/* Header — courier picker, never scrolls */}
-      <div className="flex flex-shrink-0 flex-col gap-3 border-b border-gray-100 bg-gray-50 px-5 py-4 sm:flex-row sm:items-center sm:gap-4">
-        <div className="flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
-            Courier
-          </p>
-          <p className="mt-0.5 text-base font-semibold text-gray-900">
-            {selectedCourier.nickname}
-            <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
-              {selectedCourier.courierType}
-            </span>
-          </p>
+      <header className="shrink-0 border-b border-line px-5 py-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-gray-900">
+              Book courier
+            </h2>
+            {orderDetails?.orderId ? (
+              <p className="text-xs text-gray-500">
+                Order {orderDetails.orderId}
+              </p>
+            ) : null}
+          </div>
+          <IconButton label="Close" onClick={handleClose}>
+            <FiX className="size-4" />
+          </IconButton>
         </div>
-        <label className="flex flex-col gap-1 text-xs font-medium text-gray-600 sm:min-w-[220px]">
-          <span>Switch courier</span>
+        <label className={`${bookingLabelClass} mt-3`}>
+          <span>Courier account</span>
           <select
             value={selectedCourierIndex}
             onChange={(e) => setSelectedCourierIndex(Number(e.target.value))}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            className={bookingControlClass(false)}
           >
             {couriers.map((courier: SingleCourier, index: number) => (
               <option key={courier._id} value={index}>
@@ -143,7 +136,7 @@ const BookOrderOnCourierModal = ({
             ))}
           </select>
         </label>
-      </div>
+      </header>
 
       {/* Form — fills remaining height, scroll lives inside */}
       <div className="flex min-h-0 flex-1 flex-col">
@@ -154,7 +147,7 @@ const BookOrderOnCourierModal = ({
             selectedCourier={selectedCourier}
           />
         ) : (
-          <p className="p-6 text-center text-sm text-slate-500">
+          <p className="p-6 text-center text-sm text-gray-500">
             Unsupported courier type: {selectedCourier.courierType}
           </p>
         )}

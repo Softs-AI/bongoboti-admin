@@ -7,6 +7,7 @@ import {
   DndContext,
   DragEndEvent,
   closestCenter,
+  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
@@ -16,22 +17,22 @@ import {
   useSortable,
   verticalListSortingStrategy,
   arrayMove,
+  sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-  FiCalendar,
-  FiEdit2,
-  FiHome,
-  FiLayers,
-  FiPackage,
-  FiPlus,
-  FiSave,
-  FiTag,
-  FiTrash2,
-} from "react-icons/fi";
+import { FiEdit2, FiPlus, FiTag, FiTrash2 } from "react-icons/fi";
 import { MdDragIndicator } from "react-icons/md";
 import Switch from "react-switch";
 
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  PageHeader,
+  Tone,
+} from "@/Components/ui";
 import SpinnerLoader from "@/Components/ReusableComponents/SpinnerLoader/SpinnerLoader";
 import { deleteModal } from "@/Components/utils/commonModal";
 import {
@@ -43,6 +44,7 @@ import {
 import { AWS_IMAGE_URL } from "@/environment/environment";
 import { HOMEPAGE_OFFER_PRODUCT_LIMIT } from "@/utils/homepageOfferStyles";
 
+// react-switch needs a hex value (brand-600).
 const BRAND = "#8a1538";
 
 const bannerSrc = (bannerUrl?: string) =>
@@ -59,67 +61,50 @@ const formatDate = (value?: string) => {
 };
 
 /** Live / Scheduled / Expired from the offer's own window. */
-const getSchedule = (offer: any) => {
+const getSchedule = (offer: any): { label: string; tone: Tone } => {
   const now = Date.now();
   const start = offer.startTime ? new Date(offer.startTime).getTime() : null;
   const end = offer.endTime ? new Date(offer.endTime).getTime() : null;
 
-  if (end && end < now)
-    return { label: "Expired", className: "bg-gray-100 text-gray-500 ring-gray-200", dot: "bg-gray-400" };
-  if (start && start > now)
-    return { label: "Scheduled", className: "bg-sky-50 text-sky-700 ring-sky-200", dot: "bg-sky-500" };
-  return {
-    label: "Live",
-    className: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-    dot: "bg-emerald-500",
-  };
+  if (end && end < now) return { label: "Expired", tone: "neutral" };
+  if (start && start > now) return { label: "Scheduled", tone: "info" };
+  return { label: "Live", tone: "success" };
 };
 
-/** Compact labelled switch used for the two visibility flags. */
+/** Labelled switch used for the two visibility flags. */
 const VisibilityToggle = ({
   label,
-  icon,
   checked,
   disabled,
   onChange,
 }: {
   label: string;
-  icon: React.ReactNode;
   checked: boolean;
   disabled?: boolean;
   onChange: (checked: boolean) => void;
 }) => (
-  <div
-    className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 transition ${
-      checked
-        ? "border-[#8a1538]/40 bg-[#8a1538]/[0.06]"
-        : "border-gray-200 bg-white"
-    } ${disabled ? "opacity-60" : ""}`}
+  <label
+    className={`flex items-center justify-between gap-3 text-xs text-gray-700 ${
+      disabled ? "opacity-60" : "cursor-pointer"
+    }`}
   >
-    <span
-      className={`flex size-6 shrink-0 items-center justify-center rounded-md text-xs transition ${
-        checked ? "bg-[#8a1538] text-white" : "bg-gray-100 text-gray-400"
-      }`}
-    >
-      {icon}
-    </span>
-    <span className="text-[11px] font-semibold text-gray-700">{label}</span>
+    {label}
     <Switch
       onChange={onChange}
       checked={checked}
       disabled={disabled}
       onColor={BRAND}
       onHandleColor="#ffffff"
-      offColor="#e5e7eb"
+      offColor="#d1d5db"
       offHandleColor="#ffffff"
       handleDiameter={14}
       height={18}
-      width={34}
+      width={32}
       uncheckedIcon={false}
       checkedIcon={false}
-      activeBoxShadow={`0 0 2px 3px ${BRAND}40`}
+      activeBoxShadow={`0 0 0 3px ${BRAND}40`}
     />
-  </div>
+  </label>
 );
 
 // --- Sortable Item with Drag Handle ---
@@ -154,104 +139,82 @@ const SortableItem = ({
   const inHomepage = offer.showInHomepage !== false;
   const inNavbar = offer.showInNavbar === true;
 
+  const productCount = offer.products.length;
+
   return (
-    <div
+    <li
       ref={setNodeRef}
       style={style}
-      className={`flex gap-3 rounded-xl border bg-white p-3 transition ${
-        isDragging ? "border-[#8a1538] shadow-lg" : "border-gray-200 shadow-sm"
+      className={`m-0 flex gap-3 bg-surface py-3 pr-3 pl-1.5 ${
+        isDragging ? "relative z-10 shadow-popover" : ""
       }`}
     >
-      <button
-        type="button"
-        {...listeners}
-        {...attributes}
-        title="Drag to reorder"
-        className="mt-1 cursor-grab self-start text-gray-300 transition hover:text-[#8a1538] active:cursor-grabbing"
-      >
-        <MdDragIndicator className="size-5" />
-      </button>
+      <div className="flex shrink-0 items-center gap-2 self-start sm:h-16">
+        <button
+          type="button"
+          {...listeners}
+          {...attributes}
+          aria-label={`Reorder ${offer.title}`}
+          title="Drag to reorder"
+          className="flex h-10 w-6 cursor-grab touch-none items-center justify-center rounded-md text-gray-400 transition-colors hover:text-gray-900 active:cursor-grabbing"
+        >
+          <MdDragIndicator aria-hidden className="size-4.5" />
+        </button>
+        <span className="w-4 text-right text-sm text-gray-500 tabular-nums">
+          {position}
+        </span>
+      </div>
 
       {offer.bannerUrl ? (
         <img
           src={bannerSrc(offer.bannerUrl)}
-          alt={offer.title}
+          alt=""
           loading="lazy"
-          className="hidden size-20 shrink-0 rounded-lg border border-gray-200 object-cover sm:block"
+          className="hidden h-16 w-24 shrink-0 rounded-md border border-line object-cover sm:block"
         />
       ) : (
-        <div className="hidden size-20 shrink-0 items-center justify-center rounded-lg border border-dashed border-gray-200 bg-gray-50 text-gray-300 sm:flex">
-          <FiTag />
-        </div>
+        <span className="hidden h-16 w-24 shrink-0 items-center justify-center rounded-md border border-line bg-gray-50 text-gray-400 sm:flex">
+          <FiTag aria-hidden />
+        </span>
       )}
 
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[10px] font-bold text-gray-500">
-                {position}
-              </span>
-              <h3 className="truncate text-sm font-bold text-gray-900">
-                {offer.title}
-              </h3>
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${schedule.className}`}
-              >
-                <span className={`size-1.5 rounded-full ${schedule.dot}`} />
-                {schedule.label}
-              </span>
-            </div>
-
-            <p className="mt-1 line-clamp-1 text-[11px] text-gray-500">
-              {offer.description || "No description"}
-            </p>
-
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                {offer.specialDiscount}% OFF
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">
-                <FiPackage className="size-2.5" />
-                {offer.products.length}{" "}
-                {offer.products.length === 1 ? "product" : "products"}
-                {offer.products.length > HOMEPAGE_OFFER_PRODUCT_LIMIT
-                  ? ` · ${HOMEPAGE_OFFER_PRODUCT_LIMIT} on home`
-                  : ""}
-              </span>
-              {start || end ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">
-                  <FiCalendar className="size-2.5" />
-                  {start ?? "—"} → {end ?? "—"}
-                </span>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/special-offers/edit/${offer._id}`);
-              }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-[11px] font-medium text-gray-600 transition hover:border-[#8a1538]/40 hover:bg-[#8a1538]/10 hover:text-[#8a1538]"
+      <div className="flex min-w-0 flex-1 flex-col gap-x-8 gap-y-3 lg:flex-row lg:items-center">
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2
+              className="truncate text-sm font-medium text-gray-900"
+              title={offer.title}
             >
-              <FiEdit2 className="size-3" /> Edit
-            </button>
-            <button
-              onClick={() => handleDeleteOffer(offer._id)}
-              title="Delete offer"
-              className="flex size-7 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition hover:bg-rose-50 hover:text-rose-600"
-            >
-              <FiTrash2 className="size-3.5" />
-            </button>
+              {offer.title}
+            </h2>
+            <Badge dot tone={schedule.tone}>
+              {schedule.label}
+            </Badge>
           </div>
+          <p className="line-clamp-1 text-xs text-gray-500">
+            {offer.description || "No description"}
+          </p>
+          <p className="mt-1 flex flex-wrap gap-x-4 text-xs text-gray-500 tabular-nums">
+            <span className="font-medium text-gray-900">
+              {offer.specialDiscount}% off
+            </span>
+            <span>
+              {productCount} {productCount === 1 ? "product" : "products"}
+              {productCount > HOMEPAGE_OFFER_PRODUCT_LIMIT
+                ? ` (${HOMEPAGE_OFFER_PRODUCT_LIMIT} on homepage)`
+                : ""}
+            </span>
+            {start || end ? (
+              <span>
+                {start ?? "—"} to {end ?? "—"}
+              </span>
+            ) : null}
+          </p>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-2.5">
+        <div className="flex shrink-0 gap-x-6 gap-y-2 lg:w-32 lg:flex-col">
           <VisibilityToggle
             label="Homepage"
-            icon={<FiHome />}
             checked={inHomepage}
             disabled={pendingField === "showInHomepage"}
             onChange={(checked) =>
@@ -260,7 +223,6 @@ const SortableItem = ({
           />
           <VisibilityToggle
             label="Navbar"
-            icon={<FiLayers />}
             checked={inNavbar}
             disabled={pendingField === "showInNavbar"}
             onChange={(checked) =>
@@ -269,7 +231,26 @@ const SortableItem = ({
           />
         </div>
       </div>
-    </div>
+
+      <div className="flex shrink-0 items-center gap-0.5 self-start sm:h-16">
+        <IconButton
+          label={`Edit ${offer.title}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/special-offers/edit/${offer._id}`);
+          }}
+        >
+          <FiEdit2 className="size-3.5" />
+        </IconButton>
+        <IconButton
+          label={`Delete ${offer.title}`}
+          tone="danger"
+          onClick={() => handleDeleteOffer(offer._id)}
+        >
+          <FiTrash2 className="size-3.5" />
+        </IconButton>
+      </div>
+    </li>
   );
 };
 
@@ -282,7 +263,7 @@ const HomepageOfferSectionsPage = () => {
   const { api: reorderApi } = reorderSpecialOfferApi();
   const { api: updateApi } = updateSpecialOfferApi();
 
-  const { data, isLoading, refetch } = useQuery(getKey(), getAllApi);
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), getAllApi);
 
   const { mutateAsync: removeOfferMutateAsync } = useMutation(deleteApi, {
     onSuccess: () => refetch(),
@@ -311,7 +292,12 @@ const HomepageOfferSectionsPage = () => {
     }
   }, [data]);
 
-  const sensors = useSensors(useSensor(PointerSensor));
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -380,7 +366,7 @@ const HomepageOfferSectionsPage = () => {
   };
 
   const handleDeleteOffer = (id: string) => {
-    deleteModal("Home Page Offer", () =>
+    deleteModal("Special offer", () =>
       toast.promise(
         removeOfferMutateAsync(id),
         {
@@ -403,58 +389,42 @@ const HomepageOfferSectionsPage = () => {
   ).length;
 
   return (
-    <div className="flex flex-col gap-3 pb-8">
-      {/* -------------------------------- header -------------------------------- */}
-      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white/95 p-3 shadow-sm backdrop-blur">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-[#8a1538]/10 text-lg text-[#8a1538]">
-            <FiTag />
-          </span>
-          <div>
-            <h1 className="text-base font-bold text-gray-900 md:text-lg">
-              Special Offers
-            </h1>
-            <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-gray-500">
-              <span>{offers.length} total</span>
-              <span className="inline-flex items-center gap-1">
-                <FiHome className="size-3" /> {homepageCount} on homepage
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <FiLayers className="size-3" /> {navbarCount} in navbar
-              </span>
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {hasChanged && (
-            <button
-              onClick={handleUpdateOrder}
-              disabled={isReordering}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+    <div>
+      <PageHeader
+        title="Special offers"
+        count={`${offers.length} total, ${homepageCount} on homepage, ${navbarCount} in navbar`}
+        description={
+          hasChanged
+            ? "The order changed. Save it to update the storefront."
+            : offers.length > 1
+              ? "Offers appear in this order. Drag a row by its handle to move it."
+              : undefined
+        }
+        actions={
+          <>
+            {hasChanged ? (
+              <Button
+                variant="primary"
+                loading={isReordering}
+                onClick={handleUpdateOrder}
+              >
+                Save order
+              </Button>
+            ) : null}
+            <Button
+              variant={hasChanged ? "secondary" : "primary"}
+              icon={<FiPlus />}
+              onClick={() => navigate("/special-offers/create")}
             >
-              <FiSave />
-              {isReordering ? "Updating..." : "Save order"}
-            </button>
-          )}
+              Create offer
+            </Button>
+          </>
+        }
+      />
 
-          <button
-            onClick={() => navigate("/special-offers/create")}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#8a1538] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:opacity-90"
-          >
-            <FiPlus /> Create offer
-          </button>
-        </div>
-      </div>
-
-      {hasChanged ? (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200 ring-inset">
-          Order changed — save it to apply the new sequence on the storefront.
-        </p>
-      ) : null}
-
-      {/* --------------------------------- list --------------------------------- */}
-      {offers.length ? (
+      {isError ? (
+        <ErrorState onRetry={refetch} />
+      ) : offers.length ? (
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -464,7 +434,7 @@ const HomepageOfferSectionsPage = () => {
             items={offers.map((o) => o._id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="flex flex-col gap-2.5">
+            <ol className="m-0 list-none divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
               {offers.map((offer, index) => (
                 <SortableItem
                   key={offer._id}
@@ -480,25 +450,21 @@ const HomepageOfferSectionsPage = () => {
                   }
                 />
               ))}
-            </div>
+            </ol>
           </SortableContext>
         </DndContext>
       ) : (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 bg-white p-12 text-center">
-          <span className="flex size-14 items-center justify-center rounded-full bg-gray-100 text-2xl text-gray-400">
-            <FiTag />
-          </span>
-          <p className="text-sm font-semibold text-gray-700">No offers yet</p>
-          <p className="max-w-xs text-xs text-gray-500">
-            Create a special offer to feature discounted products on the
-            homepage and in the navbar.
-          </p>
-          <button
-            onClick={() => navigate("/special-offers/create")}
-            className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#8a1538] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90"
-          >
-            <FiPlus /> Create offer
-          </button>
+        <div className="rounded-lg border border-line bg-surface">
+          <EmptyState
+            icon={<FiTag />}
+            title="No offers yet"
+            message="Create a special offer to feature discounted products on the homepage and in the navbar."
+            action={
+              <Button onClick={() => navigate("/special-offers/create")}>
+                Create offer
+              </Button>
+            }
+          />
         </div>
       )}
     </div>

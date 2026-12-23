@@ -1,8 +1,19 @@
+import {
+  AdminTable,
+  AdminTableWrap,
+  adminRowClass,
+  adminTd,
+  adminTdRight,
+  adminTh,
+  adminThRight,
+} from "@/Components/ReusableComponents/AdminTable/AdminTable";
+import { SearchField } from "@/Components/ReusableComponents/FilterControls/FilterControls";
 import StatusViewer from "@/Components/ReusableComponents/StatusViewer";
+import { Badge, IconButton, Panel, Segmented } from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import { CustomerOrderRow } from "@/services/adminCustomerProfileServices";
 import { Fragment, useMemo, useState } from "react";
-import { FiChevronDown, FiExternalLink, FiSearch } from "react-icons/fi";
+import { FiChevronDown } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import { Empty, Thumb } from "./CustomerProfileParts";
 import { formatDateTime, OrderBucket, orderBucket, taka } from "./customerProfileUtils";
@@ -36,134 +47,133 @@ const CustomerOrdersTab = ({ orders }: { orders: CustomerOrderRow[] }) => {
     );
   }, [orders, bucket, search]);
 
-  if (!orders.length) return <Empty>This customer hasn&apos;t placed any orders yet.</Empty>;
+  if (!orders.length)
+    return (
+      <Panel>
+        <Empty>This customer hasn&apos;t placed any orders yet.</Empty>
+      </Panel>
+    );
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {BUCKETS.map((b) => (
-            <button
-              key={b.key}
-              type="button"
-              onClick={() => setBucket(b.key)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                bucket === b.key
-                  ? "bg-gray-900 text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              }`}
-            >
-              {b.label} <span className="ml-0.5 opacity-70">{counts[b.key]}</span>
-            </button>
-          ))}
-        </div>
-        <label className="relative">
-          <FiSearch className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-gray-400" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Order ID or product"
-            className="h-8 w-56 rounded-lg border border-gray-200 pr-3 pl-8 text-xs outline-none focus:border-[#8a1538]"
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-full overflow-x-auto">
+          <Segmented
+            label="Filter orders by outcome"
+            value={bucket}
+            onChange={setBucket}
+            options={BUCKETS.map((b) => ({
+              value: b.key,
+              label: `${b.label} ${counts[b.key]}`,
+            }))}
           />
-        </label>
+        </div>
+        <SearchField
+          placeholder="Order ID or product"
+          value={search}
+          onSubmit={setSearch}
+          className="w-full sm:w-60"
+        />
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-gray-200">
-        <table className="w-full min-w-[900px] text-left text-xs">
-          <thead className="bg-gray-50 text-[11px] tracking-wide text-gray-500 uppercase">
+      <AdminTableWrap>
+        <AdminTable minWidth="min-w-[900px]">
+          <thead>
             <tr>
-              <th className="px-3 py-2.5 font-medium">Order</th>
-              <th className="px-3 py-2.5 font-medium">Items</th>
-              <th className="px-3 py-2.5 text-right font-medium">Total</th>
-              <th className="px-3 py-2.5 text-right font-medium">Paid / Due</th>
-              <th className="px-3 py-2.5 font-medium">Payment</th>
-              <th className="px-3 py-2.5 font-medium">Status</th>
-              <th className="w-10 px-3 py-2.5" />
+              <th className={adminTh}>Order</th>
+              <th className={adminTh}>Items</th>
+              <th className={adminThRight}>Total</th>
+              <th className={adminThRight}>Paid</th>
+              <th className={adminTh}>Payment</th>
+              <th className={adminTh}>Status</th>
+              <th className={`${adminTh} w-12`}>
+                <span className="sr-only">Details</span>
+              </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
+          <tbody>
             {rows.map((order) => {
               const isOpen = open === order.orderId;
               const qty = order.items.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
               return (
                 <Fragment key={order.orderId}>
                   <tr
-                    className={`cursor-pointer align-top transition hover:bg-gray-50 ${isOpen ? "bg-gray-50" : ""}`}
+                    className={`${adminRowClass()} cursor-pointer`}
                     onClick={() => setOpen(isOpen ? null : order.orderId)}
                   >
-                    <td className="px-3 py-3">
+                    <td className={adminTd}>
                       <Link
                         to={ROUTES.ORDERS.VIEW(order.orderId)}
                         target="_blank"
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 font-semibold text-gray-900 hover:text-[#8a1538]"
+                        className="font-medium whitespace-nowrap text-gray-900 hover:text-brand-600 hover:underline"
                       >
                         {order.orderId}
-                        <FiExternalLink className="text-[10px] text-gray-400" />
                       </Link>
-                      <p className="mt-0.5 text-gray-500">{formatDateTime(order.createdAt)}</p>
-                      {order.isPreOrder ? (
-                        <span className="mt-1 inline-block rounded bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-700">
-                          Pre-order
-                        </span>
-                      ) : null}
+                      <p className="text-xs text-gray-500">{formatDateTime(order.createdAt)}</p>
+                      {order.isPreOrder ? <Badge tone="warning">Pre-order</Badge> : null}
                     </td>
-                    <td className="px-3 py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="flex -space-x-2">
-                          {order.items.slice(0, 3).map((item, i) => (
-                            <Thumb key={`${item.productId}-${i}`} src={item.image} alt={item.name} size="h-8 w-8 ring-2 ring-white" />
-                          ))}
-                        </div>
+                    <td className={adminTd}>
+                      <div className="flex items-center gap-2.5">
+                        <Thumb src={order.items[0]?.image} alt={order.items[0]?.name} size="size-9" />
                         <div className="min-w-0">
-                          <p className="max-w-[260px] truncate font-medium text-gray-800">
-                            {order.items[0]?.name ?? "—"}
+                          <p className="max-w-[280px] truncate text-gray-900">
+                            {order.items[0]?.name ?? "–"}
                           </p>
-                          <p className="text-gray-500">
+                          <p className="text-xs text-gray-500">
                             {qty} item{qty === 1 ? "" : "s"}
-                            {order.items.length > 1 ? ` · ${order.items.length} products` : ""}
+                            {order.items.length > 1 ? `, ${order.items.length} products` : ""}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-right">
-                      <p className="font-semibold text-gray-900 tabular-nums">{taka(order.totalAmount)}</p>
+                    <td className={adminTdRight}>
+                      <p className="font-medium text-gray-900">{taka(order.totalAmount)}</p>
                       {order.discount > 0 ? (
-                        <p className="text-emerald-600 tabular-nums">−{taka(order.discount)} off</p>
+                        <p className="text-xs text-gray-500">{taka(order.discount)} off</p>
                       ) : null}
                     </td>
-                    <td className="px-3 py-3 text-right tabular-nums">
-                      <p className="text-gray-700">{taka(order.paidAmount)}</p>
-                      <p className={order.dueAmount > 0 ? "text-rose-600" : "text-gray-400"}>
+                    <td className={adminTdRight}>
+                      <p>{taka(order.paidAmount)}</p>
+                      <p className={`text-xs ${order.dueAmount > 0 ? "text-red-700" : "text-gray-500"}`}>
                         {taka(order.dueAmount)} due
                       </p>
                     </td>
-                    <td className="px-3 py-3 text-gray-700">{order.paymentMethod || "—"}</td>
-                    <td className="px-3 py-3">
+                    <td className={adminTd}>{order.paymentMethod || "–"}</td>
+                    <td className={adminTd}>
                       <StatusViewer status={order.orderStatus} />
                     </td>
-                    <td className="px-3 py-3 text-gray-400">
-                      <FiChevronDown className={`transition ${isOpen ? "rotate-180" : ""}`} />
+                    <td className={adminTdRight}>
+                      <IconButton
+                        label={`${isOpen ? "Hide" : "Show"} details of ${order.orderId}`}
+                        aria-expanded={isOpen}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpen(isOpen ? null : order.orderId);
+                        }}
+                      >
+                        <FiChevronDown className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                      </IconButton>
                     </td>
                   </tr>
                   {isOpen ? (
-                    <tr className="bg-gray-50/70">
-                      <td colSpan={7} className="px-3 pb-4">
-                        <div className="grid gap-4 rounded-lg border border-gray-200 bg-white p-3 md:grid-cols-[minmax(0,1fr)_260px]">
-                          <ul className="divide-y divide-gray-100">
+                    <tr>
+                      <td colSpan={7} className={`${adminTd} bg-gray-50`}>
+                        <div className="grid gap-x-8 gap-y-4 py-1 md:grid-cols-[minmax(0,1fr)_280px]">
+                          <ul className="m-0 list-none p-0 divide-y divide-line">
                             {order.items.map((item, i) => (
-                              <li key={`${item.productId}-${i}`} className="flex items-center gap-3 py-2">
+                              <li key={`${item.productId}-${i}`} className="m-0 flex items-center gap-3 py-2">
                                 <Thumb src={item.image} alt={item.name} />
                                 <div className="min-w-0 flex-1">
-                                  <p className="truncate font-medium text-gray-800">{item.name}</p>
-                                  <p className="text-gray-500">
-                                    {[item.brand, item.size].filter(Boolean).join(" · ")}
+                                  <p className="truncate font-medium text-gray-900">{item.name}</p>
+                                  <p className="text-xs text-gray-500">
+                                    {[item.brand, item.size].filter(Boolean).join(", ")}
                                   </p>
                                 </div>
                                 <p className="text-gray-500 tabular-nums">
                                   {item.quantity} × {taka(item.discountPrice || item.price)}
                                 </p>
-                                <p className="w-20 text-right font-semibold text-gray-900 tabular-nums">
+                                <p className="w-20 text-right font-medium text-gray-900 tabular-nums">
                                   {taka((item.discountPrice || item.price) * item.quantity)}
                                 </p>
                               </li>
@@ -175,8 +185,7 @@ const CustomerOrdersTab = ({ orders }: { orders: CustomerOrderRow[] }) => {
                             {order.discount > 0 ? <Row label="Discounts" value={`−${taka(order.discount)}`} /> : null}
                             {order.pointsRedeemed > 0 ? <Row label="Points used" value={order.pointsRedeemed} /> : null}
                             <Row label="Total" value={taka(order.totalAmount)} strong />
-                            <div className="border-t border-gray-100 pt-1.5" />
-                            <Row label="Ship to" value={[order.deliveryAddress, order.district].filter(Boolean).join(", ")} />
+                                                        <Row label="Ship to" value={[order.deliveryAddress, order.district].filter(Boolean).join(", ")} />
                             <Row label="Phone" value={order.phoneNumber} />
                             {order.offerLabel ? <Row label="Offer" value={order.offerLabel} /> : null}
                             {order.courierTracking ? <Row label="Tracking" value={order.courierTracking} /> : null}
@@ -189,17 +198,17 @@ const CustomerOrdersTab = ({ orders }: { orders: CustomerOrderRow[] }) => {
               );
             })}
           </tbody>
-        </table>
-        {!rows.length ? <p className="px-4 py-6 text-center text-sm text-gray-400">No orders match.</p> : null}
-      </div>
+        </AdminTable>
+        {!rows.length ? <Empty>No orders match.</Empty> : null}
+      </AdminTableWrap>
     </div>
   );
 };
 
 const Row = ({ label, value, strong }: { label: string; value: React.ReactNode; strong?: boolean }) => (
   <div className="flex justify-between gap-3">
-    <dt className="shrink-0 text-gray-400">{label}</dt>
-    <dd className={`text-right ${strong ? "font-bold text-gray-900" : "text-gray-700"}`}>{value}</dd>
+    <dt className="shrink-0 text-gray-500">{label}</dt>
+    <dd className={`text-right ${strong ? "font-semibold text-gray-900" : "text-gray-700"}`}>{value}</dd>
   </div>
 );
 

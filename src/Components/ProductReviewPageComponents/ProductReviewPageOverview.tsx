@@ -1,5 +1,4 @@
 "use client";
-import CustomDropdown from "@/Components/ReusableComponents/CustomDropdown/CustomDropdown";
 import { ROUTES } from "@/Routes";
 import {
   adminApproveReviewApi,
@@ -8,23 +7,21 @@ import {
 } from "@/services/reviewServices";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
-import { FaCheck } from "react-icons/fa";
-import { FiStar } from "react-icons/fi";
+import { FiCheck, FiExternalLink, FiStar } from "react-icons/fi";
 import {
   AdminColumn,
   AdminDataTable,
-  AdminListEmptyState,
-  AdminListHeader,
   DateCell,
-  NameCell,
   RowActions,
 } from "@/Components/ReusableComponents/AdminListPage";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
-import CustomPagination from "../ReusableComponents/PaginationComponent/CustomPagination";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import {
+  AdminListFooter,
+  adminListPageClass,
+} from "../ReusableComponents/AdminTable/AdminTable";
+import { Badge, EmptyState, IconButton, PageHeader, Tabs } from "../ui";
 import { confirmationModal, deleteModal } from "../utils/commonModal";
-import { BsEye } from "react-icons/bs";
 import { CLIENT_SIDE_URL } from "@/environment/environment";
 
 const ProductReviewPageOverview = () => {
@@ -39,6 +36,7 @@ const ProductReviewPageOverview = () => {
   const {
     data: products,
     isLoading,
+    isError,
     refetch,
   } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
@@ -116,97 +114,89 @@ const ProductReviewPageOverview = () => {
     {
       key: "product",
       label: "Product",
-      width: "w-52",
-      render: (review) => NameCell(review.productId?.name),
-    },
-    {
-      key: "reviewer",
-      label: "Reviewer",
-      width: "w-36",
+      width: "w-64",
       render: (review) => (
-        <span className="text-xs text-gray-700">{review.reviewerName}</span>
+        <div className="flex items-center gap-3">
+          <ImageViewer
+            imageUrl={review.reviewImage}
+            alt={`the review by ${review.reviewerName}`}
+          />
+          <span className="font-medium text-gray-900">
+            {review.productId?.name}
+          </span>
+        </div>
       ),
     },
     {
       key: "review",
       label: "Review",
       render: (review) => (
-        <p className="line-clamp-3 max-w-md text-[11px] leading-relaxed text-gray-600">
-          {review.reviewMessage}
-        </p>
+        <div className="max-w-xl">
+          <p className="flex items-center gap-2">
+            <span className="font-medium text-gray-900">
+              {review.reviewerName}
+            </span>
+            <span
+              className="inline-flex items-center gap-1 text-xs text-gray-700 tabular-nums"
+              title={`${review.rating} out of 5`}
+            >
+              <FiStar
+                aria-hidden
+                className="size-3 fill-amber-500 stroke-amber-500"
+              />
+              {review.rating}
+            </span>
+          </p>
+          <p
+            className="mt-0.5 line-clamp-3 text-gray-700"
+            title={review.reviewMessage}
+          >
+            {review.reviewMessage}
+          </p>
+        </div>
       ),
-    },
-    {
-      key: "rating",
-      label: "Rating",
-      width: "w-20",
-      align: "center",
-      render: (review) => (
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
-          {review.rating}{" "}
-          <FiStar className="size-3 fill-amber-500 stroke-amber-500" />
-        </span>
-      ),
-    },
-    {
-      key: "image",
-      label: "Image",
-      width: "w-20",
-      render: (review) => <ImageViewer imageUrl={review.reviewImage} />,
     },
     {
       key: "date",
       label: "Date",
-      width: "w-28",
+      width: "w-32",
       render: (review) => DateCell(review.createdAt),
     },
     {
       key: "status",
       label: "Status",
-      width: "w-24",
-      align: "center",
+      width: "w-28",
       render: (review) => (
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${
-            review.isApproved
-              ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-              : "bg-amber-50 text-amber-700 ring-amber-200"
-          }`}
-        >
-          <span
-            className={`size-1.5 rounded-full ${
-              review.isApproved ? "bg-emerald-500" : "bg-amber-500"
-            }`}
-          />
+        <Badge tone={review.isApproved ? "success" : "warning"} dot>
           {review.isApproved ? "Approved" : "Pending"}
-        </span>
+        </Badge>
       ),
     },
     {
       key: "actions",
       label: "Actions",
       width: "w-24",
-      align: "center",
+      align: "right",
       render: (review) =>
         review.isApproved ? (
           <Link
             to={`${CLIENT_SIDE_URL}/reviews/${review.slug}`}
-            className="flex size-7 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
+            title="View on site"
+            aria-label="View review on site"
+            className="ml-auto flex size-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900"
             target="_blank"
           >
-            <BsEye />
+            <FiExternalLink aria-hidden className="size-4" />
           </Link>
         ) : (
           <RowActions
             extra={
-              <button
-                type="button"
-                title="Approve review"
+              <IconButton
+                label="Approve review"
                 onClick={() => handleApproval(review._id)}
-                className="flex size-7 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-600"
               >
-                <FaCheck className="size-3" />
-              </button>
+                <FiCheck className="size-4" />
+              </IconButton>
             }
             onDelete={() => handleDelete(review._id)}
             deleteTitle="Delete review"
@@ -216,74 +206,54 @@ const ProductReviewPageOverview = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-3 pb-4">
-      <AdminListHeader
-        title="Product Reviews"
-        icon={<FiStar />}
-        count={products?.totalCount ?? reviews.length}
-        countLabel="reviews"
-        extra={
-          <CustomDropdown
-            options={[
-              { label: "pending", value: "pending" },
-              { label: "approved", value: "approved" },
-            ]}
-            selectedValue={status ? status : ""}
-            onSelect={(value: string) => handleFilter(value, "status")}
-            width="180px"
-            placeholder="Status"
-          />
+    <div className={`${adminListPageClass} max-lg:h-auto`}>
+      <PageHeader title="Reviews" count={products?.totalCount} />
+
+      <Tabs
+        label="Status"
+        className="mb-3"
+        value={status}
+        options={[
+          { value: "", label: "All" },
+          { value: "pending", label: "Pending" },
+          { value: "approved", label: "Approved" },
+        ]}
+        onChange={(value: string) => handleFilter(value, "status")}
+      />
+
+      <AdminDataTable
+        columns={columns}
+        rows={reviews}
+        rowKey={(review) => review._id}
+        minWidth="min-w-[820px]"
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={() => refetch()}
+        empty={
+          <div className="rounded-lg border border-line bg-surface">
+            <EmptyState
+              icon={<FiStar />}
+              title="No reviews found"
+              message={
+                status
+                  ? `There are no ${status} reviews right now.`
+                  : "Customer reviews appear here once they are submitted."
+              }
+            />
+          </div>
         }
       />
 
-      {isLoading ? (
-        <SpinnerLoader />
-      ) : reviews.length ? (
-        <AdminDataTable
-          columns={columns}
-          rows={reviews}
-          rowKey={(review) => review._id}
-          minWidth="min-w-[980px]"
-          maxHeight="max-h-[66vh]"
-        />
-      ) : (
-        <AdminListEmptyState
-          icon={<FiStar />}
-          title="No reviews found"
-          message={
-            status
-              ? `There are no ${status} reviews right now.`
-              : "Customer reviews will show up here once they are submitted."
-          }
-        />
-      )}
-
-      <div className="grid w-full grid-cols-12 items-center">
-        <div className="col-span-2">
-          {products?.totalCount ? (
-            <span className="text-xs">
-              Showing {(Number(page) - 1) * 20 + 1}-
-              {Number(page) * 20 < products?.totalCount
-                ? Number(page) * 20
-                : products?.totalCount}{" "}
-              out of {products?.totalCount}
-            </span>
-          ) : (
-            ""
-          )}
-        </div>
-        <div className="col-span-10">
-          <CustomPagination
-            currentPage={Number(page)}
-            totalPages={
-              products?.totalCount ? Math.ceil(products?.totalCount / 20) : 1
-            }
-            handlePageChange={(value: number) =>
-              handleFilter(value.toString(), "page")
-            }
-          />
-        </div>
-      </div>
+      <AdminListFooter
+        totalCount={products?.totalCount ?? 0}
+        page={Number(page)}
+        pageSize={20}
+        totalPages={
+          products?.totalCount ? Math.ceil(products?.totalCount / 20) : 1
+        }
+        onPageChange={(value: number) => handleFilter(value.toString(), "page")}
+        emptyLabel="No reviews"
+      />
     </div>
   );
 };

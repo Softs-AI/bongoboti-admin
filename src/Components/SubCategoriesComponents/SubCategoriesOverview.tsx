@@ -17,14 +17,13 @@ import {
   DateCell,
   IdCell,
   IndexCell,
-  NameCell,
+  NameSlugCell,
   RowActions,
-  SlugCell,
   TagCell,
 } from "@/Components/ReusableComponents/AdminListPage";
+import { adminListPageClass } from "@/Components/ReusableComponents/AdminTable/AdminTable";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
 import Modal from "../ReusableComponents/Modal/Modal";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
 import { deleteModal } from "../utils/commonModal";
 import { handleDeleteImageFromAws } from "../utils/deleteImage";
 import AddOrEditSubCategoryModal from "./AddOrEditSubCategoryModal";
@@ -55,7 +54,7 @@ const SubCategoriesPageOverview = () => {
   const [search, setSearch] = useState<string>("");
 
   const { api, getKey } = getAdminSubCategoryListApi();
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
@@ -114,8 +113,11 @@ const SubCategoriesPageOverview = () => {
       width: "w-16",
       render: (row) => IdCell(row.id),
     },
-    { key: "name", label: "Name", render: (row) => NameCell(row.name) },
-    { key: "slug", label: "Slug", render: (row) => SlugCell(row.slug) },
+    {
+      key: "name",
+      label: "Name",
+      render: (row) => NameSlugCell(row.name, row.slug),
+    },
     {
       key: "parent",
       label: "Parent category",
@@ -132,7 +134,7 @@ const SubCategoriesPageOverview = () => {
       key: "actions",
       label: "Actions",
       width: "w-24",
-      align: "center",
+      align: "right",
       render: (row) => (
         <RowActions
           onEdit={() => {
@@ -148,12 +150,11 @@ const SubCategoriesPageOverview = () => {
   ];
 
   return (
-    <div className="flex flex-col gap-3 pb-6">
+    <div className={adminListPageClass}>
       <AdminListHeader
-        title="Sub Categories"
-        icon={<FiLayers />}
+        title="Sub categories"
         count={rows.length}
-        countLabel="sub categories"
+        countLabel={rows.length === 1 ? "sub category" : "sub categories"}
         matchCount={filteredRows.length}
         search={search}
         onSearchChange={setSearch}
@@ -162,34 +163,33 @@ const SubCategoriesPageOverview = () => {
         onAction={() => setIsAddBannerModalOpen(true)}
       />
 
-      {isLoading ? (
-        <SpinnerLoader />
-      ) : filteredRows.length ? (
-        <AdminDataTable
-          columns={columns}
-          rows={filteredRows}
-          rowKey={(row: SubCategory, index: number) => row.id ?? index}
-          minWidth="min-w-[820px]"
-        />
-      ) : (
-        <AdminListEmptyState
-          icon={<FiLayers />}
-          title={
-            search.trim()
-              ? "Nothing matches your search"
-              : "No sub categories yet"
-          }
-          message={
-            search.trim()
-              ? "Try a different name or slug."
-              : "Add the first entry to start organising the catalogue."
-          }
-          actionLabel={search.trim() ? undefined : "Add sub category"}
-          onAction={
-            search.trim() ? undefined : () => setIsAddBannerModalOpen(true)
-          }
-        />
-      )}
+      <AdminDataTable
+        columns={columns}
+        rows={filteredRows}
+        rowKey={(row: SubCategory, index: number) => row.id ?? index}
+        minWidth="min-w-[720px]"
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={refetch}
+        empty={
+          search.trim() ? (
+            <AdminListEmptyState
+              title="Nothing matches your search"
+              message="Try a different name or slug."
+              actionLabel="Clear search"
+              onAction={() => setSearch("")}
+            />
+          ) : (
+            <AdminListEmptyState
+              icon={<FiLayers />}
+              title="No sub categories yet"
+              message="Add the first entry to start organising the catalogue."
+              actionLabel="Add sub category"
+              onAction={() => setIsAddBannerModalOpen(true)}
+            />
+          )
+        }
+      />
 
       <Modal
         setShowModal={setIsAddBannerModalOpen}

@@ -1,7 +1,7 @@
 import socket from "@/utils/socket";
 import { useContext, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
-import { ImCross } from "react-icons/im";
+import { FiX } from "react-icons/fi";
 import order_audio from "@/images/bongoboti_new_order_voice.wav";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 
@@ -23,32 +23,35 @@ export default function SocketNotificationToast() {
 
       toast.custom((t) => (
         <div
-          className={`${
-            t.visible ? "animate-enter" : "animate-leave"
-          } pointer-events-auto flex w-full max-w-md rounded-lg border border-green-500 bg-green-100 shadow-lg ring-1 ring-black ring-opacity-5`}
+          role="status"
+          className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg bg-white p-3 pl-4 shadow-popover transition-opacity duration-150 ${
+            t.visible ? "opacity-100" : "opacity-0"
+          }`}
         >
           {data?.title.includes("New Order Placed") && (
             <audio src={order_audio} autoPlay style={{ display: "none" }} />
           )}
-          <div className="flex w-0 flex-1 items-start p-4">
-            <div className="ml-3 flex-1">
-              <p className="text-sm font-semibold text-green-800">
-                {data?.title || "New Notification"}
-              </p>
-              <p className="mt-1 text-sm text-green-700">
-                {data?.message?.replace(/<\/?strong>/g, "") ||
-                  "You've received a new message from the server."}
-              </p>
-            </div>
+          <span
+            aria-hidden
+            className="mt-1.5 size-2 shrink-0 rounded-full bg-emerald-500"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-gray-900">
+              {data?.title || "New notification"}
+            </p>
+            <p className="mt-0.5 text-sm text-gray-600">
+              {data?.message?.replace(/<\/?strong>/g, "") ||
+                "You've received a new message from the server."}
+            </p>
           </div>
-          <div className="flex border-l border-green-300">
-            <button
-              onClick={() => toast.dismiss(t.id)}
-              className="flex w-full items-center justify-center rounded-r-lg px-4 text-sm font-medium text-green-700 hover:bg-green-200 focus:outline-none focus:ring-2 focus:ring-green-500"
-            >
-              <ImCross />
-            </button>
-          </div>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => toast.dismiss(t.id)}
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+          >
+            <FiX aria-hidden className="size-4" />
+          </button>
         </div>
       ));
 

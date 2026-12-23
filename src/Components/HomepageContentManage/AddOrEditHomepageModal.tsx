@@ -1,4 +1,4 @@
-import { BASE_URL_ADMIN } from "@/environment/environment";
+import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
 import {
   SingleBrand,
   SingleCategory,
@@ -7,7 +7,13 @@ import {
 import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { BiX } from "react-icons/bi";
+import AdminFormModal, {
+  FormActions,
+  FormField,
+  FormSection,
+} from "@/Components/ReusableComponents/AdminFormModal";
+import LocalFilePicker from "@/Components/ReusableComponents/LocalFilePicker";
+import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
 import { handleDeleteImageFromAws } from "../utils/deleteImage";
 import SeoFieldMeter from "@/Components/ReusableComponents/SeoFieldMeter";
 interface Props {
@@ -173,150 +179,116 @@ const AddOrEditHomepageModal = ({
   }, [selectedType]);
 
   return (
-    <div className="flex max-h-[90vh] w-[600px]  flex-col gap-4 overflow-auto rounded-xl bg-white p-4 lg:w-[800px]">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Add Homepage Type modal</h2>
-        <button onClick={handleClose}>
-          <BiX size={30} />
-        </button>
-      </div>
-      {currentFile ? (
-        <>
-          <img
-            src={URL?.createObjectURL(currentFile)}
-            alt=""
-            className="h-[200px] w-full"
-          />
-          <button
-            disabled={isUploading}
-            onClick={() => setCurrentFile(null)}
-            className="w-full rounded-lg bg-red-600 py-2 text-white disabled:bg-slate-300"
-          >
-            Delete
-          </button>
-        </>
-      ) : (
-        <div className="flex items-center justify-center">
-          <input
-            type="file"
-            accept="image/*"
-            name=""
-            id=""
-            onChange={(e) =>
-              setCurrentFile(e?.target?.files && e?.target?.files[0])
-            }
-          />
-        </div>
-      )}
-      <div className="flex w-full items-center gap-4">
-        <div className="mb-2 w-full">
-          <label className="mb-2 block text-sm font-bold text-gray-700">
-            Select Type
-          </label>
-          <select
-            className="focus:shadow-outline w-full appearance-none rounded border border-slate-400 px-3 py-2 text-xs font-normal leading-tight focus:outline-none"
-            style={{ minWidth: "100px" }}
-            onChange={(e) => setSelectedType(e.target.value)}
-            // onBlur={handleBlur}
-            value={selectedType}
+    <AdminFormModal
+      title={
+        type === "new" ? "Add homepage section" : "Update homepage section"
+      }
+      maxWidth="max-w-3xl"
+      onClose={handleClose}
+      footer={
+        <FormActions
+          onCancel={handleClose}
+          onSave={handleUploadFilesOnAws}
+          isSaving={isUploading}
+          disabled={selectedType?.length === 0}
+          saveLabel={type === "new" ? "Save section" : "Update section"}
+        />
+      }
+    >
+      <FormSection title="Section">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormField label="Type" required>
+            <select
+              className={getFieldClass(false, "cursor-pointer px-2.5")}
+              onChange={(e) => setSelectedType(e.target.value)}
+              value={selectedType}
+              required
+            >
+              <option value="" disabled label="Select type" />
+              <option value="category" label="Category" />
+              <option value="brand" label="Brand" />
+            </select>
+          </FormField>
+          <FormField
+            label={selectedType === "brand" ? "Brand" : "Category"}
             required
           >
-            <option value="" disabled label="Select Product Type" />
-            <option value="category" label="Category" />
-            <option value="brand" label="Brand" />
-          </select>
-        </div>
-        <div className="mb-2 w-full">
-          <label className="mb-2 block text-sm font-bold text-gray-700">
-            Select {selectedType === "brand" ? "Brand" : "Category"}
-          </label>
-          <select
-            className="focus:shadow-outline w-full appearance-none rounded border border-slate-400 px-3 py-2 text-xs font-normal leading-tight focus:outline-none"
-            style={{ minWidth: "100px" }}
-            onChange={(e) => setSelectedOption(e.target.value)}
-            // onBlur={handleBlur}
-            value={selectedOption}
-            required
-          >
-            <option value="" disabled label="Select url" />
-            {options?.map((option: any) => (
-              <option
-                key={option.value}
-                value={option.value}
-                label={option.label}
-              />
-            ))}
-          </select>
-        </div>
-      </div>
-      <div className="flex items-center gap-4">
-        <div className="w-full">
-          <label className="mb-2 block text-sm font-bold text-gray-700">
-            Meta Title
-          </label>
-          <input
-            type="text"
-            value={metaTitle}
-            className="w-full rounded-lg border border-slate-400 px-4 py-2 text-sm font-normal focus:ring focus:ring-blue-300"
-            placeholder="Enter Meta Title"
-            onChange={(e) => setMetaTitle(e.target.value)}
-          />
-          <SeoFieldMeter kind="title" value={metaTitle} showWordCount />
-        </div>
-        <div className="w-full">
-          <label className="mb-2 block text-sm font-bold text-gray-700">
-            Image Alt
-          </label>
-          <input
-            type="text"
-            value={imageAlt}
-            className="w-full rounded-lg border border-slate-400 px-4 py-2 text-sm font-normal focus:ring focus:ring-blue-300"
-            placeholder="Enter image alt"
-            onChange={(e) => setImageAlt(e.target.value)}
-          />
-          <SeoFieldMeter kind="alt" value={imageAlt} />
-        </div>
-      </div>
-      <div>
-        <label className="mb-2 block text-sm font-bold text-gray-700">
-          Meta Description
-        </label>
-        <textarea
-          className="focus:shadow-outline h-[100px] w-full appearance-none rounded border border-slate-400 px-3 py-2 text-sm font-normal leading-tight focus:outline-none"
-          value={metaDescription}
-          placeholder="Enter meta descriptions"
-          onChange={(e) => setMetaDescription(e.target.value)}
-        />
-        <SeoFieldMeter kind="description" value={metaDescription} showWordCount />
-      </div>
-      <div>
-        <label className="mb-2 block text-sm font-bold text-gray-700">
-          Keywords
-        </label>
-        <textarea
-          className="focus:shadow-outline h-[100px] w-full appearance-none rounded border border-slate-400 px-3 py-2 text-sm font-normal leading-tight focus:outline-none"
-          value={keywords}
-          placeholder="Enter keywords"
-          onChange={(e) => setKeywords(e.target.value)}
-        />
-        <SeoFieldMeter kind="keywords" value={keywords} />
-      </div>
-      <button
-        disabled={isUploading || selectedType?.length === 0}
-        onClick={handleUploadFilesOnAws}
-        className="bg-primary w-full rounded-lg py-2 text-white disabled:bg-slate-300"
-      >
-        {isUploading ? (
-          <div className="flex h-8 items-center justify-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-t-2 border-blue-500"></div>
+            <select
+              className={getFieldClass(false, "cursor-pointer px-2.5")}
+              onChange={(e) => setSelectedOption(e.target.value)}
+              value={selectedOption}
+              required
+            >
+              <option value="" disabled label="Select one" />
+              {options?.map((option: any) => (
+                <option
+                  key={option.value}
+                  value={option.value}
+                  label={option.label}
+                />
+              ))}
+            </select>
+          </FormField>
+          <div className="md:col-span-2">
+            <LocalFilePicker
+              label="Image"
+              file={currentFile}
+              existingUrl={
+                type === "edit" && editData?.imageUrl
+                  ? `${AWS_IMAGE_URL}/${editData.imageUrl}`
+                  : undefined
+              }
+              onChange={setCurrentFile}
+              disabled={isUploading}
+              previewClass="h-44 w-full"
+            />
           </div>
-        ) : type === "new" ? (
-          "Save"
-        ) : (
-          "Update"
-        )}
-      </button>
-    </div>
+        </div>
+      </FormSection>
+
+      <FormSection title="SEO" subtitle="Optional. Shapes how this appears in search.">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormField label="Meta title">
+            <input
+              type="text"
+              value={metaTitle}
+              className={getFieldClass(false, "px-3")}
+              placeholder="Enter meta title"
+              onChange={(e) => setMetaTitle(e.target.value)}
+            />
+            <SeoFieldMeter kind="title" value={metaTitle} showWordCount />
+          </FormField>
+          <FormField label="Image alt">
+            <input
+              type="text"
+              value={imageAlt}
+              className={getFieldClass(false, "px-3")}
+              placeholder="Describe the image"
+              onChange={(e) => setImageAlt(e.target.value)}
+            />
+            <SeoFieldMeter kind="alt" value={imageAlt} />
+          </FormField>
+          <FormField label="Meta description">
+            <textarea
+              value={metaDescription}
+              className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
+              placeholder="One or two sentences shown in search results"
+              onChange={(e) => setMetaDescription(e.target.value)}
+            />
+            <SeoFieldMeter kind="description" value={metaDescription} showWordCount />
+          </FormField>
+          <FormField label="Keywords">
+            <textarea
+              value={keywords}
+              className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
+              placeholder="dhakai jamdani, tangail saree"
+              onChange={(e) => setKeywords(e.target.value)}
+            />
+            <SeoFieldMeter kind="keywords" value={keywords} />
+          </FormField>
+        </div>
+      </FormSection>
+    </AdminFormModal>
   );
 };
 

@@ -19,6 +19,18 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import * as Yup from "yup";
 import SinglePage from "../ReusableComponents/PDF/SinglePage";
+import { Button } from "../ui";
+import {
+  BookingFooter,
+  Field,
+  Section,
+  SelectField,
+  TextAreaField,
+} from "./CourierBookingFields";
+import {
+  bookingBodyClass,
+  bookingFormClass,
+} from "./courierBookingStyles";
 
 /**
  * Booking an order on Carrybee — the same shape as the RedX form, with
@@ -308,10 +320,9 @@ const BookOrderOnCarrybeeModal = ({
     (formik.touched[key] || formik.submitCount > 0) && (formik.errors[key] as string | undefined);
 
   return (
-    <form onSubmit={formik.handleSubmit} className="flex min-h-0 flex-1 flex-col">
-      {/* Scrollable body */}
-      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
-        <Section title="Customer Info">
+    <form onSubmit={formik.handleSubmit} className={bookingFormClass}>
+      <div className={bookingBodyClass}>
+        <Section title="Recipient">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
               label="Order ID"
@@ -320,7 +331,7 @@ const BookOrderOnCarrybeeModal = ({
               error={fieldError("merchant_order_id")}
             />
             <Field
-              label="Customer Name"
+              label="Recipient name"
               value={formik.values.recipient_name}
               onChange={(v) => formik.setFieldValue("recipient_name", v)}
               error={fieldError("recipient_name")}
@@ -333,7 +344,7 @@ const BookOrderOnCarrybeeModal = ({
               error={fieldError("recipient_phone")}
             />
             <Field
-              label="Secondary Phone"
+              label="Secondary phone"
               value={formik.values.recipient_secondary_phone}
               onChange={(v) =>
                 formik.setFieldValue("recipient_secondary_phone", v.replace(/\D/g, ""))
@@ -343,7 +354,7 @@ const BookOrderOnCarrybeeModal = ({
               error={fieldError("recipient_secondary_phone")}
             />
             <Field
-              label="COD Amount"
+              label="COD amount (৳)"
               value={String(formik.values.collectable_amount)}
               onChange={(v) => formik.setFieldValue("collectable_amount", v)}
               inputMode="numeric"
@@ -351,7 +362,7 @@ const BookOrderOnCarrybeeModal = ({
             />
             <div className="sm:col-span-2">
               <TextAreaField
-                label="Delivery Address"
+                label="Delivery address"
                 value={formik.values.recipient_address}
                 onChange={(v) => formik.setFieldValue("recipient_address", v)}
                 error={fieldError("recipient_address")}
@@ -374,7 +385,7 @@ const BookOrderOnCarrybeeModal = ({
                 }
               />
               {search.trim().length >= 3 ? (
-                <div className="absolute left-0 right-0 z-10 mt-1 max-h-56 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                <div className="absolute left-0 right-0 z-10 mt-1 max-h-56 overflow-y-auto rounded-lg bg-white shadow-popover">
                   {isSuggesting && !suggestions.length ? (
                     <p className="px-3 py-2 text-xs text-gray-500">Searching…</p>
                   ) : suggestions.length ? (
@@ -383,7 +394,7 @@ const BookOrderOnCarrybeeModal = ({
                         type="button"
                         key={`${item.city_id}-${item.zone_id}-${item.area_id}`}
                         onClick={() => pickSuggestion(item)}
-                        className="block w-full px-3 py-2 text-left text-sm hover:bg-blue-50"
+                        className="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50 focus-visible:-outline-offset-2"
                       >
                         <span className="font-medium text-gray-800">{item.area_name}</span>
                         <span className="text-gray-500">
@@ -435,29 +446,30 @@ const BookOrderOnCarrybeeModal = ({
               ]}
             />
             <div className="flex items-end">
-              <button
-                type="button"
+              <Button
+                className="w-full"
                 onClick={detectFromAddress}
-                disabled={isResolving}
-                className="w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 transition hover:bg-blue-100 disabled:opacity-60"
+                loading={isResolving}
               >
-                {isResolving ? "Reading address…" : "Detect city & zone from address"}
-              </button>
+                {isResolving
+                  ? "Reading address..."
+                  : "Detect city and zone from address"}
+              </Button>
             </div>
             {!cityId || !zoneId ? (
-              <p className="text-xs text-amber-600 sm:col-span-2">
-                No city/zone picked — Carrybee will be asked to read it from the
+              <p className="text-xs text-amber-800 sm:col-span-2">
+                No city or zone picked. Carrybee will be asked to read it from the
                 address when you book.
               </p>
             ) : null}
           </div>
         </Section>
 
-        <Section title="Pickup & Parcel">
+        <Section title="Pickup and parcel">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <SelectField
-                label="Pickup Store"
+                label="Pickup store"
                 value={formik.values.store_id}
                 onChange={(v) => formik.setFieldValue("store_id", v)}
                 options={[
@@ -480,7 +492,7 @@ const BookOrderOnCarrybeeModal = ({
               />
             </div>
             <SelectField
-              label="Delivery Type"
+              label="Delivery type"
               value={String(formik.values.delivery_type)}
               onChange={(v) => formik.setFieldValue("delivery_type", Number(v))}
               options={[
@@ -489,7 +501,7 @@ const BookOrderOnCarrybeeModal = ({
               ]}
             />
             <SelectField
-              label="Product Type"
+              label="Product type"
               value={String(formik.values.product_type)}
               onChange={(v) => formik.setFieldValue("product_type", Number(v))}
               options={[
@@ -506,7 +518,7 @@ const BookOrderOnCarrybeeModal = ({
               error={fieldError("item_weight")}
             />
             <Field
-              label="Item Quantity"
+              label="Quantity"
               value={String(formik.values.item_quantity)}
               onChange={(v) => formik.setFieldValue("item_quantity", v)}
               inputMode="numeric"
@@ -517,13 +529,13 @@ const BookOrderOnCarrybeeModal = ({
                 type="checkbox"
                 checked={formik.values.is_closed_box}
                 onChange={(e) => formik.setFieldValue("is_closed_box", e.target.checked)}
-                className="h-4 w-4 rounded border-gray-300"
+                className="size-4 accent-brand-600"
               />
               Closed box (customer cannot open the parcel before paying)
             </label>
             <div className="sm:col-span-2">
               <TextAreaField
-                label="Product Description"
+                label="Product description"
                 value={formik.values.product_description}
                 onChange={(v) => formik.setFieldValue("product_description", v)}
                 placeholder="Optional"
@@ -532,7 +544,7 @@ const BookOrderOnCarrybeeModal = ({
             </div>
             <div className="sm:col-span-2">
               <TextAreaField
-                label="Special Instruction"
+                label="Special instruction"
                 value={formik.values.special_instruction}
                 onChange={(v) => formik.setFieldValue("special_instruction", v)}
                 placeholder="Optional"
@@ -543,129 +555,13 @@ const BookOrderOnCarrybeeModal = ({
         </Section>
       </div>
 
-      {/* Sticky footer — always visible */}
-      <div className="flex flex-shrink-0 items-center gap-3 border-t border-gray-100 bg-white px-5 py-4">
-        <button
-          type="button"
-          onClick={handleClose}
-          disabled={isBooking}
-          className="flex-1 rounded-xl border border-gray-200 bg-gray-50 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:opacity-50"
-        >
-          Close
-        </button>
-        <button
-          type="submit"
-          disabled={isBooking}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
-        >
-          {isBooking ? (
-            <>
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              Booking...
-            </>
-          ) : (
-            "Book on Carrybee"
-          )}
-        </button>
-      </div>
+      <BookingFooter
+        onClose={handleClose}
+        isBooking={isBooking}
+        submitLabel="Book on Carrybee"
+      />
     </form>
   );
 };
-
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-    <p className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-gray-400">
-      {title}
-    </p>
-    {children}
-  </div>
-);
-
-const Field = ({
-  label,
-  value,
-  onChange,
-  error,
-  inputMode,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string | false;
-  inputMode?: "text" | "numeric";
-  placeholder?: string;
-}) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-    <span>{label}</span>
-    <input
-      value={value}
-      inputMode={inputMode}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
-    />
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
-  </label>
-);
-
-const TextAreaField = ({
-  label,
-  value,
-  onChange,
-  error,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string | false;
-  placeholder?: string;
-}) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-    <span>{label}</span>
-    <textarea
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      rows={3}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
-    />
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
-  </label>
-);
-
-const SelectField = ({
-  label,
-  value,
-  onChange,
-  options,
-  error,
-  disabled,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
-  error?: string | false;
-  disabled?: boolean;
-}) => (
-  <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-    <span>{label}</span>
-    <select
-      value={value}
-      disabled={disabled}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-    {error ? <span className="text-xs text-red-500">{error}</span> : null}
-  </label>
-);
 
 export default BookOrderOnCarrybeeModal;

@@ -4,10 +4,19 @@ import { getAdminListApi } from "@/services/manageAdminServices";
 import { AdminSingleUserDetails } from "@/Types/adminUserTypes";
 import { HistoryDetails } from "@/Types/historyTypes";
 import { useQuery } from "@tanstack/react-query";
-import { FiCalendar, FiClock, FiFilter, FiUser, FiX } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
-import CustomPagination from "../ReusableComponents/PaginationComponent/CustomPagination";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import Avatar from "@/Components/Navbar/Avatar";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  TableSkeleton,
+  Toolbar,
+} from "@/Components/ui";
+import { AdminListFooter } from "../ReusableComponents/AdminTable/AdminTable";
+import { SelectField } from "../ReusableComponents/FilterControls/FilterControls";
+import { getFieldClass } from "../ReusableComponents/formFieldStyles";
 import HistoryDescription from "./HistoryDescription";
 import { formatDateTime } from "./historyDescriptionUtils";
 
@@ -26,49 +35,41 @@ const ACTION_TITLES = [
   "IP Unblocked",
 ];
 
-const AVATAR_COLORS = [
-  "bg-amber-100 text-amber-700",
-  "bg-sky-100 text-sky-700",
-  "bg-emerald-100 text-emerald-700",
-  "bg-violet-100 text-violet-700",
-  "bg-rose-100 text-rose-700",
-  "bg-teal-100 text-teal-700",
-];
-
-/** Colour-codes an action badge by what the action actually does. */
-const getActionStyle = (title: string) => {
+/** Removals and blocks are the entries worth spotting in the log. */
+const isDestructiveAction = (title: string) => {
   const value = title?.toLowerCase() ?? "";
-  if (value.includes("delete") || value.includes("remove"))
-    return "bg-rose-50 text-rose-700 ring-rose-200";
-  if (value.includes("unblock"))
-    return "bg-emerald-50 text-emerald-700 ring-emerald-200";
-  if (value.includes("block")) return "bg-rose-50 text-rose-700 ring-rose-200";
-  if (value.includes("add") || value.includes("new") || value.includes("create"))
-    return "bg-emerald-50 text-emerald-700 ring-emerald-200";
-  if (value.includes("log in") || value.includes("login"))
-    return "bg-sky-50 text-sky-700 ring-sky-200";
-  if (
-    value.includes("update") ||
-    value.includes("edit") ||
-    value.includes("change")
-  )
-    return "bg-amber-50 text-amber-700 ring-amber-200";
-  return "bg-gray-100 text-gray-700 ring-gray-200";
+  if (value.includes("unblock")) return false;
+  return ["delete", "remove", "block"].some((word) => value.includes(word));
 };
 
-const getInitials = (name?: string) =>
-  (name ?? "?")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("") || "?";
+const formatTime = (value: string) =>
+  new Intl.DateTimeFormat("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
 
-const getAvatarColor = (name?: string) => {
-  const seed = (name ?? "")
-    .split("")
-    .reduce((total, char) => total + char.charCodeAt(0), 0);
-  return AVATAR_COLORS[seed % AVATAR_COLORS.length];
+type DayGroup = {
+  label: string;
+  /** `index` is the position on the page, for record numbers. */
+  entries: { history: HistoryDetails; index: number }[];
+};
+
+/** Splits the page into runs of the same calendar day, in the given order. */
+const groupByDay = (histories: HistoryDetails[]) => {
+  const format = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const groups: DayGroup[] = [];
+  histories.forEach((history, index) => {
+    const label = format.format(new Date(history.createdAt));
+    const last = groups[groups.length - 1];
+    if (last?.label === label) last.entries.push({ history, index });
+    else groups.push({ label, entries: [{ history, index }] });
+  });
+  return groups;
 };
 
 const getRelativeTime = (value: string) => {
@@ -110,7 +111,7 @@ const HistoryPageOverview = () => {
     userId: userId ?? undefined,
     date: date ?? undefined,
   });
-  const { data, isLoading, isFetching } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
@@ -131,297 +132,158 @@ const HistoryPageOverview = () => {
   maxDate.setHours(maxDate.getHours() + 6);
 
   const activeFilterCount = [title, userId, date].filter(Boolean).length;
-  const selectedUser = users?.results?.find(
-    (user: AdminSingleUserDetails) => user._id === userId
-  );
   const histories: HistoryDetails[] = data?.results ?? [];
   const total = data?.total ?? 0;
   const startIndex = (Number(page) - 1) * PAGE_SIZE;
 
-  const selectClass =
-    "w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-white py-2 pr-8 pl-9 text-xs font-medium text-gray-700 shadow-sm transition outline-none hover:border-[#8a1538]/50 focus:border-[#8a1538] focus:ring-2 focus:ring-[#8a1538]/20";
+  const days = groupByDay(histories);
 
   return (
-    <div className="flex h-full flex-col gap-4">
-      {/* header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-gray-900">
-            Activity History
-          </h1>
-          <p className="text-xs text-gray-500">
-            Track every action performed by your admin team.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {isFetching && !isLoading ? (
-            <span className="h-3 w-3 animate-spin rounded-full border-2 border-gray-200 border-t-[#8a1538]" />
-          ) : null}
-          <span className="rounded-full bg-[#8a1538]/10 px-3 py-1 text-xs font-semibold text-[#8a1538]">
-            {total.toLocaleString()} records
-          </span>
-        </div>
-      </div>
+    <div className="flex flex-col md:h-full md:min-h-0">
+      <PageHeader
+        title="History"
+        count={isLoading ? undefined : `${total.toLocaleString()} records`}
+        description="Every action taken by your admin team, newest first."
+      />
 
-      {/* filters */}
-      <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="w-full sm:w-52">
-            <label className="mb-1 block text-[11px] font-medium text-gray-500">
-              Admin
-            </label>
-            <div className="relative">
-              <FiUser className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-gray-400" />
-              <select
-                name="userId"
-                className={selectClass}
-                onChange={(event) => handleFilter(event.target.value, "userId")}
-                value={userId}
-              >
-                <option value="">All admins</option>
-                {users?.results?.map((option: AdminSingleUserDetails) => (
-                  <option key={option._id} value={option._id}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[10px] text-gray-400">
-                ▼
-              </span>
-            </div>
-          </div>
-
-          <div className="w-full sm:w-56">
-            <label className="mb-1 block text-[11px] font-medium text-gray-500">
-              Action
-            </label>
-            <div className="relative">
-              <FiFilter className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-gray-400" />
-              <select
-                name="title"
-                className={selectClass}
-                onChange={(event) => handleFilter(event.target.value, "title")}
-                value={title}
-              >
-                <option value="">All actions</option>
-                {ACTION_TITLES.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[10px] text-gray-400">
-                ▼
-              </span>
-            </div>
-          </div>
-
-          <div className="w-full sm:w-48">
-            <label className="mb-1 block text-[11px] font-medium text-gray-500">
-              Date
-            </label>
-            <div className="relative">
-              <FiCalendar className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-gray-400" />
-              <input
-                type="date"
-                value={date}
-                onChange={(event) => handleFilter(event.target.value, "date")}
-                max={maxDate.toISOString().substring(0, 10)}
-                className="w-full cursor-pointer rounded-lg border border-gray-200 bg-white py-2 pr-3 pl-9 text-xs font-medium text-gray-700 shadow-sm transition outline-none hover:border-[#8a1538]/50 focus:border-[#8a1538] focus:ring-2 focus:ring-[#8a1538]/20"
-              />
-            </div>
-          </div>
-
-          {activeFilterCount ? (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-            >
-              <FiX /> Clear ({activeFilterCount})
-            </button>
-          ) : null}
-        </div>
-
+      <Toolbar>
+        <SelectField
+          allLabel="All admins"
+          value={userId}
+          options={(users?.results ?? []).map(
+            (option: AdminSingleUserDetails) => ({
+              value: option._id,
+              label: option.name,
+            })
+          )}
+          onChange={(value) => handleFilter(value, "userId")}
+          className="w-full sm:w-44"
+        />
+        <SelectField
+          allLabel="All actions"
+          value={title}
+          options={ACTION_TITLES.map((option) => ({
+            value: option,
+            label: option,
+          }))}
+          onChange={(value) => handleFilter(value, "title")}
+          className="w-full sm:w-52"
+        />
+        <input
+          type="date"
+          aria-label="Date"
+          value={date}
+          onChange={(event) => handleFilter(event.target.value, "date")}
+          max={maxDate.toISOString().substring(0, 10)}
+          className={getFieldClass(
+            false,
+            "not-[textarea]:h-8 px-2.5 sm:w-40"
+          )}
+        />
         {activeFilterCount ? (
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
-            {selectedUser ? (
-              <FilterChip
-                label="Admin"
-                value={selectedUser.name}
-                onRemove={() => handleFilter("", "userId")}
-              />
-            ) : null}
-            {title ? (
-              <FilterChip
-                label="Action"
-                value={title}
-                onRemove={() => handleFilter("", "title")}
-              />
-            ) : null}
-            {date ? (
-              <FilterChip
-                label="Date"
-                value={date}
-                onRemove={() => handleFilter("", "date")}
-              />
-            ) : null}
-          </div>
+          <Button size="sm" variant="ghost" onClick={clearFilters}>
+            Clear filters
+          </Button>
         ) : null}
-      </div>
+        {isFetching && !isLoading ? (
+          <span role="status" className="text-xs text-gray-500">
+            Updating…
+          </span>
+        ) : null}
+      </Toolbar>
 
-      {/* list */}
-      <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+      <div className="min-h-0 overflow-auto rounded-lg border border-line bg-surface">
         {isLoading ? (
-          <SpinnerLoader />
+          <TableSkeleton />
+        ) : isError ? (
+          <ErrorState
+            message="History could not be loaded."
+            onRetry={() => refetch()}
+          />
         ) : histories.length ? (
-          <div className="h-[64vh] overflow-auto">
-            <table className="w-full min-w-[900px] border-collapse">
-              <thead className="sticky top-0 z-10 bg-[#f2e5e8]/95 backdrop-blur">
-                <tr className="border-b border-[#8a1538]/20">
-                  <th className="w-14 px-3 py-3 text-left text-[11px] font-semibold tracking-wide text-[#6b1030] uppercase">
-                    No
-                  </th>
-                  <th className="w-56 px-3 py-3 text-left text-[11px] font-semibold tracking-wide text-[#6b1030] uppercase">
-                    Admin
-                  </th>
-                  <th className="w-44 px-3 py-3 text-left text-[11px] font-semibold tracking-wide text-[#6b1030] uppercase">
-                    Action
-                  </th>
-                  <th className="px-3 py-3 text-left text-[11px] font-semibold tracking-wide text-[#6b1030] uppercase">
-                    Details
-                  </th>
-                  <th className="w-44 px-3 py-3 text-left text-[11px] font-semibold tracking-wide text-[#6b1030] uppercase">
-                    Time
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {histories.map((history, index) => (
-                  <tr
+          days.map((day) => (
+            <section key={day.label} aria-label={day.label}>
+              <h2 className="sticky top-0 z-10 border-b border-line bg-gray-50 px-4 py-2 text-xs font-medium text-gray-700">
+                {day.label}
+              </h2>
+              <ol className="m-0 list-none divide-y divide-line border-b border-line">
+                {day.entries.map(({ history, index }) => (
+                  <li
                     key={history._id ?? index}
-                    className={`align-top transition-colors hover:bg-[#8a1538]/[0.07] ${
-                      index % 2 === 0 ? "bg-white" : "bg-[#f9f3f4]"
-                    }`}
+                    className="m-0 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 px-4 py-3 md:grid-cols-[6.5rem_12rem_minmax(0,1fr)]"
                   >
-                    <td className="px-3 py-3 text-xs font-medium text-gray-400">
-                      {startIndex + index + 1}
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${getAvatarColor(
-                            history.userDetails?.name
-                          )}`}
-                        >
-                          {getInitials(history.userDetails?.name)}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-gray-800">
-                            {history.userDetails?.name || "Unknown user"}
-                          </p>
-                          <p className="truncate text-[11px] text-gray-500 capitalize">
-                            {history.userDetails?.role || "—"}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-3 py-3">
-                      <span
-                        className={`inline-block rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${getActionStyle(
-                          history.title
-                        )}`}
-                      >
-                        {history.title || "—"}
+                    <time
+                      dateTime={history.createdAt}
+                      title={`Record ${startIndex + index + 1}, ${formatDateTime(history.createdAt)}`}
+                      className="pt-0.5 text-xs text-gray-500 tabular-nums"
+                    >
+                      {formatTime(history.createdAt)}
+                      <span className="block">
+                        {getRelativeTime(history.createdAt)}
                       </span>
-                    </td>
-                    <td className="px-3 py-3">
+                    </time>
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <Avatar
+                        name={history.userDetails?.name}
+                        className="size-7 text-2xs"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm leading-5 text-gray-900">
+                          {history.userDetails?.name || "Unknown user"}
+                        </p>
+                        <p className="truncate text-xs text-gray-500 first-letter:uppercase">
+                          {(history.userDetails?.role || "No role").replace(
+                            "-",
+                            " "
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="col-start-2 mt-2 min-w-0 md:col-start-3 md:mt-0">
+                      <p
+                        className={`mb-1 text-sm font-medium ${
+                          isDestructiveAction(history.title)
+                            ? "text-red-700"
+                            : "text-gray-900"
+                        }`}
+                      >
+                        {history.title || "Untitled action"}
+                      </p>
                       <HistoryDescription descriptions={history.descriptions} />
-                    </td>
-                    <td className="px-3 py-3">
-                      <p className="text-xs font-medium text-gray-700">
-                        {formatDateTime(history.createdAt)}
-                      </p>
-                      <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-gray-400">
-                        <FiClock /> {getRelativeTime(history.createdAt)}
-                      </p>
-                    </td>
-                  </tr>
+                    </div>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </ol>
+            </section>
+          ))
         ) : (
-          <div className="flex h-[64vh] flex-col items-center justify-center gap-2 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-2xl text-gray-400">
-              <FiFilter />
-            </span>
-            <p className="text-sm font-semibold text-gray-700">
-              No history found
-            </p>
-            <p className="max-w-xs text-xs text-gray-500">
-              {activeFilterCount
-                ? "No activity matches the selected filters. Try widening your search."
-                : "Admin activity will appear here as soon as actions are performed."}
-            </p>
-            {activeFilterCount ? (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="mt-1 cursor-pointer rounded-lg bg-[#8a1538] px-4 py-2 text-xs font-medium text-white transition hover:opacity-90"
-              >
-                Clear filters
-              </button>
-            ) : null}
-          </div>
+          <EmptyState
+            title="No history found"
+            message={
+              activeFilterCount
+                ? "No activity matches these filters. Try fewer of them."
+                : "Admin activity will appear here as soon as actions are performed."
+            }
+            action={
+              activeFilterCount ? (
+                <Button onClick={clearFilters}>Clear filters</Button>
+              ) : undefined
+            }
+          />
         )}
       </div>
 
-      {/* footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-gray-500">
-          {total
-            ? `Showing ${startIndex + 1}-${Math.min(
-                Number(page) * PAGE_SIZE,
-                total
-              )} out of ${total.toLocaleString()}`
-            : ""}
-        </span>
-        {total > PAGE_SIZE ? (
-          <CustomPagination
-            currentPage={Number(page)}
-            totalPages={Math.ceil(total / PAGE_SIZE)}
-            handlePageChange={(value: number) =>
-              handleFilter(value.toString(), "page")
-            }
-          />
-        ) : null}
-      </div>
+      {total ? (
+        <AdminListFooter
+          totalCount={total}
+          page={Number(page)}
+          pageSize={PAGE_SIZE}
+          totalPages={Math.ceil(total / PAGE_SIZE)}
+          onPageChange={(value) => handleFilter(value.toString(), "page")}
+        />
+      ) : null}
     </div>
   );
 };
-
-const FilterChip = ({
-  label,
-  value,
-  onRemove,
-}: {
-  label: string;
-  value: string;
-  onRemove: () => void;
-}) => (
-  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#8a1538]/10 py-1 pr-1.5 pl-2.5 text-[11px] font-medium text-[#8a1538]">
-    <span className="text-[#8a1538]/70">{label}:</span>
-    {value}
-    <button
-      type="button"
-      onClick={onRemove}
-      className="flex h-4 w-4 cursor-pointer items-center justify-center rounded-full transition hover:bg-[#8a1538]/20"
-      aria-label={`Remove ${label} filter`}
-    >
-      <FiX className="text-[10px]" />
-    </button>
-  </span>
-);
 
 export default HistoryPageOverview;

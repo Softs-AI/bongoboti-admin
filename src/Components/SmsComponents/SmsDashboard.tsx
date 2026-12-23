@@ -1,12 +1,53 @@
 import {
+  Badge,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  TableSkeleton,
+} from "@/Components/ui";
+import { ROUTES } from "@/Routes";
+import {
   getAdminSmsDashboardApi,
   getAdminSmsListApi,
 } from "@/services/smsService";
 import { useQuery } from "@tanstack/react-query";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
-import { ROUTES } from "@/Routes";
-import CustomPagination from "../ReusableComponents/PaginationComponent/CustomPagination";
 import { useLocation, useNavigate } from "react-router-dom";
+import {
+  AdminListFooter,
+  AdminTable,
+  AdminTableWrap,
+  adminListPageClass,
+  adminRowClass,
+  adminTd,
+  adminTh,
+} from "../ReusableComponents/AdminTable/AdminTable";
+
+const PAGE_SIZE = 20;
+/** Same threshold the dashboard warns at. */
+const LOW_BALANCE = 100;
+
+/** The gateway's reply is stored as JSON; show its message, keep the rest on hover. */
+const SmsStatus = ({ status }: { status: string }) => {
+  try {
+    const reply = JSON.parse(status);
+    if (reply?.Text) {
+      return (
+        <span title={status}>
+          {reply.Text}
+          {reply.Status ? (
+            <span className="block text-xs text-gray-500">
+              Code {reply.Status}
+              {reply.Message_ID ? `, ID ${reply.Message_ID}` : ""}
+            </span>
+          ) : null}
+        </span>
+      );
+    }
+  } catch {
+    // Plain text status.
+  }
+  return <>{status}</>;
+};
 
 const SmsDashboard = () => {
   const navigate = useNavigate();
@@ -18,7 +59,12 @@ const SmsDashboard = () => {
   });
 
   const { api: smsApi, getKey: getSmsKey } = getAdminSmsListApi(page);
-  const { data: smsData } = useQuery(getSmsKey(), smsApi, {
+  const {
+    data: smsData,
+    isLoading: isListLoading,
+    isError,
+    refetch,
+  } = useQuery(getSmsKey(), smsApi, {
     refetchOnWindowFocus: false,
   });
 
@@ -26,98 +72,97 @@ const SmsDashboard = () => {
     navigate(ROUTES.ELIT_BUZZ(value));
   };
 
+  const balance = data?.result?.balance;
+  const isLow = balance !== undefined && Number(balance) < LOW_BALANCE;
+
   return (
-    <div>
-      {!isLoading ? (
-        <>
-          <h2 className="text-center text-xl font-bold">
-            {data?.result?.balance}
-          </h2>
-        </>
-      ) : (
-        <SpinnerLoader />
-      )}
-      <div>
-        <div className="h-[70vh] overflow-auto xl:h-[78vh] 2xl:h-[80vh]">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+    <div className={adminListPageClass}>
+      <PageHeader
+        title="SMS panel"
+        count={smsData?.total}
+        description="Every message sent to customers, newest first."
+        actions={
+          <div className="sm:text-right">
+            <p className="text-xs text-gray-500">Balance</p>
+            <p className="text-lg font-semibold text-gray-900 tabular-nums">
+              {isLoading ? "…" : (balance ?? "–")}
+              {isLow ? (
+                <Badge tone="danger" className="ml-2 align-middle">
+                  Low, please recharge
+                </Badge>
+              ) : null}
+            </p>
+          </div>
+        }
+      />
+
+      <AdminTableWrap>
+        {isListLoading ? (
+          <TableSkeleton rows={10} />
+        ) : isError ? (
+          <ErrorState
+            message="Messages could not be loaded."
+            onRetry={() => refetch()}
+          />
+        ) : !smsData?.results?.length ? (
+          <EmptyState
+            title="No messages yet"
+            message="Messages sent to customers will be listed here."
+          />
+        ) : (
+          <AdminTable minWidth="min-w-[860px]">
+            <thead>
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Mobile Number
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Message
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Sender
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Time
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                  Status
-                </th>
+                <th className={adminTh}>Mobile number</th>
+                <th className={`${adminTh} w-1/2`}>Message</th>
+                <th className={adminTh}>Sender</th>
+                <th className={adminTh}>Time</th>
+                <th className={adminTh}>Status</th>
               </tr>
             </thead>
-            <tbody className="h-[500px] divide-y divide-gray-200 overflow-auto bg-white">
-              {smsData?.results?.map((sms) => (
-                <tr key={sms._id}>
-                  <td className="whitespace-nowrap px-6 py-4 text-xs">
+            <tbody>
+              {smsData.results.map((sms) => (
+                <tr key={sms._id} className={`${adminRowClass()} align-top`}>
+                  <td className={`${adminTd} whitespace-nowrap tabular-nums`}>
                     {sms.mobileNumber}
                   </td>
-                  <td className="whitespace-wrap px-6 py-4 text-xs">
-                    {sms.message}
+                  <td className={`${adminTd} text-gray-900`}>
+                    <p className="max-w-[70ch] break-words whitespace-pre-line">
+                      {sms.message}
+                    </p>
                   </td>
-                  <td className="whitespace-wrap px-6 py-4 text-xs">
-                    {sms.userDetails.name}
-                  </td>
-                  <td className="whitespace-wrap px-6 py-4 text-xs">
-                    <div className="w-[100px]">
-                      {new Intl.DateTimeFormat("en-US", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      }).format(new Date(sms.createdAt))}
-                      <br />
+                  <td className={adminTd}>{sms.userDetails?.name ?? "–"}</td>
+                  <td className={`${adminTd} whitespace-nowrap`}>
+                    {new Intl.DateTimeFormat("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    }).format(new Date(sms.createdAt))}
+                    <p className="text-xs text-gray-500">
                       {new Intl.DateTimeFormat("en-US", {
                         hour: "2-digit",
                         minute: "2-digit",
                       }).format(new Date(sms.createdAt))}
-                    </div>
+                    </p>
                   </td>
-                  <td className="whitespace-wrap px-6 py-4 text-xs">
-                    {sms.status}
+                  <td className={adminTd}>
+                    <SmsStatus status={sms.status} />
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
-        <div className="grid w-full grid-cols-12 items-center">
-          <div className="col-span-2">
-            {smsData?.total ? (
-              <span className="text-xs">
-                Showing {(Number(page) - 1) * 20 + 1}-
-                {Number(page) * 20 < smsData?.total
-                  ? Number(page) * 20
-                  : smsData?.total}{" "}
-                out of {smsData?.total}
-              </span>
-            ) : (
-              ""
-            )}
-          </div>
-          <div className="col-span-10">
-            <CustomPagination
-              currentPage={Number(page)}
-              totalPages={smsData?.total ? Math.ceil(smsData?.total / 20) : 1}
-              handlePageChange={(value: number) =>
-                handleFilter(value.toString())
-              }
-            />
-          </div>
-        </div>
-      </div>
+          </AdminTable>
+        )}
+      </AdminTableWrap>
+
+      <AdminListFooter
+        totalCount={smsData?.total ?? 0}
+        page={Number(page)}
+        pageSize={PAGE_SIZE}
+        totalPages={smsData?.total ? Math.ceil(smsData.total / PAGE_SIZE) : 1}
+        onPageChange={(value) => handleFilter(value.toString())}
+        emptyLabel="No messages"
+      />
     </div>
   );
 };

@@ -1,15 +1,51 @@
-import CustomDropdown from "@/Components/ReusableComponents/CustomDropdown/CustomDropdown";
-import CustomPagination from "@/Components/ReusableComponents/PaginationComponent/CustomPagination";
-import ReusableFilterInput from "@/Components/ReusableComponents/ReusableFilterInput/ReusableFilterInput";
-import SpinnerLoader from "@/Components/ReusableComponents/SpinnerLoader/SpinnerLoader";
+import {
+  AdminListFooter,
+  AdminTable,
+  AdminTableWrap,
+  adminListPageClass,
+  adminRowClass,
+  adminTd,
+  adminTdRight,
+  adminTh,
+  adminThRight,
+} from "@/Components/ReusableComponents/AdminTable/AdminTable";
+import {
+  SearchField,
+  SelectField,
+} from "@/Components/ReusableComponents/FilterControls/FilterControls";
 import StatusViewer from "@/Components/ReusableComponents/StatusViewer";
+import {
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  TableSkeleton,
+  Toolbar,
+} from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import {
   getAdminOrderPaymentsListApi,
   SinglePaymentDetails,
 } from "@/services/adminPaymentsServices";
 import { useQuery } from "@tanstack/react-query";
+import { FiCreditCard } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
+
+const dateFormat = new Intl.DateTimeFormat("en-US", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+const timeFormat = new Intl.DateTimeFormat("en-US", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const STATUS_OPTIONS = [
+  { label: "Pending", value: "Pending" },
+  { label: "Success", value: "Success" },
+  { label: "Failed", value: "failed" },
+  { label: "Cancelled", value: "cancelled" },
+];
 
 const PaymentsListOverview = () => {
   const searchParams = new URLSearchParams(useLocation().search);
@@ -29,7 +65,7 @@ const PaymentsListOverview = () => {
     page: Number(page),
   });
 
-  const { data, isLoading } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: true,
   });
 
@@ -46,173 +82,112 @@ const PaymentsListOverview = () => {
   };
 
   return (
-    <div>
-      <div className="mb-2 flex flex-wrap items-center gap-4">
-        <div className="w-[150px]">
-          <ReusableFilterInput
-            previousValue={phoneNumber}
-            handleClick={(value: string) => handleFilter(value, "phoneNumber")}
-            placeholder="Mobile Number"
-          />
-        </div>
-        <div className="w-[150px]">
-          <ReusableFilterInput
-            previousValue={txnId}
-            handleClick={(value: string) => handleFilter(value, "txnId")}
-            placeholder="Transaction Id"
-          />
-        </div>
-        <CustomDropdown
-          options={[
-            {
-              label: "Pending",
-              value: "Pending",
-            },
-            {
-              label: "Success",
-              value: "Success",
-            },
-            {
-              label: "Failed",
-              value: "failed",
-            },
-            {
-              label: "Cancelled",
-              value: "cancelled",
-            },
-          ]}
-          selectedValue={status ? status : ""}
-          onSelect={(value: string) => handleFilter(value, "status")}
-          width="200px"
-          placeholder="select status"
-        />
-      </div>
-      {!isLoading ? (
-        <>
-          <div className="h-[67vh] overflow-auto xl:h-[69vh] 2xl:h-[81vh]">
-            <div>
-              <table className="relative w-full  border border-black ">
-                <thead className="mt-[-1px]  bg-gray-100">
-                  <tr>
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      No
-                    </th>
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      Order Id
-                    </th>
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      Name
-                    </th>
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      Phone
-                    </th>
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      Order Status
-                    </th>
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      Amount
-                    </th>
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      Bkash number
-                    </th>
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      Transaction ID
-                    </th>
+    <div className={`${adminListPageClass} max-lg:h-auto`}>
+      <PageHeader title="Payments" count={data?.totalCount} />
 
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      Status
-                    </th>
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      Updated At
-                    </th>
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y bg-slate-200">
-                  {data?.results?.map(
-                    (payment: SinglePaymentDetails, index) => (
-                      <tr className="bg-gray-50" key={payment._id}>
-                        <td className="border border-gray-300 p-0 text-center text-xs font-normal">
-                          {(Number(page) - 1) * 20 + index + 1}
-                        </td>
-                        <td className="border border-gray-300 text-center text-xs font-normal">
-                          {payment?.orderId?.orderId}
-                        </td>
-                        <td className="border border-gray-300 text-center text-xs font-normal">
-                          {payment?.orderId?.name}
-                        </td>
-                        <td className="border border-gray-300 text-center text-xs font-normal">
-                          {payment?.orderId?.phoneNumber}
-                        </td>
-                        <td className="border border-gray-300 text-center text-xs font-normal">
-                          <StatusViewer
-                            status={payment?.orderId?.orderStatus}
-                          />
-                        </td>
-                        <td className="border border-gray-300 text-center text-xs font-normal">
-                          {payment?.amount}
-                        </td>
-                        <td className="border border-gray-300 text-center text-xs font-normal">
-                          {payment?.mobileNumber}
-                        </td>
-                        <td className="border border-gray-300 text-center text-xs font-normal">
-                          {payment?.transactionId}
-                        </td>
-                        <td className="border border-gray-300 text-center text-xs font-normal">
-                          <StatusViewer status={payment.status} />
-                        </td>
-                        <td className="w-[90px] border border-gray-300 p-1 text-center text-xs font-normal">
-                          {new Intl.DateTimeFormat("en-US", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })?.format(new Date(payment.updatedAt))}
-                          <br />
-                          {new Intl.DateTimeFormat("en-US", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })?.format(new Date(payment.updatedAt))}
-                        </td>
-                        <td className="border border-gray-300 text-center text-xs font-normal">
-                          ...
-                        </td>
-                      </tr>
-                    )
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div className="grid w-full grid-cols-12 items-center">
-            <div className="col-span-2">
-              {data?.totalCount ? (
-                <span className="text-xs">
-                  Showing {(Number(page) - 1) * 20 + 1}-
-                  {Number(page) * 20 < data?.totalCount
-                    ? Number(page) * 20
-                    : data?.totalCount}{" "}
-                  out of {data?.totalCount}
-                </span>
-              ) : (
-                ""
-              )}
-            </div>
-            <div className="col-span-10">
-              <CustomPagination
-                currentPage={Number(page)}
-                totalPages={data?.totalPage ? data?.totalPage : 1}
-                handlePageChange={(value: number) =>
-                  handleFilter(value.toString(), "page")
-                }
-              />
-            </div>
-          </div>
-        </>
-      ) : (
-        <SpinnerLoader />
-      )}
+      <Toolbar>
+        <SearchField
+          placeholder="Mobile number"
+          value={phoneNumber}
+          onSubmit={(value) => handleFilter(value, "phoneNumber")}
+          className="w-full sm:w-44"
+        />
+        <SearchField
+          placeholder="Transaction ID"
+          value={txnId}
+          onSubmit={(value) => handleFilter(value, "txnId")}
+          className="w-full sm:w-48"
+        />
+        <SelectField
+          allLabel="All statuses"
+          value={status}
+          options={STATUS_OPTIONS}
+          onChange={(value) => handleFilter(value, "status")}
+          className="w-full sm:w-40"
+        />
+      </Toolbar>
+
+      <AdminTableWrap>
+        {isLoading ? (
+          <TableSkeleton />
+        ) : isError ? (
+          <ErrorState
+            message="Payments could not be loaded."
+            onRetry={() => refetch()}
+          />
+        ) : data?.results?.length ? (
+          <AdminTable minWidth="min-w-[960px]">
+            <thead>
+              <tr>
+                <th className={`${adminThRight} w-12`}>No.</th>
+                <th className={adminTh}>Order</th>
+                <th className={adminTh}>Customer</th>
+                <th className={adminTh}>Transaction ID</th>
+                <th className={adminTh}>bKash number</th>
+                <th className={adminThRight}>Amount (৳)</th>
+                <th className={adminTh}>Payment</th>
+                <th className={adminTh}>Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.results.map((payment: SinglePaymentDetails, index) => (
+                <tr className={adminRowClass(index)} key={payment._id}>
+                  <td className={`${adminTdRight} text-xs! text-gray-500!`}>
+                    {(Number(page) - 1) * 20 + index + 1}
+                  </td>
+                  <td className={adminTd}>
+                    <p className="mb-1 font-medium whitespace-nowrap text-gray-900 tabular-nums">
+                      {payment?.orderId?.orderId}
+                    </p>
+                    <StatusViewer status={payment?.orderId?.orderStatus} />
+                  </td>
+                  <td className={adminTd}>
+                    <p className="text-gray-900">{payment?.orderId?.name}</p>
+                    <p className="text-xs text-gray-500 tabular-nums">
+                      {payment?.orderId?.phoneNumber}
+                    </p>
+                  </td>
+                  <td className={`${adminTd} break-all`}>
+                    {payment?.transactionId}
+                  </td>
+                  <td className={`${adminTd} tabular-nums`}>
+                    {payment?.mobileNumber}
+                  </td>
+                  <td
+                    className={`${adminTdRight} font-semibold text-gray-900!`}
+                  >
+                    {payment?.amount?.toLocaleString()}
+                  </td>
+                  <td className={adminTd}>
+                    <StatusViewer status={payment.status} />
+                  </td>
+                  <td className={`${adminTd} whitespace-nowrap`}>
+                    {dateFormat.format(new Date(payment.updatedAt))}
+                    <span className="block text-xs text-gray-500">
+                      {timeFormat.format(new Date(payment.updatedAt))}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </AdminTable>
+        ) : (
+          <EmptyState
+            icon={<FiCreditCard />}
+            title="No payments found"
+            message="Online payments made at checkout appear here."
+          />
+        )}
+      </AdminTableWrap>
+
+      <AdminListFooter
+        totalCount={data?.totalCount ?? 0}
+        page={Number(page)}
+        pageSize={20}
+        totalPages={data?.totalPage ? data?.totalPage : 1}
+        onPageChange={(value: number) => handleFilter(value.toString(), "page")}
+        emptyLabel="No payments"
+      />
     </div>
   );
 };

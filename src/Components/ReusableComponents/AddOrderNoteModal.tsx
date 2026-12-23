@@ -4,6 +4,8 @@ import { adminAddOrderNoteApi } from "@/services/adminOrdersServices";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import toast from "react-hot-toast";
+import AdminFormModal, { FormActions, FormField } from "./AdminFormModal";
+import { getFieldClass } from "./formFieldStyles";
 
 interface Props {
   handleClose: () => void;
@@ -16,7 +18,7 @@ const AddOrderNoteModal = ({ handleClose, orderDetails }: Props) => {
   const [deliveryCost, setDeliveryCost] = useState<string>("");
 
   const { api: addNoteApi } = adminAddOrderNoteApi();
-  const { mutateAsync: addNoteMutateAsync } = useMutation(addNoteApi, {
+  const { mutateAsync: addNoteMutateAsync, isLoading } = useMutation(addNoteApi, {
     onSuccess: () => {
       queryClient.invalidateQueries(["getAdminOrdersListApi"]);
       queryClient.invalidateQueries(["getTodaysOrderSummeryApi"]);
@@ -45,12 +47,26 @@ const AddOrderNoteModal = ({ handleClose, orderDetails }: Props) => {
   };
 
   return (
-    <div className="flex w-[300px] items-center justify-center lg:w-[500px]">
-      <div className="flex w-full flex-col items-center justify-center gap-4 rounded-lg bg-white p-4">
-        <p className="text-center text-xl font-bold">Add New Note</p>
+    <AdminFormModal
+      title="Add note"
+      subtitle={
+        orderDetails?.orderId ? `Order ${orderDetails.orderId}` : undefined
+      }
+      maxWidth="max-w-lg"
+      onClose={handleClose}
+      footer={
+        <FormActions
+          onCancel={handleClose}
+          onSave={handleAddOrderNote}
+          isSaving={isLoading}
+          saveLabel="Save note"
+        />
+      }
+    >
+      <FormField label="Note" required>
         <textarea
-          // type="text"
-          className=" w-full rounded-lg bg-slate-200 p-2"
+          autoFocus
+          className={getFieldClass(false, "h-28 resize-y px-3 py-2")}
           onChange={(e) => setDeliveryCost(e.target.value)}
           value={deliveryCost}
           required
@@ -60,24 +76,8 @@ const AddOrderNoteModal = ({ handleClose, orderDetails }: Props) => {
             }
           }}
         />
-        <div className="flex gap-4">
-          <button
-            className="w-[150px] rounded-lg bg-red-600 p-2 text-white"
-            onClick={() => {
-              handleClose();
-            }}
-          >
-            Close
-          </button>
-          <button
-            className="bg-primary w-[150px] rounded-lg p-2 text-white"
-            onClick={() => handleAddOrderNote()}
-          >
-            Update
-          </button>
-        </div>
-      </div>
-    </div>
+      </FormField>
+    </AdminFormModal>
   );
 };
 

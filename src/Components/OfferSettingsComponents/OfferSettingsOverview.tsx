@@ -6,6 +6,7 @@ import {
   SettingsCard,
   TextInput,
 } from "@/Components/SettingsUI/SettingsUI";
+import { Badge, Skeleton } from "@/Components/ui";
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import {
   adminUpdateOfferSettingsApi,
@@ -82,22 +83,15 @@ const StatusPill = ({
   isActive: boolean;
   schedule: OfferSchedule;
 }) => {
-  const [label, className, dot] = !isActive
-    ? ["Off", "bg-slate-100 text-slate-500 ring-slate-200", "bg-slate-400"]
-    : isScheduleActive(schedule)
-      ? [
-          "Live now",
-          "bg-emerald-50 text-emerald-700 ring-emerald-200",
-          "bg-emerald-500 animate-pulse",
-        ]
-      : ["Scheduled", "bg-amber-50 text-amber-700 ring-amber-200", "bg-amber-500"];
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${className}`}
-    >
-      <span className={`size-1.5 rounded-full ${dot}`} />
-      {label}
-    </span>
+  if (!isActive) return <Badge>Off</Badge>;
+  return isScheduleActive(schedule) ? (
+    <Badge tone="success" dot>
+      Live now
+    </Badge>
+  ) : (
+    <Badge tone="warning" dot>
+      Scheduled
+    </Badge>
   );
 };
 
@@ -132,18 +126,18 @@ const OfferCard = ({
           checked={isActive}
           onChange={onToggle}
           onColor="#8a1538"
-          offColor="#e5e7eb"
+          offColor="#d1d5db"
           uncheckedIcon={false}
           checkedIcon={false}
-          handleDiameter={16}
-          height={22}
-          width={40}
+          handleDiameter={14}
+          height={18}
+          width={32}
           aria-label={`Turn ${title} on or off`}
         />
       </div>
     }
   >
-    <div className={isActive ? "" : "opacity-60 transition"}>{children}</div>
+    <div className={isActive ? "" : "opacity-60"}>{children}</div>
     <OfferScheduleEditor schedule={schedule} onChange={onScheduleChange} />
   </SettingsCard>
 );
@@ -217,11 +211,11 @@ const OfferSettingsOverview = () => {
 
   if (isLoading) {
     return (
-      <div className="animate-pulse space-y-5">
-        <div className="h-14 rounded-xl bg-slate-200/70" />
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+      <div role="status" aria-label="Loading" className="space-y-4 pt-4">
+        <Skeleton className="h-12 w-full" />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="h-72 rounded-2xl bg-slate-200/70" />
+            <Skeleton key={i} className="h-72 w-full" />
           ))}
         </div>
       </div>
@@ -244,7 +238,7 @@ const OfferSettingsOverview = () => {
         onDiscard={() => setOffers(savedOffers)}
       />
 
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <OfferCard
           icon={<FiTag />}
           title="Flat discount"
@@ -289,17 +283,13 @@ const OfferSettingsOverview = () => {
               />
             </Field>
           </div>
-          <div className="mt-4 flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Card badge
-            </span>
-            <span className="rounded bg-red-600 px-2 py-0.5 text-[11px] font-bold uppercase text-white shadow-sm">
+          <p className="mt-4 flex items-center gap-2 text-xs text-gray-500">
+            Card badge:
+            <span className="rounded bg-red-600 px-1.5 py-0.5 font-medium text-white">
               {flatDiscount.label || "Offer"}
             </span>
-            <span className="text-xs font-semibold text-slate-600">
-              {flatPreview}
-            </span>
-          </div>
+            <span className="font-medium text-gray-900">{flatPreview}</span>
+          </p>
         </OfferCard>
 
         <OfferCard
@@ -410,18 +400,16 @@ const OfferSettingsOverview = () => {
           onScheduleChange={(schedule) => update("popupBanner", { schedule })}
         >
           <div className="space-y-4">
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
-              <AdminImageSelector
-                label="Popup image · 500×500 px"
-                newImage={popupBanner.imageUrl}
-                previousImage={popupBanner.imageUrl}
-                setNewImage={(file) =>
-                  file
-                    ? handleUploadImage(file)
-                    : update("popupBanner", { imageUrl: "" })
-                }
-              />
-            </div>
+            <AdminImageSelector
+              label="Popup image · 500×500 px"
+              newImage={popupBanner.imageUrl}
+              previousImage={popupBanner.imageUrl}
+              setNewImage={(file) =>
+                file
+                  ? handleUploadImage(file)
+                  : update("popupBanner", { imageUrl: "" })
+              }
+            />
             <Field label="Link when clicked" hint="e.g. /offers or a full URL">
               <TextInput
                 prefix={<FiGift />}

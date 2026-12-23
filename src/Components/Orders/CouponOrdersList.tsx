@@ -1,4 +1,17 @@
-import { NoCartItemFound } from "@/Components/ReusableComponents/NoResultFound/NoResultFound";
+import {
+  AdminListFooter,
+  AdminTableWrap,
+  adminTableClass,
+  adminThLeft,
+} from "@/Components/ReusableComponents/AdminTable/AdminTable";
+import { SelectField } from "@/Components/ReusableComponents/FilterControls/FilterControls";
+import {
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  TableSkeleton,
+  Toolbar,
+} from "@/Components/ui";
 import { Option, orderStatusList } from "@/Components/utils/filterOptionData";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { ROUTES } from "@/Routes";
@@ -10,11 +23,17 @@ import {
   getAdminCouponOrdersListApi,
 } from "@/services/couponServices";
 import { useContext, useState } from "react";
+import { FiActivity, FiTag } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
-import ProductsListSkeleton from "../ReusableComponents/Loaders/ProductListSkeleton";
-import CustomPagination from "../ReusableComponents/PaginationComponent/CustomPagination";
 import ReusableFilterInput from "../ReusableComponents/ReusableFilterInput/ReusableFilterInput";
 import SingleOrderRowForCouponOrders from "./SingleOrderRowForCouponOrders";
+
+const PAGE_SIZE = 20;
+
+const includesText = (value: unknown, search: string) =>
+  String(value ?? "")
+    .toLowerCase()
+    .includes(search.trim().toLowerCase());
 
 const CouponOrdersList = () => {
   const { userDetails }: ContextDataType = useContext(DataContext);
@@ -25,23 +44,42 @@ const CouponOrdersList = () => {
 
   const phoneNumber = searchParams.get("phoneNumber") || "";
   const name = searchParams.get("name") || "";
-  const size = searchParams.get("size") || "20";
   const orderStatus = searchParams.get("orderStatus") || "";
   const orderId = searchParams.get("orderId") || "";
-  const page = searchParams.get("page") || 1;
   const [recentClick, setRecentClick] = useState<string>();
 
   const { api: couponOrdersApi, getKey: couponOrdersKey } =
     getAdminCouponOrdersListApi({
       couponType: userDetails?.role === "super-admin" ? "all" : "only-me",
     });
-  const { data, isLoading } = useQuery(couponOrdersKey(), couponOrdersApi, {
+  const { data, isLoading, isError, refetch } = useQuery(couponOrdersKey(), couponOrdersApi, {
     refetchOnWindowFocus: true,
   });
 
+  // The API returns every coupon order at once, so filters and pages apply here.
+  const filteredOrders = (data?.results ?? []).filter(
+    ({ orderDetails }) =>
+      orderDetails &&
+      includesText(orderDetails.phoneNumber, phoneNumber) &&
+      includesText(orderDetails.name, name) &&
+      includesText(orderDetails.orderId, orderId) &&
+      (!orderStatus || orderDetails.orderStatus === orderStatus)
+  );
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
+  const page = Math.min(
+    Math.max(1, Number(searchParams.get("page")) || 1),
+    totalPages
+  );
+  const firstIndex = (page - 1) * PAGE_SIZE;
+  const visibleOrders = filteredOrders.slice(
+    firstIndex,
+    firstIndex + PAGE_SIZE
+  );
+  const hasFilters = Boolean(phoneNumber || name || orderId || orderStatus);
+
   const handleFilter = (value: string, type: string) => {
     navigate(
-      ROUTES.ORDERS.FILTER({
+      ROUTES.COUPON_ORDERS_FILTER({
         phoneNumber: type === "phoneNumber" ? value : phoneNumber,
         name: type === "name" ? value : name,
         orderId: type === "orderId" ? value : orderId,
@@ -70,157 +108,117 @@ const CouponOrdersList = () => {
     }
   };
 
+  const canSeeCost =
+    userDetails?.role !== "biller" && userDetails?.role !== "collaborator";
+
   return (
-    <div>
-      <div className=" mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-4">
+    <div className="flex h-full min-h-0 flex-col max-lg:h-auto">
+      <PageHeader
+        title="Coupon orders"
+        count={data ? filteredOrders.length : undefined}
+        description="Orders placed with an affiliate or staff coupon."
+      />
+      <Toolbar>
+        <div className="w-full sm:w-44">
           <ReusableFilterInput
             previousValue={phoneNumber}
             handleClick={(value: string) => handleFilter(value, "phoneNumber")}
-            placeholder="Phone Number"
+            placeholder="Phone number"
           />
+        </div>
+        <div className="w-full sm:w-44">
           <ReusableFilterInput
             previousValue={name}
             handleClick={(value: string) => handleFilter(value, "name")}
-            placeholder="Customer Name"
+            placeholder="Customer name"
           />
+        </div>
+        <div className="w-full sm:w-40">
           <ReusableFilterInput
             previousValue={orderId}
             handleClick={(value: string) => handleFilter(value, "orderId")}
             placeholder="Order ID"
           />
-          <select
-            className="focus:shadow-outline border-primary w-full appearance-none rounded border px-1 py-2 text-xs font-normal leading-tight focus:outline-none"
-            style={{ width: "200px" }}
-            name="orderStatus"
-            onChange={(e) => handleFilter(e.target.value, "orderStatus")}
-            value={orderStatus}
-          >
-            <option value="" label="All" />
-            {orderStatusList?.map((option: Option) => (
-              <option
-                key={option.value}
-                value={option.value}
-                label={option.label}
-              />
-            ))}
-          </select>
         </div>
-      </div>
+        <SelectField
+          icon={FiActivity}
+          value={orderStatus}
+          allLabel="All statuses"
+          options={orderStatusList.map((option: Option) => ({
+            value: String(option.value),
+            label: String(option.label),
+          }))}
+          onChange={(value) => handleFilter(value, "orderStatus")}
+          className="w-full sm:w-44"
+        />
+      </Toolbar>
 
-      {!isLoading ? (
-        <div className="h-[77vh] overflow-auto 2xl:h-[82vh]">
-          {data?.results?.length ? (
-            <table className="relative w-full  border border-black">
-              <thead className="bg-gray-100">
-                <tr>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    {/* <input
-                      type="checkbox"
-                      checked={
-                        selectedOrders?.length === orders?.results?.length
-                      }
-                      onClick={() => handleSelectOrUnselectAll()}
-                    /> */}
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    No
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Order No
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Date
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    User Details
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Items(Q)
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Total
-                  </th>
-                  {userDetails?.role !== "biller" &&
-                  userDetails?.role !== "collaborator" ? (
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      TP
-                    </th>
-                  ) : (
-                    ""
-                  )}
-                  {userDetails?.role !== "biller" ? (
-                    <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                      Coupon
-                    </th>
-                  ) : (
-                    ""
-                  )}
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Status
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    From
-                  </th>
-                  <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Tracking
-                  </th>
-                  {/* <th className="sticky top-0 z-10 border border-gray-300 bg-white p-1 text-center text-xs font-semibold">
-                    Actions
-                  </th> */}
-                </tr>
-              </thead>
-              <tbody className="divide-y bg-slate-200">
-                {data?.results?.map((order: CouponOrderDetails, index) => (
-                  <SingleOrderRowForCouponOrders
-                    key={order._id}
-                    order={order.orderDetails}
-                    index={index}
-                    selectedOrders={selectedOrders}
-                    handleSelectOrUnSelect={handleSelectOrUnSelect}
-                    recentClick={recentClick}
-                    setRecentClick={setRecentClick}
-                    couponOrderDetails={order}
-                  />
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <NoCartItemFound />
-          )}
-        </div>
-      ) : (
-        <ProductsListSkeleton />
-      )}
-      <div className="grid w-full grid-cols-12 items-center">
-        <div className="col-span-2">
-          {data?.totalCount ? (
-            <span className="text-xs">
-              Showing {(Number(page) - 1) * Number(size) + 1}-
-              {Number(page) * Number(size) < data?.totalCount
-                ? Number(page) * Number(size)
-                : data?.totalCount}{" "}
-              out of {data?.totalCount}
-            </span>
-          ) : (
-            ""
-          )}
-        </div>
-        <div className="col-span-10">
-          <CustomPagination
-            currentPage={Number(page)}
-            currentSize={20}
-            totalPages={Math.ceil(Number(data?.totalCount) / 20) ?? 1}
-            handlePageChange={(page: number) =>
-              handleFilter(page.toString(), "page")
-            }
-            handleLimitChange={(page: number) =>
-              handleFilter(page.toString(), "size")
-            }
-            showSize={false}
+      <AdminTableWrap>
+        {isLoading ? (
+          <TableSkeleton />
+        ) : isError ? (
+          <ErrorState
+            message="Coupon orders could not be loaded."
+            onRetry={() => refetch()}
           />
-        </div>
-      </div>
+        ) : visibleOrders.length ? (
+          <table className={`${adminTableClass} min-w-[1040px]`}>
+            <thead>
+              <tr>
+                <th className={`${adminThLeft} w-10`}>
+                  <span className="sr-only">Select</span>
+                </th>
+                <th className={adminThLeft}>Order</th>
+                <th className={adminThLeft}>Customer</th>
+                <th className={adminThLeft}>Items</th>
+                <th className={`${adminThLeft} text-right!`}>Total (৳)</th>
+                {canSeeCost ? (
+                  <th className={`${adminThLeft} text-right!`}>Profit (৳)</th>
+                ) : null}
+                {userDetails?.role !== "biller" ? (
+                  <th className={adminThLeft}>Coupon</th>
+                ) : null}
+                <th className={adminThLeft}>Status</th>
+                <th className={adminThLeft}>Source</th>
+                <th className={adminThLeft}>Tracking</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleOrders.map((order: CouponOrderDetails, index) => (
+                <SingleOrderRowForCouponOrders
+                  key={order._id}
+                  order={order.orderDetails}
+                  index={firstIndex + index}
+                  selectedOrders={selectedOrders}
+                  handleSelectOrUnSelect={handleSelectOrUnSelect}
+                  recentClick={recentClick}
+                  setRecentClick={setRecentClick}
+                  couponOrderDetails={order}
+                />
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <EmptyState
+            icon={<FiTag />}
+            title={hasFilters ? "No matching orders" : "No coupon orders"}
+            message={
+              hasFilters
+                ? "Change or clear the filters to see more."
+                : "Orders that use a coupon code appear here."
+            }
+          />
+        )}
+      </AdminTableWrap>
+
+      <AdminListFooter
+        totalCount={filteredOrders.length}
+        page={page}
+        pageSize={PAGE_SIZE}
+        totalPages={totalPages}
+        onPageChange={(page: number) => handleFilter(page.toString(), "page")}
+        emptyLabel="No coupon orders"
+      />
     </div>
   );
 };

@@ -4,7 +4,12 @@ import { BASE_URL_ADMIN } from "@/environment/environment";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { BiX } from "react-icons/bi";
+import AdminFormModal, {
+  FormActions,
+  FormField,
+  FormSection,
+} from "@/Components/ReusableComponents/AdminFormModal";
+import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
 import SeoFieldMeter from "@/Components/ReusableComponents/SeoFieldMeter";
 
 interface Props {
@@ -88,126 +93,99 @@ const AddOrEditOriginModal = ({
   }, [type, editData]);
 
   return (
-    <div className="w-full max-w-[500px] rounded-2xl bg-white p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
-      {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-xl font-bold">
-          {type === "new" ? "Add New Region" : "Edit Region"}
-        </h2>
-        <button onClick={handleClose}>
-          <BiX size={28} />
-        </button>
-      </div>
-
-      {/* Name */}
-      <div className="mb-4">
-        <label className="mb-1 block text-sm font-medium">Region / Weave Name</label>
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            if (type === "new") setSlug(generateSlug(e.target.value));
-          }}
-          placeholder="e.g. Dhakai"
-          className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+    <AdminFormModal
+      title={type === "new" ? "Add region" : "Update region"}
+      subtitle={type === "edit" ? editData?.name : undefined}
+      maxWidth="max-w-2xl"
+      onClose={handleClose}
+      footer={
+        <FormActions
+          onCancel={handleClose}
+          onSave={handleSave}
+          isSaving={isUploading}
+          disabled={!name}
+          saveLabel={type === "new" ? "Save region" : "Update region"}
         />
-      </div>
+      }
+    >
+      <FormSection title="Region details">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormField label="Region or weave name" required>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (type === "new") setSlug(generateSlug(e.target.value));
+              }}
+              placeholder="e.g. Dhakai"
+              className={getFieldClass(false, "px-3")}
+            />
+          </FormField>
+          <FormField label="Slug" hint="Must be unique.">
+            <input
+              type="text"
+              value={slug}
+              onChange={(e) => setSlug(generateSlug(e.target.value))}
+              placeholder="dhakai"
+              className={getFieldClass(false, "px-3")}
+            />
+          </FormField>
+          <FormField label="Title (optional)" className="md:col-span-2">
+            <input
+              type="text"
+              value={title}
+              className={getFieldClass(false, "px-3")}
+              placeholder="Enter title"
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </FormField>
+        </div>
+      </FormSection>
 
-      {/* Title */}
-      <div className="mb-4">
-        <label className="mb-1 block text-sm font-medium">
-          Title (Optional)
-        </label>
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Enter title"
-          className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-        />
-      </div>
-
-      {/* Slug */}
-      <div className="mb-4">
-        <label className="mb-1 block text-sm font-medium">Slug</label>
-        <input
-          type="text"
-          value={slug}
-          onChange={(e) => setSlug(generateSlug(e.target.value))}
-          placeholder="dhakai"
-          className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-        />
-        <p className="mt-1 text-xs text-gray-400">Slug must be unique</p>
-      </div>
-
-      {/* Meta Title */}
-      <div className="mb-4">
-        <label className="mb-1 block text-sm font-medium">Meta Title</label>
-        <input
-          type="text"
-          value={metaTitle}
-          onChange={(e) => setMetaTitle(e.target.value)}
-          placeholder="SEO meta title"
-          className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-        />
-        <SeoFieldMeter kind="title" value={metaTitle} showWordCount />
-      </div>
-
-      {/* Meta Description */}
-      <div className="mb-4">
-        <label className="mb-1 block text-sm font-medium">
-          Meta Description
-        </label>
-        <textarea
-          value={metaDescription}
-          onChange={(e) => setMetaDescription(e.target.value)}
-          placeholder="SEO meta description"
-          rows={3}
-          className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-        />
-        <SeoFieldMeter kind="description" value={metaDescription} showWordCount />
-      </div>
-
-      {/* Keywords */}
-      <div className="mb-4">
-        <label className="mb-1 block text-sm font-medium">Keywords</label>
-        <input
-          type="text"
-          value={keywords}
-          onChange={(e) => setKeywords(e.target.value)}
-          placeholder="keyword1, keyword2"
-          className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-        />
-        <SeoFieldMeter kind="keywords" value={keywords} />
-      </div>
-
-      {/* Image Alt */}
-      <div className="mb-6">
-        <label className="mb-1 block text-sm font-medium">Image Alt Text</label>
-        <input
-          type="text"
-          value={imageAlt}
-          onChange={(e) => setImageAlt(e.target.value)}
-          placeholder="Describe image for SEO"
-          className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-        />
-        <SeoFieldMeter kind="alt" value={imageAlt} />
-      </div>
-
-      {/* Submit Button */}
-      <button
-        disabled={!name || isUploading}
-        onClick={handleSave}
-        className="w-full rounded-lg bg-primary py-2 text-white transition disabled:bg-gray-300"
-      >
-        {isUploading
-          ? "Processing..."
-          : type === "new"
-            ? "Save Region"
-            : "Update Region"}
-      </button>
-    </div>
+      <FormSection title="SEO" subtitle="Optional. Shapes how this appears in search.">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormField label="Meta title">
+            <input
+              type="text"
+              value={metaTitle}
+              className={getFieldClass(false, "px-3")}
+              placeholder="Enter meta title"
+              onChange={(e) => setMetaTitle(e.target.value)}
+            />
+            <SeoFieldMeter kind="title" value={metaTitle} showWordCount />
+          </FormField>
+          <FormField label="Image alt">
+            <input
+              type="text"
+              value={imageAlt}
+              className={getFieldClass(false, "px-3")}
+              placeholder="Describe the image"
+              onChange={(e) => setImageAlt(e.target.value)}
+            />
+            <SeoFieldMeter kind="alt" value={imageAlt} />
+          </FormField>
+          <FormField label="Meta description">
+            <textarea
+              value={metaDescription}
+              className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
+              placeholder="One or two sentences shown in search results"
+              onChange={(e) => setMetaDescription(e.target.value)}
+            />
+            <SeoFieldMeter kind="description" value={metaDescription} showWordCount />
+          </FormField>
+          <FormField label="Keywords">
+            <textarea
+              value={keywords}
+              className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
+              placeholder="dhakai jamdani, tangail saree"
+              onChange={(e) => setKeywords(e.target.value)}
+            />
+            <SeoFieldMeter kind="keywords" value={keywords} />
+          </FormField>
+        </div>
+      </FormSection>
+    </AdminFormModal>
   );
 };
 

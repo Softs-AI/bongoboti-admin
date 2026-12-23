@@ -65,6 +65,7 @@ const buildQueryParams = (params: Record<string, any>) => {
 export const ROUTES = {
   HOME: "/dashboard",
   LOG_IN: "/login",
+  FORGOT_PASSWORD: "/forgot-password",
   SETTINGS: "/settings",
   COURIERS: "/couriers",
   REGISTRATION: "/registration",
@@ -79,6 +80,8 @@ export const ROUTES = {
   COUNTRIES: "/countries",
   COUPON_CODES: "/coupon-codes",
   COUPON_ORDERS: "/coupon-orders",
+  COUPON_ORDERS_FILTER: ({ page = 1, ...filters }: OrderFilters) =>
+    `/coupon-orders${buildQueryParams({ page, ...filters })}`,
 
   REPORTS: (param: string) => `/reports?type=${param}`,
 

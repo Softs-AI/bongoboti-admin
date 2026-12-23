@@ -9,6 +9,19 @@ import {
   TYPE_LABELS,
   useNotificationSocketRefresh,
 } from "@/Components/NotificationComponents/notificationUtils";
+import { AdminListFooter } from "@/Components/ReusableComponents/AdminTable/AdminTable";
+import { SelectField } from "@/Components/ReusableComponents/FilterControls/FilterControls";
+import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  PageHeader,
+  TableSkeleton,
+  Tabs,
+  Toolbar,
+} from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { ROUTES } from "@/Routes";
 import {
@@ -21,15 +34,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import {
-  FiBell,
-  FiCheck,
-  FiCheckCircle,
-  FiChevronLeft,
-  FiChevronRight,
-  FiMail,
-  FiSearch,
-} from "react-icons/fi";
+import { FiCheck, FiMail, FiSearch } from "react-icons/fi";
 import { Link, useSearchParams } from "react-router-dom";
 
 const PAGE_SIZE = 20;
@@ -41,7 +46,6 @@ const STATUS_TABS = [
 ] as const;
 
 const TYPE_OPTIONS = [
-  { value: "all", label: "All types" },
   { value: "order", label: "All order events" },
   { value: "order_cancelled", label: "Order cancelled" },
   { value: "order_status_changed", label: "Order status" },
@@ -52,7 +56,6 @@ const TYPE_OPTIONS = [
 ];
 
 const SEVERITY_OPTIONS = [
-  { value: "all", label: "All severities" },
   { value: "critical", label: "Critical" },
   { value: "warning", label: "Warning" },
   { value: "info", label: "Info" },
@@ -100,7 +103,7 @@ const NotificationsPage = () => {
     severity,
     search,
   });
-  const { data, isLoading, isFetching } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
     enabled: allowed,
     keepPreviousData: true,
   });
@@ -122,9 +125,10 @@ const NotificationsPage = () => {
 
   if (userDetails && !allowed) {
     return (
-      <div className="rounded-xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500">
-        Notifications are available to admins only.
-      </div>
+      <EmptyState
+        title="Admins only"
+        message="Notifications are available to admins only."
+      />
     );
   }
 
@@ -134,209 +138,167 @@ const NotificationsPage = () => {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <div className="space-y-4">
-      {/* header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex size-10 items-center justify-center rounded-xl bg-[#8a1538]/10 text-[#8a1538]">
-            <FiBell className="size-5" />
-          </span>
-          <div>
-            <h1 className="text-lg font-semibold text-gray-900">
-              Notifications
-            </h1>
-            <p className="text-xs text-gray-500">
-              Cancelled and edited orders, edited and deleted products.{" "}
-              {unread ? (
-                <span className="font-semibold text-[#8a1538]">
-                  {unread} unread
-                </span>
-              ) : (
-                "All caught up."
-              )}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          disabled={!unread || markAll.isLoading}
-          onClick={() => markAll.mutate()}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#8a1538] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#850f2c] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <FiCheckCircle className="size-4" /> Mark all as read
-        </button>
-      </div>
+    <div>
+      <PageHeader
+        title="Notifications"
+        count={unread ? `${unread} unread` : undefined}
+        description="Cancelled and edited orders, edited and deleted products."
+        actions={
+          <Button
+            disabled={!unread}
+            loading={markAll.isLoading}
+            onClick={() => markAll.mutate()}
+          >
+            Mark all as read
+          </Button>
+        }
+      />
 
-      {/* filters */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-3">
-        <div className="flex rounded-lg bg-gray-100 p-1">
-          {STATUS_TABS.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              onClick={() => setParam({ status: tab.value })}
-              className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                status === tab.value
-                  ? "bg-white text-[#8a1538] shadow-sm"
-                  : "text-gray-600 hover:text-gray-900"
-              }`}
-            >
-              {tab.label}
-              {tab.value === "unread" && unread ? ` (${unread})` : ""}
-            </button>
-          ))}
-        </div>
-        <select
-          value={type}
-          onChange={(event) => setParam({ type: event.target.value })}
-          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 outline-none focus:border-[#8a1538]"
-        >
-          {TYPE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <select
-          value={severity}
-          onChange={(event) => setParam({ severity: event.target.value })}
-          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 outline-none focus:border-[#8a1538]"
-        >
-          {SEVERITY_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <label className="relative ml-auto w-full sm:w-64">
-          <FiSearch className="absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-gray-400" />
+      <Tabs
+        label="Read state"
+        value={status}
+        onChange={(value) => setParam({ status: value })}
+        options={STATUS_TABS.map((tab) => ({
+          value: tab.value,
+          label: tab.label,
+          count: tab.value === "unread" && unread ? unread : undefined,
+        }))}
+        className="mb-3 overflow-y-hidden"
+      />
+
+      <Toolbar>
+        <div className="relative w-full sm:w-72">
+          <FiSearch
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-gray-400"
+          />
           <input
+            type="search"
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Search order id, product, admin…"
-            className="w-full rounded-lg border border-gray-200 py-2 pr-3 pl-8 text-xs outline-none focus:border-[#8a1538]"
+            placeholder="Search order id, product, admin"
+            aria-label="Search order id, product, admin"
+            className={getFieldClass(false, "not-[textarea]:h-8 pr-3 pl-8")}
           />
-        </label>
-      </div>
+        </div>
+        <SelectField
+          allLabel="All types"
+          value={type === "all" ? "" : type}
+          options={TYPE_OPTIONS}
+          onChange={(value) => setParam({ type: value })}
+        />
+        <SelectField
+          allLabel="All severities"
+          value={severity === "all" ? "" : severity}
+          options={SEVERITY_OPTIONS}
+          onChange={(value) => setParam({ severity: value })}
+        />
+      </Toolbar>
 
-      {/* list */}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+      <div className="overflow-hidden rounded-lg border border-line bg-surface">
         {isLoading ? (
-          <div className="space-y-3 p-4">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className="h-16 animate-pulse rounded-lg bg-gray-100" />
-            ))}
-          </div>
+          <TableSkeleton rows={6} />
+        ) : isError ? (
+          <ErrorState
+            message="Notifications could not be loaded."
+            onRetry={() => refetch()}
+          />
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
-            <FiBell className="size-8 text-gray-300" />
-            <p className="text-sm font-medium text-gray-700">
-              No notifications found
-            </p>
-            <p className="text-xs text-gray-500">
-              Try a different filter.
-            </p>
-          </div>
+          <EmptyState
+            title="No notifications found"
+            message="Try a different filter."
+          />
         ) : (
-          <ul className={`divide-y divide-gray-100 ${isFetching ? "opacity-70" : ""}`}>
+          <ul
+            className={`m-0 list-none divide-y divide-line transition-opacity ${isFetching ? "opacity-60" : ""}`}
+          >
             {items.map((item) => (
               <li
                 key={item._id}
-                className={`group flex items-start gap-3 px-4 py-3.5 transition hover:bg-gray-50 ${
-                  item.isRead ? "" : "bg-[#faf3f5]"
-                }`}
+                className="group m-0 flex items-start transition-colors hover:bg-gray-50"
               >
-                <NotificationIcon type={item.type} severity={item.severity} />
                 <Link
                   to={ROUTES.NOTIFICATIONS.VIEW(item._id)}
-                  className="min-w-0 flex-1"
+                  className="flex min-w-0 flex-1 items-start gap-3 py-3 pr-2 pl-4 focus-visible:-outline-offset-2"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!item.isRead && (
-                      <span className="size-2 rounded-full bg-[#8a1538]" title="Unread" />
-                    )}
-                    <span
-                      className={`text-sm text-gray-900 ${item.isRead ? "font-medium" : "font-semibold"}`}
-                    >
-                      {item.title}
-                    </span>
-                    <SeverityBadge severity={item.severity} />
-                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600">
-                      {TYPE_LABELS[item.type] ?? item.type}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-gray-600">{item.message}</p>
-                  <p className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-gray-400">
-                    <span title={formatDateTime(item.createdAt)}>
-                      {timeAgo(item.createdAt)}
-                    </span>
-                    {item.actorName && <span>by {item.actorName}</span>}
-                    {item.changeCount > 0 && (
-                      <span>
-                        {item.changeCount} change{item.changeCount === 1 ? "" : "s"}
+                  <span
+                    className={`mt-1.5 size-1.5 shrink-0 rounded-full ${item.isRead ? "" : "bg-brand-600"}`}
+                  />
+                  <NotificationIcon
+                    type={item.type}
+                    severity={item.severity}
+                    className="mt-0.5"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      {!item.isRead ? (
+                        <span className="sr-only">Unread:</span>
+                      ) : null}
+                      <span
+                        className={`text-sm ${item.isRead ? "text-gray-700" : "font-semibold text-gray-900"}`}
+                      >
+                        {item.title}
                       </span>
-                    )}
-                    <span>
-                      read by {item.readCount} admin{item.readCount === 1 ? "" : "s"}
+                      {item.severity !== "info" ? (
+                        <SeverityBadge severity={item.severity} />
+                      ) : null}
                     </span>
-                  </p>
+                    <span className="mt-0.5 block text-[13px] text-gray-600">
+                      {item.message}
+                    </span>
+                    <span className="mt-1 block text-xs text-gray-500">
+                      {[
+                        TYPE_LABELS[item.type] ?? item.type,
+                        item.actorName ? `by ${item.actorName}` : "",
+                        item.changeCount > 0
+                          ? `${item.changeCount} change${item.changeCount === 1 ? "" : "s"}`
+                          : "",
+                        `read by ${item.readCount} admin${item.readCount === 1 ? "" : "s"}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      <span className="block sm:hidden">
+                        {timeAgo(item.createdAt)}
+                      </span>
+                    </span>
+                  </span>
+                  <span
+                    title={formatDateTime(item.createdAt)}
+                    className="hidden shrink-0 pt-0.5 text-xs whitespace-nowrap sm:block text-gray-500"
+                  >
+                    {timeAgo(item.createdAt)}
+                  </span>
                 </Link>
-                <button
-                  type="button"
+                <IconButton
+                  label={item.isRead ? "Mark as unread" : "Mark as read"}
                   onClick={() =>
                     item.isRead
                       ? markUnread.mutate(item._id)
                       : markRead.mutate(item._id)
                   }
-                  title={item.isRead ? "Mark as unread" : "Mark as read"}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-medium text-gray-600 transition hover:border-[#8a1538] hover:text-[#8a1538]"
+                  className="mt-1.5 mr-2"
                 >
                   {item.isRead ? (
-                    <>
-                      <FiMail className="size-3" /> Unread
-                    </>
+                    <FiMail aria-hidden className="size-4" />
                   ) : (
-                    <>
-                      <FiCheck className="size-3" /> Read
-                    </>
+                    <FiCheck aria-hidden className="size-4" />
                   )}
-                </button>
+                </IconButton>
               </li>
             ))}
           </ul>
         )}
-
-        {/* pagination */}
-        {total > PAGE_SIZE && (
-          <div className="flex items-center justify-between border-t border-gray-100 px-4 py-3 text-xs text-gray-600">
-            <span>
-              {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of{" "}
-              {total}
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setParam({ page: page - 1 })}
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-gray-200 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <FiChevronLeft />
-              </button>
-              <span className="px-2">
-                Page {page} of {totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={page >= totalPages}
-                onClick={() => setParam({ page: page + 1 })}
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-gray-200 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <FiChevronRight />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
+
+      {total > PAGE_SIZE && (
+        <AdminListFooter
+          totalCount={total}
+          page={page}
+          pageSize={PAGE_SIZE}
+          totalPages={totalPages}
+          onPageChange={(next) => setParam({ page: next })}
+        />
+      )}
     </div>
   );
 };

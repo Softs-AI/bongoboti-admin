@@ -1,4 +1,12 @@
-import SpinnerLoader from "@/Components/ReusableComponents/SpinnerLoader/SpinnerLoader";
+import {
+  Button,
+  buttonClass,
+  EmptyState,
+  IconButton,
+  PageHeader,
+  Panel,
+  Skeleton,
+} from "@/Components/ui";
 import { Option, orderStatusList } from "@/Components/utils/filterOptionData";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { ROUTES } from "@/Routes";
@@ -21,20 +29,13 @@ import axios from "axios";
 import { useContext, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
-  FiArrowLeft,
+  FiChevronDown,
   FiChevronLeft,
   FiChevronRight,
-  FiClock,
-  FiCreditCard,
-  FiDollarSign,
   FiEdit2,
   FiFileText,
-  FiMapPin,
-  FiMessageSquare,
   FiPackage,
-  FiRefreshCw,
-  FiTruck,
-  FiUser,
+  FiPhone,
 } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import UpdateOrderItemsModal from "../Orders/UpdateOrderItemsModal";
@@ -46,14 +47,11 @@ import Modal from "../ReusableComponents/Modal/Modal";
 import SinglePage from "../ReusableComponents/PDF/SinglePage";
 import { deleteModal } from "../utils/commonModal";
 import {
-  Card,
+  FieldLabel,
   InfoRow,
-  MetaChip,
   MoneyRow,
   StatusBadge,
   inputClass,
-  primaryButtonClass,
-  secondaryButtonClass,
   selectClass,
 } from "./OrderDetailsUI";
 import { tryPathaoAccessToken } from "@/services/pathaoToken";
@@ -137,46 +135,38 @@ const SingleOrderDetailsOverview = ({ orderId }: Props) => {
     }
   };
 
-  useEffect(() => {
-    if (pathaoOrderDetails && orderDetails) {
-      handleUpdateStatusAuto();
-    }
-  }, [pathaoOrderDetails, orderDetails]);
-
-  const handleUpdateStatusAuto = () => {
-    const excludedStatuses: string[] = [
+  // Pathao can say "Delivered" before the shop does. It is offered as a button:
+  // opening an order must never change it.
+  const canMarkDelivered =
+    pathaoOrderDetails?.order_status === "Delivered" &&
+    Boolean(order?.orderStatus) &&
+    ![
       "Delivered",
       "Delivery Failed",
       "Cancelled",
       "Refund Request",
       "Refund Request Accepted",
       "Refunded",
-    ];
+    ].includes(order?.orderStatus ?? "");
 
-    if (
-      pathaoOrderDetails?.order_status === "Delivered" &&
-      !excludedStatuses.includes(orderDetails?.result?.orderStatus!)
-    ) {
-      const data = {
-        orderId: orderDetails?.result?.orderId,
-        message: `Order Delivered Successfully`,
-        newStatus: "Delivered",
-        userId: orderDetails?.result?.userId?._id,
-      };
-      toast.promise(
-        updateOrderStatusMutateAsync(data),
-        {
-          success: "Order Status updated Successful",
-          error: "Error updating status",
-          loading: "Updating order status",
-        },
-        {
-          id: "update-order-status",
-        }
-      );
-    } else {
-      console.log("not yet delivered");
-    }
+  const handleMarkDelivered = () => {
+    const data = {
+      orderId: orderDetails?.result?.orderId,
+      message: `Order Delivered Successfully`,
+      newStatus: "Delivered",
+      userId: orderDetails?.result?.userId?._id,
+    };
+    toast.promise(
+      updateOrderStatusMutateAsync(data),
+      {
+        success: "Order Status updated Successful",
+        error: "Error updating status",
+        loading: "Updating order status",
+      },
+      {
+        id: "update-order-status",
+      }
+    );
   };
 
   const handleUpdateOrderStatus = () => {
@@ -302,195 +292,197 @@ const SingleOrderDetailsOverview = ({ orderId }: Props) => {
     order?.deliveryAddress === deliveryAddress
   );
 
+  const neighbourLinks = (
+    <div className="flex">
+      <Link
+        to={ROUTES.ORDERS.VIEW(generateSixDigitOrderId("previous"))}
+        onClick={() => setIsOrderDetailsLoading(true)}
+        className={buttonClass("secondary", "md", "rounded-r-none px-2.5")}
+        aria-label="Previous order"
+        title="Previous order"
+      >
+        <FiChevronLeft aria-hidden />
+      </Link>
+      <Link
+        to={ROUTES.ORDERS.VIEW(generateSixDigitOrderId("next"))}
+        onClick={() => setIsOrderDetailsLoading(true)}
+        className={buttonClass(
+          "secondary",
+          "md",
+          "-ml-px rounded-l-none px-2.5",
+        )}
+        aria-label="Next order"
+        title="Next order"
+      >
+        <FiChevronRight aria-hidden />
+      </Link>
+    </div>
+  );
+
   return (
-    <div className="pb-6">
+    <div>
       {!isLoading && !isOrderDetailsLoading ? (
         <>
           {order ? (
-            <div className="flex flex-col gap-3">
-              {/* ------------------------------- header ------------------------------- */}
-              <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <Link
-                      to={ROUTES.ORDERS.HOME}
-                      className="flex size-9 shrink-0 items-center justify-center rounded-full border border-gray-200 text-gray-500 transition hover:border-[#8a1538]/40 hover:bg-[#8a1538]/5 hover:text-[#8a1538]"
-                      title="Back to orders"
+            <>
+              <PageHeader
+                back={{ to: ROUTES.ORDERS.HOME, label: "Orders" }}
+                title={
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    Order #{order.orderId}
+                    <StatusBadge status={order.orderStatus} />
+                  </span>
+                }
+                description={[
+                  formatOrderDate(order.createdAt),
+                  order.paymentMethod || "Payment method N/A",
+                  order.customerSource ? `from ${order.customerSource}` : "",
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+                actions={
+                  <>
+                    {neighbourLinks}
+                    <Button
+                      icon={<FiFileText aria-hidden />}
+                      onClick={() => handleOrderCreation(order)}
                     >
-                      <FiArrowLeft />
-                    </Link>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h1 className="text-base font-bold text-gray-900 md:text-lg">
-                          Order #{order.orderId}
-                        </h1>
-                        <StatusBadge status={order.orderStatus} />
+                      Invoice
+                    </Button>
+                    <Button
+                      icon={<FiEdit2 aria-hidden />}
+                      onClick={() => setIsUpdateOrderItemsModalOpen(true)}
+                    >
+                      Edit products
+                    </Button>
+                  </>
+                }
+              />
+
+              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="flex min-w-0 flex-col gap-4">
+                  {/* Status and courier: what has to happen next */}
+                  <Panel>
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6">
+                      <div className="min-w-0">
+                        <FieldLabel htmlFor="orderStatus">
+                          Order status
+                        </FieldLabel>
+                        <div className="flex gap-2">
+                          <div className="relative min-w-0 flex-1">
+                            <select
+                              id="orderStatus"
+                              className={selectClass}
+                              name="orderStatus"
+                              onChange={(e) => setNewStatus(e.target.value)}
+                              value={newStatus}
+                            >
+                              {orderStatusList?.map(
+                                (option: Option, index: number) => {
+                                  //@ts-ignore
+                                  const currentStatus: Option =
+                                    orderStatusList?.find(
+                                      (option: Option) =>
+                                        option.value ===
+                                        orderDetails?.result?.orderStatus
+                                    );
+                                  const currentIndex =
+                                    orderStatusList.indexOf(currentStatus);
+
+                                  return (
+                                    <option
+                                      disabled={index < currentIndex}
+                                      key={option.value}
+                                      value={option.value}
+                                      label={option.label}
+                                    />
+                                  );
+                                }
+                              )}
+                            </select>
+                            <FiChevronDown
+                              aria-hidden
+                              className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-400"
+                            />
+                          </div>
+                          <Button
+                            variant={
+                              order.orderStatus === newStatus
+                                ? "secondary"
+                                : "primary"
+                            }
+                            onClick={() => handleUpdateOrderStatus()}
+                            disabled={order.orderStatus === newStatus}
+                          >
+                            Update status
+                          </Button>
+                        </div>
+                        <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                          {order.bookedCourier || "Courier"} status
+                          {pathaoOrderDetails?.order_status ? (
+                            <StatusBadge
+                              status={pathaoOrderDetails.order_status}
+                            />
+                          ) : (
+                            <span className="text-gray-700">
+                              {order.courierTracking ? "Booked" : "Not booked"}
+                            </span>
+                          )}
+                          {canMarkDelivered ? (
+                            <Button size="sm" onClick={handleMarkDelivered}>
+                              Mark as delivered
+                            </Button>
+                          ) : null}
+                        </p>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <MetaChip icon={<FiClock className="size-3" />}>
-                          {formatOrderDate(order.createdAt)}
-                        </MetaChip>
-                        <MetaChip icon={<FiCreditCard className="size-3" />}>
-                          {order.paymentMethod || "N/A"}
-                        </MetaChip>
-                        {order.customerSource ? (
-                          <MetaChip>{order.customerSource}</MetaChip>
-                        ) : null}
-                        {order.courierTracking ? (
-                          <MetaChip icon={<FiTruck className="size-3" />}>
-                            {order.courierTracking}
-                          </MetaChip>
-                        ) : null}
+
+                      <div className="border-t border-line pt-5 md:border-t-0 md:border-l md:pt-0 md:pl-6">
+                        <CourierBookingPart
+                          orderDetails={order}
+                          onEditTracking={() => setShowAddTrackingModal(true)}
+                        />
                       </div>
                     </div>
-                  </div>
+                  </Panel>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to={ROUTES.ORDERS.VIEW(
-                        generateSixDigitOrderId("previous")
-                      )}
-                      onClick={() => setIsOrderDetailsLoading(true)}
-                      className={secondaryButtonClass}
-                    >
-                      <FiChevronLeft /> Prev
-                    </Link>
-                    <Link
-                      to={ROUTES.ORDERS.VIEW(generateSixDigitOrderId("next"))}
-                      onClick={() => setIsOrderDetailsLoading(true)}
-                      className={secondaryButtonClass}
-                    >
-                      Next <FiChevronRight />
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => handleOrderCreation(order)}
-                      className={secondaryButtonClass}
-                    >
-                      <FiFileText /> Invoice
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsUpdateOrderItemsModalOpen(true)}
-                      className={primaryButtonClass}
-                    >
-                      <FiEdit2 /> Edit Products
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* -------------------------------- body -------------------------------- */}
-              <div className="grid grid-cols-12 gap-3">
-                <div className="col-span-12 flex flex-col gap-3 xl:col-span-8">
-                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                    <OrderSummaryCard orderDetails={order} />
-                    <DeliveryInformationPart orderDetails={order} />
-                  </div>
-
-                  <CourierBookingPart orderDetails={order} />
-
-                  <Card
+                  <Panel
                     title={`Products (${order.products?.length ?? 0})`}
-                    icon={<FiPackage className="size-3.5" />}
-                    action={
-                      <button
-                        type="button"
-                        onClick={() => setIsUpdateOrderItemsModalOpen(true)}
-                        className={secondaryButtonClass}
-                      >
-                        <FiEdit2 /> Edit
-                      </button>
-                    }
-                    bodyClassName="p-0"
+                    flush
+                    className="overflow-hidden"
                   >
                     <CheckoutOrOrderedProducts
                       handleDeleteProduct={handleDeleteProduct}
                       products={order.products}
                       status={order.orderStatus ?? ""}
                     />
-                  </Card>
+                  </Panel>
+
+                  <PaymentPanel
+                    orderDetails={order}
+                    onEditCharge={() => setShowAddDeliveryChargeModal(true)}
+                    onEditCost={() => setShowAddDeliveryCostModal(true)}
+                  />
+
+                  <TimelinePanel history={order.trackingHistory} />
                 </div>
 
-                {/* ------------------------------ sidebar ------------------------------ */}
-                <div className="col-span-12 flex flex-col gap-3 xl:col-span-4">
-                  <Card
-                    title="Order Status"
-                    icon={<FiRefreshCw className="size-3.5" />}
-                  >
-                    <div className="flex flex-col gap-2">
-                      <div className="relative">
-                        <select
-                          className={selectClass}
-                          name="orderStatus"
-                          onChange={(e) => setNewStatus(e.target.value)}
-                          value={newStatus}
+                <div className="flex min-w-0 flex-col gap-4">
+                  <Panel
+                    title="Customer and address"
+                    actions={
+                      order.phoneNumber ? (
+                        <a
+                          href={`tel:${order.phoneNumber}`}
+                          className={buttonClass("secondary", "sm")}
                         >
-                          {orderStatusList?.map(
-                            (option: Option, index: number) => {
-                              //@ts-ignore
-                              const currentStatus: Option =
-                                orderStatusList?.find(
-                                  (option: Option) =>
-                                    option.value ===
-                                    orderDetails?.result?.orderStatus
-                                );
-                              const currentIndex =
-                                orderStatusList.indexOf(currentStatus);
-
-                              return (
-                                <option
-                                  disabled={index < currentIndex}
-                                  key={option.value}
-                                  value={option.value}
-                                  label={option.label}
-                                />
-                              );
-                            }
-                          )}
-                        </select>
-                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[10px] text-gray-400">
-                          ▼
-                        </span>
-                      </div>
-                      <button
-                        className={primaryButtonClass}
-                        onClick={() => handleUpdateOrderStatus()}
-                        disabled={order.orderStatus === newStatus}
-                      >
-                        Update Status
-                      </button>
-
-                      <div className="mt-1 flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">
-                        <span className="text-[11px] font-medium text-gray-500">
-                          {order.bookedCourier || "Courier"} status
-                        </span>
-                        {pathaoOrderDetails?.order_status ? (
-                          <StatusBadge
-                            status={pathaoOrderDetails.order_status}
-                            size="sm"
-                          />
-                        ) : (
-                          <span className="text-[11px] text-gray-400">
-                            {order.courierTracking ? "Booked" : "Not booked"}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </Card>
-
-                  <Card
-                    title="Customer & Address"
-                    icon={<FiMapPin className="size-3.5" />}
+                          <FiPhone aria-hidden /> Call
+                        </a>
+                      ) : undefined
+                    }
                   >
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-3">
                       <div>
-                        <label
-                          htmlFor="name"
-                          className="mb-1 block text-[11px] font-medium text-gray-600"
-                        >
-                          Name
-                        </label>
+                        <FieldLabel htmlFor="name">Name</FieldLabel>
                         <input
                           type="text"
                           id="name"
@@ -501,12 +493,7 @@ const SingleOrderDetailsOverview = ({ orderId }: Props) => {
                         />
                       </div>
                       <div>
-                        <label
-                          htmlFor="phone"
-                          className="mb-1 block text-[11px] font-medium text-gray-600"
-                        >
-                          Phone Number
-                        </label>
+                        <FieldLabel htmlFor="phone">Phone number</FieldLabel>
                         <input
                           type="phone"
                           id="phone"
@@ -527,139 +514,72 @@ const SingleOrderDetailsOverview = ({ orderId }: Props) => {
                         />
                       </div>
                       <div>
-                        <label
-                          htmlFor="deliveryAddress"
-                          className="mb-1 block text-[11px] font-medium text-gray-600"
-                        >
-                          Delivery Address
-                        </label>
+                        <FieldLabel htmlFor="deliveryAddress">
+                          Delivery address
+                        </FieldLabel>
                         <textarea
                           id="deliveryAddress"
                           name="deliveryAddress"
                           value={deliveryAddress}
                           onChange={(e) => setDeliveryAddress(e.target.value)}
-                          className={`${inputClass} h-20 resize-none`}
+                          className={`${inputClass} h-20! resize-y py-2`}
                         />
                       </div>
-                      <button
-                        className={primaryButtonClass}
-                        onClick={() => handleUpdateOrderDeliveryAddress()}
-                        disabled={!isAddressDirty}
-                      >
-                        Save Changes
-                      </button>
-                    </div>
-                  </Card>
-
-                  <Card
-                    title="Charges"
-                    icon={<FiDollarSign className="size-3.5" />}
-                  >
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">
-                        <div>
-                          <p className="text-[11px] text-gray-500">
-                            Customer pays
-                          </p>
-                          <p className="text-sm font-bold text-gray-800">
-                            {money(order.deliveryCharge)}
-                          </p>
-                        </div>
-                        <button
-                          className={secondaryButtonClass}
-                          onClick={() => setShowAddDeliveryChargeModal(true)}
+                      {isAddressDirty ? (
+                        <Button
+                          variant="primary"
+                          onClick={() => handleUpdateOrderDeliveryAddress()}
                         >
-                          {order.deliveryCharge ? "Edit" : "Add"}
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">
-                        <div>
-                          <p className="text-[11px] text-gray-500">
-                            Our delivery cost
-                          </p>
-                          <p className="text-sm font-bold text-gray-800">
-                            {money(order.deliveryCost)}
-                          </p>
-                        </div>
-                        <button
-                          className={secondaryButtonClass}
-                          onClick={() => setShowAddDeliveryCostModal(true)}
-                        >
-                          {order.deliveryCost ? "Edit" : "Add"}
-                        </button>
-                      </div>
+                          Save changes
+                        </Button>
+                      ) : null}
                     </div>
-                  </Card>
+                    <dl className="mt-3 border-t border-line pt-2">
+                      <InfoRow label="Email" value={order.email} />
+                      <InfoRow label="Division" value={order.division} />
+                      <InfoRow label="District" value={order.district} />
+                      <InfoRow label="Delivery" value={order.delivery} />
+                    </dl>
+                  </Panel>
 
-                  <Card
-                    title="Tracking"
-                    icon={<FiTruck className="size-3.5" />}
-                    action={
-                      <button
-                        className={secondaryButtonClass}
-                        onClick={() => setShowAddTrackingModal(true)}
-                      >
-                        {order.courierTracking ? "Edit" : "Add"}
-                      </button>
-                    }
-                  >
-                    {order.courierTracking ? (
-                      <p className="rounded-lg bg-gray-50 px-3 py-2 font-mono text-xs font-semibold text-gray-800">
-                        {order.courierTracking}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-gray-400 italic">
-                        No tracking id added yet.
-                      </p>
-                    )}
-                  </Card>
-
-                  <NotesCard
+                  <NotesPanel
                     notes={order.notes}
                     onAdd={() => setShowAddNoteModal(true)}
                   />
 
-                  <TrackingHistoryCard history={order.trackingHistory} />
-
-                  <UserInformationPart userDetails={order.userId} />
+                  <CustomerAccountPanel userDetails={order.userId} />
                 </div>
               </div>
-            </div>
+            </>
           ) : (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-gray-200 bg-white p-8 shadow-sm">
-              <span className="flex size-16 items-center justify-center rounded-full bg-rose-50 text-2xl text-rose-500">
-                <FiPackage />
-              </span>
-              <p className="text-lg font-bold text-gray-800">
-                No order found with id {orderId}
-              </p>
-              <p className="text-xs text-gray-500">
-                Check the order number, or jump to the neighbouring orders.
-              </p>
-              <div className="mt-2 flex items-center justify-center gap-3">
-                <Link
-                  to={ROUTES.ORDERS.VIEW(generateSixDigitOrderId("previous"))}
-                  onClick={() => setIsOrderDetailsLoading(true)}
-                  className={secondaryButtonClass}
-                >
-                  <FiChevronLeft /> Previous Order
-                </Link>
-                <Link
-                  to={ROUTES.ORDERS.VIEW(generateSixDigitOrderId("next"))}
-                  onClick={() => setIsOrderDetailsLoading(true)}
-                  className={secondaryButtonClass}
-                >
-                  Next Order <FiChevronRight />
-                </Link>
-                <Link to={ROUTES.ORDERS.HOME} className={primaryButtonClass}>
-                  All Orders
-                </Link>
-              </div>
-            </div>
+            <>
+              <PageHeader
+                back={{ to: ROUTES.ORDERS.HOME, label: "Orders" }}
+                title="Order details"
+              />
+              <Panel>
+                <EmptyState
+                  icon={<FiPackage />}
+                  title={`No order found with ID ${orderId}`}
+                  message="Check the order number, or open the order before or after it."
+                  action={
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {neighbourLinks}
+                      <Link
+                        to={ROUTES.ORDERS.HOME}
+                        className={buttonClass("primary")}
+                      >
+                        All orders
+                      </Link>
+                    </div>
+                  }
+                />
+              </Panel>
+            </>
           )}
         </>
       ) : (
-        <SpinnerLoader />
+        <OrderDetailsSkeleton />
       )}
 
       <Modal
@@ -712,131 +632,124 @@ const SingleOrderDetailsOverview = ({ orderId }: Props) => {
 
 export default SingleOrderDetailsOverview;
 
-/* -------------------------------------------------------------------------- */
-/*                                 sub cards                                  */
-/* -------------------------------------------------------------------------- */
+const OrderDetailsSkeleton = () => (
+  <div role="status" aria-label="Loading order">
+    <Skeleton className="mb-2 h-3 w-16" />
+    <Skeleton className="mb-6 h-7 w-56" />
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-36 rounded-lg" />
+        <Skeleton className="h-56 rounded-lg" />
+        <Skeleton className="h-64 rounded-lg" />
+      </div>
+      <Skeleton className="h-96 rounded-lg" />
+    </div>
+  </div>
+);
 
-const OrderSummaryCard = ({
+const PaymentPanel = ({
   orderDetails,
+  onEditCharge,
+  onEditCost,
 }: {
   orderDetails?: AdminSingleOrderDetails;
-}) => (
-  <Card title="Payment Summary" icon={<FiDollarSign className="size-3.5" />}>
-    <div className="divide-y divide-gray-100">
-      <div className="pb-1">
+  onEditCharge: () => void;
+  onEditCost: () => void;
+}) => {
+  const isDue = Number(orderDetails?.dueAmount) > 0;
+
+  return (
+    <Panel title="Payment">
+      <dl>
         <MoneyRow
-          label="Product Price"
+          label="Product price"
           value={money(orderDetails?.productPrice)}
-          sign="+"
         />
         <MoneyRow
           label="Discount"
           value={money(orderDetails?.discount)}
           sign="-"
-          tone="negative"
         />
         <MoneyRow
-          label="Coupon Discount"
+          label="Coupon discount"
           value={money(orderDetails?.couponDiscount)}
           sign="-"
-          tone="negative"
         />
         {orderDetails?.offerDiscount ? (
           <MoneyRow
-            label={`Offer Discount${
+            label={`Offer discount${
               orderDetails.offerLabel ? ` (${orderDetails.offerLabel})` : ""
             }`}
             value={money(orderDetails.offerDiscount)}
             sign="-"
-            tone="negative"
           />
         ) : null}
         {orderDetails?.referralDiscount ? (
           <MoneyRow
-            label={`Referral Discount (${orderDetails.referralCode})`}
+            label={`Referral discount (${orderDetails.referralCode})`}
             value={money(orderDetails.referralDiscount)}
             sign="-"
-            tone="negative"
           />
         ) : null}
         {orderDetails?.pointsRedeemed ? (
           <MoneyRow
-            label={`Points Redeemed (${orderDetails.pointsRedeemed} pts)`}
+            label={`Points redeemed (${orderDetails.pointsRedeemed} pts)`}
             value={money(orderDetails.pointsRedeemed)}
             sign="-"
-            tone="negative"
           />
         ) : null}
         <MoneyRow
-          label="Admin Discount"
+          label="Admin discount"
           value={money(orderDetails?.adminDiscount ?? 0)}
           sign="-"
-          tone="negative"
         />
         <MoneyRow
-          label="Delivery Charge"
+          label="Delivery charge"
           value={money(orderDetails?.deliveryCharge)}
-          sign="+"
+          action={
+            <IconButton label="Edit delivery charge" onClick={onEditCharge}>
+              <FiEdit2 className="size-3.5" />
+            </IconButton>
+          }
         />
-      </div>
-      <div className="py-1">
+        <div className="my-2 border-t border-line" />
         <MoneyRow
-          label="Total Amount"
+          label="Total"
           value={money(orderDetails?.totalAmount)}
           strong
         />
         <MoneyRow
-          label="Paid Amount"
+          label="Paid"
           value={money(orderDetails?.paidAmount)}
           sign="-"
-          tone="positive"
         />
-      </div>
-      <div className="mt-1 flex items-center justify-between rounded-lg bg-[#8a1538]/8 px-3 py-2">
-        <span className="text-xs font-semibold text-gray-700">Due Amount</span>
-        <span className="text-base font-bold text-[#8a1538]">
-          {money(orderDetails?.dueAmount)}
-        </span>
-      </div>
-    </div>
-  </Card>
-);
-
-const DeliveryInformationPart = ({
-  orderDetails,
-}: {
-  orderDetails?: AdminSingleOrderDetails;
-}) => {
-  return (
-    <Card title="Delivery Information" icon={<FiMapPin className="size-3.5" />}>
-      <div className="divide-y divide-gray-100">
-        <InfoRow label="Name" value={orderDetails?.name} />
-        <InfoRow
-          label="Phone"
-          value={
-            orderDetails?.phoneNumber ? (
-              <a
-                href={`tel:${orderDetails.phoneNumber}`}
-                className="text-[#8a1538] hover:underline"
-              >
-                {orderDetails.phoneNumber}
-              </a>
-            ) : undefined
+        <div
+          className={`mt-1 flex items-baseline justify-between gap-4 border-t border-line pt-3 font-semibold ${
+            isDue ? "text-red-700" : "text-gray-900"
+          }`}
+        >
+          <dt className="text-sm">Due</dt>
+          <dd className="text-lg tabular-nums">
+            {money(orderDetails?.dueAmount)}
+          </dd>
+        </div>
+      </dl>
+      <dl className="mt-3 border-t border-line pt-2">
+        <MoneyRow
+          label="Our delivery cost"
+          value={money(orderDetails?.deliveryCost)}
+          action={
+            <IconButton label="Edit our delivery cost" onClick={onEditCost}>
+              <FiEdit2 className="size-3.5" />
+            </IconButton>
           }
         />
-        <InfoRow label="Email" value={orderDetails?.email} />
-        <InfoRow label="Division" value={orderDetails?.division} />
-        <InfoRow label="District" value={orderDetails?.district} />
-        <InfoRow label="Delivery" value={orderDetails?.delivery} />
-        <InfoRow label="Address" value={orderDetails?.deliveryAddress} />
-        <InfoRow label="Payment Method" value={orderDetails?.paymentMethod} />
-        <InfoRow label="Note" value={orderDetails?.notes?.[0]?.message} />
-      </div>
-    </Card>
+      </dl>
+    </Panel>
   );
 };
 
-const NotesCard = ({
+const NotesPanel = ({
   notes,
   onAdd,
 }: {
@@ -846,38 +759,35 @@ const NotesCard = ({
   const visibleNotes = notes?.filter((note) => note.message) ?? [];
 
   return (
-    <Card
+    <Panel
       title="Notes"
-      icon={<FiMessageSquare className="size-3.5" />}
-      action={
-        <button type="button" onClick={onAdd} className={secondaryButtonClass}>
-          Add
-        </button>
+      actions={
+        <Button size="sm" onClick={onAdd}>
+          Add note
+        </Button>
       }
     >
       {visibleNotes.length ? (
-        <div className="flex flex-col gap-2">
+        <ul className="m-0 list-none divide-y divide-line">
           {visibleNotes.map((note) => (
-            <div
-              key={note._id}
-              className="rounded-lg border border-gray-100 bg-gray-50 p-2.5"
-            >
-              <p className="text-xs text-gray-800">{note.message}</p>
-              <div className="mt-1 flex items-center justify-between text-[10px] text-gray-400">
-                <span className="font-medium text-gray-500">{note.name}</span>
-                <span>{formatShortDate(note.time)}</span>
-              </div>
-            </div>
+            <li key={note._id} className="mb-0 py-2.5 first:pt-0 last:pb-0">
+              <p className="text-sm break-words whitespace-pre-wrap text-gray-900">
+                {note.message}
+              </p>
+              <p className="mt-0.5 text-xs text-gray-500">
+                {note.name}, {formatShortDate(note.time)}
+              </p>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
-        <p className="text-xs text-gray-400 italic">No notes on this order.</p>
+        <p className="text-sm text-gray-500">No notes on this order.</p>
       )}
-    </Card>
+    </Panel>
   );
 };
 
-const TrackingHistoryCard = ({
+const TimelinePanel = ({
   history,
 }: {
   history?: AdminTrackingHistory[];
@@ -885,72 +795,69 @@ const TrackingHistoryCard = ({
   if (!history?.length) return null;
 
   return (
-    <Card title="Order Timeline" icon={<FiClock className="size-3.5" />}>
-      <ol className="relative flex flex-col gap-3 border-l border-gray-200 pl-4">
+    <Panel title="Timeline">
+      <ol className="relative m-0 flex list-none flex-col gap-4 border-l border-line pl-4">
         {[...history].reverse().map((entry, index) => (
-          <li key={entry._id} className="relative">
+          <li key={entry._id} className="relative mb-0">
             <span
-              className={`absolute top-1 -left-[21px] size-2.5 rounded-full ring-2 ring-white ${
-                index === 0 ? "bg-[#8a1538]" : "bg-gray-300"
+              aria-hidden
+              className={`absolute top-1.5 -left-[20.5px] size-2 rounded-full ring-4 ring-white ${
+                index === 0 ? "bg-brand-600" : "bg-gray-300"
               }`}
             />
             <p
-              className={`text-xs ${
-                index === 0 ? "font-semibold text-gray-800" : "text-gray-600"
+              className={`text-sm ${
+                index === 0 ? "font-medium text-gray-900" : "text-gray-700"
               }`}
             >
               {entry.message}
             </p>
-            <p className="text-[10px] text-gray-400">
+            <p className="text-xs text-gray-500">
               {formatShortDate(entry.time)}
             </p>
           </li>
         ))}
       </ol>
-    </Card>
+    </Panel>
   );
 };
 
-const UserInformationPart = ({
+const CustomerAccountPanel = ({
   userDetails,
 }: {
   userDetails?: AdminSingleUserDetails;
 }) => {
   if (!userDetails) {
     return (
-      <Card title="Customer Account" icon={<FiUser className="size-3.5" />}>
-        <p className="text-xs text-gray-400 italic">
-          Order created without logging in — guest checkout.
+      <Panel title="Customer account">
+        <p className="text-sm text-gray-500">
+          Guest checkout. This order has no account.
         </p>
-      </Card>
+      </Panel>
     );
   }
 
   const stats = [
-    {
-      label: "Total",
-      value: userDetails.totalOrderCount,
-      className: "bg-gray-50 text-gray-800",
-    },
-    {
-      label: "Pending",
-      value: userDetails.totalPendingOrderCount,
-      className: "bg-amber-50 text-amber-700",
-    },
-    {
-      label: "Completed",
-      value: userDetails.totalCompletedOrderCount,
-      className: "bg-emerald-50 text-emerald-700",
-    },
-    {
-      label: "Cancelled",
-      value: userDetails.totalCanceledOrderCount,
-      className: "bg-rose-50 text-rose-700",
-    },
+    { label: "Orders", value: userDetails.totalOrderCount },
+    { label: "Pending", value: userDetails.totalPendingOrderCount },
+    { label: "Completed", value: userDetails.totalCompletedOrderCount },
+    { label: "Cancelled", value: userDetails.totalCanceledOrderCount },
   ];
 
   return (
-    <Card title="Customer Account" icon={<FiUser className="size-3.5" />}>
+    <Panel
+      title="Customer account"
+      actions={
+        userDetails._id ? (
+          <Link
+            to={ROUTES.USERS.VIEW(userDetails._id)}
+            className={buttonClass("secondary", "sm")}
+          >
+            Open profile
+          </Link>
+        ) : undefined
+      }
+    >
       <div className="flex items-center gap-3">
         <img
           src={
@@ -960,38 +867,35 @@ const UserInformationPart = ({
                 : `${AWS_IMAGE_URL}/${userDetails.profilePicture}`
               : "https://png.pngtree.com/element_our/20190604/ourmid/pngtree-user-avatar-boy-image_1482937.jpg"
           }
-          alt={userDetails?.name}
-          className="size-12 rounded-full object-cover ring-2 ring-[#8a1538]/20"
+          alt=""
+          className="size-9 rounded-full object-cover"
         />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-gray-800">
+          <p className="truncate text-sm font-medium text-gray-900">
             {userDetails?.name}
           </p>
-          <p className="truncate text-[11px] text-gray-500">
+          <p className="truncate text-xs text-gray-500 tabular-nums">
             {userDetails?.mobileNumber}
           </p>
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-4 gap-1.5">
+      <dl className="mt-3 grid grid-cols-4 gap-2 border-y border-line py-3">
         {stats.map((stat) => (
-          <div
-            key={stat.label}
-            className={`rounded-lg px-1 py-1.5 text-center ${stat.className}`}
-          >
-            <p className="text-sm font-bold">{stat.value ?? 0}</p>
-            <p className="text-[9px] font-medium tracking-wide uppercase opacity-80">
-              {stat.label}
-            </p>
+          <div key={stat.label} className="flex flex-col-reverse">
+            <dt className="text-xs text-gray-500">{stat.label}</dt>
+            <dd className="text-sm font-semibold text-gray-900 tabular-nums">
+              {stat.value ?? 0}
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
 
-      <div className="mt-3 divide-y divide-gray-100">
+      <dl className="mt-2">
         <InfoRow label="Email" value={userDetails?.email} />
         <InfoRow label="Division" value={userDetails?.division} />
         <InfoRow label="Address" value={userDetails?.deliveryAddress} />
-      </div>
-    </Card>
+      </dl>
+    </Panel>
   );
 };

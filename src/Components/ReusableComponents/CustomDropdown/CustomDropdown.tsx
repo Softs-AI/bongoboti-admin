@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from "react";
-import { AiFillCaretDown, AiFillCaretUp } from "react-icons/ai";
+import { KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { FiCheck, FiChevronDown } from "react-icons/fi";
 
 interface Option {
   value: string;
@@ -10,10 +10,14 @@ interface DropdownProps {
   options: Option[];
   selectedValue: string;
   onSelect: (value: string) => void;
+  /** CSS width of the open list, e.g. "200px". */
   width: string;
   placeholder: string;
 }
 
+const ALL_OPTION: Option = { value: "", label: "All" };
+
+/** Filter select with a search box, for lists too long for a native select. */
 const Dropdown: React.FC<DropdownProps> = ({
   options,
   selectedValue,
@@ -21,113 +25,167 @@ const Dropdown: React.FC<DropdownProps> = ({
   width,
   placeholder,
 }) => {
+  const listId = useId();
   const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [filteredOptions, setFilteredOptions] = useState<Option[]>();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
-  const toggleDropdown = () => {
-    setIsOpen((prev) => !prev);
+  const search = query.trim().toLowerCase();
+  const items = [
+    ALL_OPTION,
+    ...(options ?? []).filter((option) =>
+      option.label?.toLowerCase().includes(search)
+    ),
+  ];
+  const selectedLabel =
+    options?.find((option) => option.value === selectedValue)?.label ??
+    selectedValue;
+
+  const open = () => {
+    setQuery("");
+    const index = (options ?? []).findIndex(
+      (option) => option.value === selectedValue
+    );
+    setActiveIndex(selectedValue ? index + 1 : 0);
+    setIsOpen(true);
   };
 
-  const handleOptionClick = (value: string) => {
+  const select = (value: string) => {
     setIsOpen(false);
+    triggerRef.current?.focus();
     onSelect(value);
   };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
+      if (!dropdownRef.current?.contains(event.target as Node)) {
         setIsOpen(false);
       }
     };
-
-    document.addEventListener("click", handleClickOutside);
-
-    return () => {
-      document.removeEventListener("click", handleClickOutside);
-    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   useEffect(() => {
-    setFilteredOptions(options);
-  }, [options]);
+    if (!isOpen) return;
+    listRef.current?.children[activeIndex]?.scrollIntoView({
+      block: "nearest",
+    });
+  }, [isOpen, activeIndex]);
 
-  const handleFilter = (value: string) => {
-    const filtered = options.filter((single: Option) =>
-      single.label.toLowerCase().includes(value.toLowerCase())
-    );
-    setFilteredOptions(filtered);
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActiveIndex((index) => Math.min(index + 1, items.length - 1));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActiveIndex((index) => Math.max(index - 1, 0));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (items[activeIndex]) select(items[activeIndex].value);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      setIsOpen(false);
+      triggerRef.current?.focus();
+    } else if (event.key === "Tab") {
+      setIsOpen(false);
+    }
   };
 
   return (
     <div className="relative" ref={dropdownRef}>
       <button
+        ref={triggerRef}
         type="button"
-        className="flex w-[160px] items-center justify-between rounded border-2 border-gray-300 bg-white px-2 py-2 focus:border-blue-500 focus:outline-none focus:ring"
-        onClick={toggleDropdown}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-label={
+          selectedValue ? `${placeholder}: ${selectedLabel}` : placeholder
+        }
+        className={`flex h-8 ${width === "100%" ? "w-full" : "w-[160px]"} items-center justify-between gap-2 rounded-md border px-2.5 text-sm transition-colors ${
+          selectedValue
+            ? "border-brand-300 bg-brand-50 text-brand-700"
+            : "border-gray-300 bg-white text-gray-700 hover:border-gray-400"
+        }`}
+        onClick={() => (isOpen ? setIsOpen(false) : open())}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" && !isOpen) {
+            event.preventDefault();
+            open();
+          }
+        }}
       >
-        <span className="truncate text-sm font-normal">
-          {selectedValue || placeholder}
+        <span className="truncate">
+          {selectedValue ? selectedLabel : placeholder}
         </span>
-        {isOpen ? (
-          <AiFillCaretUp
-            className="h-5 w-5 text-gray-500"
-            onClick={toggleDropdown}
-          />
-        ) : (
-          <AiFillCaretDown
-            className="h-5 w-5 text-gray-500"
-            onClick={toggleDropdown}
-          />
-        )}
+        <FiChevronDown aria-hidden className="size-4 shrink-0 text-gray-400" />
       </button>
-      {isOpen && (
+
+      {isOpen ? (
         <div
-          className="absolute z-10 mt-2 max-h-[600px] w-[200px] overflow-y-auto rounded-lg border-2 border-gray-300 bg-white shadow-lg"
-          style={{ width, zIndex: 999 }}
+          className="absolute z-50 mt-1 flex max-h-80 min-w-[200px] flex-col rounded-lg bg-white shadow-popover"
+          style={{ width }}
         >
-          <input
-            type="text"
-            onChange={(e) => handleFilter(e.target.value)}
-            className="w-full rounded border border-black p-2 text-xs font-normal"
-            placeholder="Search"
-          />
-          <button
-            type="button"
-            className="block w-full px-4 py-2 text-left text-sm font-normal hover:bg-gray-100"
-            onClick={() => handleOptionClick("")}
-            style={{
-              background:
-                selectedValue.length && selectedValue === "" ? "#4F378B" : "",
-            }}
-          >
-            All
-          </button>
-          {filteredOptions?.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className="block w-full px-4 py-2 text-left text-sm font-normal hover:bg-gray-100"
-              onClick={() => handleOptionClick(option.value)}
-              style={{
-                background:
-                  selectedValue.length && selectedValue === option.value
-                    ? "#4F378B"
-                    : "",
-                color:
-                  selectedValue.length && selectedValue === option.value
-                    ? "white"
-                    : "",
+          <div className="border-b border-line p-1.5">
+            <input
+              autoFocus
+              type="text"
+              role="combobox"
+              aria-expanded
+              aria-controls={listId}
+              aria-activedescendant={`${listId}-${activeIndex}`}
+              aria-label={`Search ${placeholder}`}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActiveIndex(event.target.value.trim() ? 1 : 0);
               }}
-            >
-              {option.label}
-            </button>
-          ))}
+              onKeyDown={handleKeyDown}
+              className="h-8 w-full rounded-md px-2 text-sm text-gray-900 outline-none placeholder:text-gray-400"
+              placeholder="Search"
+            />
+          </div>
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            aria-label={placeholder}
+            className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-1"
+          >
+            {items.map((option, index) => {
+              const selected = option.value === (selectedValue ?? "");
+              return (
+                <li
+                  key={option.value || "all"}
+                  id={`${listId}-${index}`}
+                  role="option"
+                  aria-selected={selected}
+                  onMouseMove={() => setActiveIndex(index)}
+                  onClick={() => select(option.value)}
+                  className={`m-0 flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 ${
+                    index === activeIndex ? "bg-gray-100 text-gray-900" : ""
+                  } ${selected ? "font-medium" : ""}`}
+                >
+                  <span className="min-w-0 break-words">{option.label}</span>
+                  {selected ? (
+                    <FiCheck
+                      aria-hidden
+                      className="size-3.5 shrink-0 text-brand-600"
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          {items.length === 1 && search ? (
+            <p className="px-3 pb-3 text-xs text-gray-500">No matches</p>
+          ) : null}
         </div>
-      )}
+      ) : null}
     </div>
   );
 };

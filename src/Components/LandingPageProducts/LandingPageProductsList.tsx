@@ -1,4 +1,24 @@
-import ProductsListSkeleton from "@/Components/ReusableComponents/Loaders/ProductListSkeleton";
+import {
+  AdminListFooter,
+  AdminTable,
+  adminRowClass,
+  AdminTableWrap,
+  adminTd,
+  adminTdRight,
+  adminTh,
+  adminThRight,
+} from "@/Components/ReusableComponents/AdminTable/AdminTable";
+import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
+import {
+  Button,
+  buttonClass,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  PageHeader,
+  TableSkeleton,
+  Toolbar,
+} from "@/Components/ui";
 import { deleteModal } from "@/Components/utils/commonModal";
 import { AWS_IMAGE_URL, CLIENT_SIDE_URL } from "@/environment/environment";
 import { ROUTES } from "@/Routes";
@@ -12,17 +32,12 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
   FiCopy,
-  FiEdit2,
   FiExternalLink,
-  FiFileText,
-  FiPackage,
   FiPlus,
   FiSearch,
   FiTrash2,
-  FiZap,
 } from "react-icons/fi";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import CustomPagination from "../ReusableComponents/PaginationComponent/CustomPagination";
 
 const NEW_DESIGN = 8;
 
@@ -60,7 +75,7 @@ const LandingPageProductsList = () => {
     size: 20,
     page,
   });
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
@@ -94,176 +109,190 @@ const LandingPageProductsList = () => {
   };
 
   const pages = data?.results ?? [];
+  const totalCount = data?.totalCount ?? 0;
+  const newPageButton = (
+    <Button
+      variant="primary"
+      icon={<FiPlus aria-hidden />}
+      onClick={() => navigate("/add-new-landing-page")}
+    >
+      New landing page
+    </Button>
+  );
 
   return (
-    <div className="flex flex-col gap-3 pb-8">
-      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white/95 p-3 shadow-sm backdrop-blur">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-[#8a1538]/10 text-lg text-[#8a1538]">
-            <FiFileText />
-          </span>
-          <div>
-            <h1 className="text-base font-bold text-gray-900 md:text-lg">
-              Landing pages
-            </h1>
-            <p className="text-[11px] text-gray-500">
-              {data?.totalCount ?? 0} pages · ad destinations with a built-in
-              order form
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              goTo({ search: term.trim(), page: 1 });
-            }}
-            className="relative"
-          >
-            <FiSearch className="pointer-events-none absolute left-3 top-2.5 size-4 text-gray-400" />
-            <input
-              value={term}
-              onChange={(e) => setTerm(e.target.value)}
-              placeholder="Search title, link or SKU"
-              className="w-60 rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-[#8a1538] focus:ring-2 focus:ring-[#8a1538]/20"
-            />
-          </form>
-          <button
-            type="button"
-            onClick={() => navigate("/add-new-landing-page")}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#8a1538] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:opacity-90"
-          >
-            <FiPlus /> New landing page
-          </button>
-        </div>
-      </div>
+    <div className="flex flex-col md:h-full md:min-h-0">
+      <PageHeader
+        title="Landing pages"
+        count={data ? `${totalCount.toLocaleString()} pages` : undefined}
+        description="Ad destinations with a built-in order form."
+        actions={newPageButton}
+      />
 
-      {isLoading ? (
-        <ProductsListSkeleton />
-      ) : pages.length ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-          {pages.map((landing) => {
-            const product = landing.productDetails;
-            const isNew = Number(landing.selectedTheme) === NEW_DESIGN;
-            const cover = landing.imageUrl || product?.mainImageUrl;
-            return (
-              <article
-                key={landing._id}
-                className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:shadow-md"
-              >
-                <div className="flex gap-3 p-3">
-                  <div className="size-20 shrink-0 overflow-hidden rounded-lg border border-gray-100 bg-gray-50">
-                    {cover ? (
-                      <img
-                        src={imageSrc(cover)}
-                        alt=""
-                        loading="lazy"
-                        className="size-full object-cover"
-                      />
-                    ) : null}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${
-                          isNew
-                            ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                            : "bg-gray-100 text-gray-600 ring-gray-200"
-                        }`}
-                      >
-                        {isNew ? <FiZap className="size-2.5" /> : null}
-                        {isNew
-                          ? "New design"
-                          : `Old design ${landing.selectedTheme ?? 1}`}
-                      </span>
-                      {landing.relatedProducts?.length ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">
-                          <FiPackage className="size-2.5" />+
-                          {landing.relatedProducts.length} add-on
-                          {landing.relatedProducts.length === 1 ? "" : "s"}
-                        </span>
-                      ) : null}
-                    </div>
-                    <h3 className="mt-1 line-clamp-2 text-sm font-bold text-gray-900">
-                      {landing.title}
-                    </h3>
-                    <p className="mt-0.5 line-clamp-1 text-[11px] text-gray-500">
-                      {product?.name ?? "Product missing"}
-                      {product?.id ? ` · ${product.id}` : ""}
-                    </p>
-                    <p className="mt-0.5 truncate font-mono text-[10px] text-gray-400">
-                      /landingpage/{landing.slug}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-auto flex items-center justify-between gap-2 border-t border-gray-100 bg-gray-50/60 px-3 py-2">
-                  <span className="text-[10px] text-gray-400">
-                    Updated {formatDate(landing.updatedAt)}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <a
-                      href={`${CLIENT_SIDE_URL}/landingpage/${landing.slug}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="View page"
-                      className="flex size-7 items-center justify-center rounded-lg text-gray-500 transition hover:bg-white hover:text-[#8a1538]"
-                    >
-                      <FiExternalLink className="size-3.5" />
-                    </a>
-                    <button
-                      type="button"
-                      title="Copy link"
-                      onClick={() => copyLink(landing.slug)}
-                      className="flex size-7 cursor-pointer items-center justify-center rounded-lg text-gray-500 transition hover:bg-white hover:text-[#8a1538]"
-                    >
-                      <FiCopy className="size-3.5" />
-                    </button>
-                    <Link
-                      to={ROUTES.PRODUCTS.LANDING_EDIT(landing.slug)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-medium text-gray-700 transition hover:border-[#8a1538]/40 hover:text-[#8a1538]"
-                    >
-                      <FiEdit2 className="size-3" /> Edit
-                    </Link>
-                    <button
-                      type="button"
-                      title="Delete"
-                      onClick={() => handleDelete(landing)}
-                      className="flex size-7 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition hover:bg-rose-50 hover:text-rose-600"
-                    >
-                      <FiTrash2 className="size-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 bg-white p-12 text-center">
-          <span className="flex size-14 items-center justify-center rounded-full bg-gray-100 text-2xl text-gray-400">
-            <FiFileText />
-          </span>
-          <p className="text-sm font-semibold text-gray-700">
-            {search ? "No landing pages match your search" : "No landing pages yet"}
-          </p>
-          <p className="max-w-xs text-xs text-gray-500">
-            Pick a product and let the AI write the whole page in one click.
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate("/add-new-landing-page")}
-            className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#8a1538] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90"
+      <Toolbar>
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            goTo({ search: term.trim(), page: 1 });
+          }}
+          className="relative w-full sm:w-72"
+        >
+          <FiSearch
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-gray-400"
+          />
+          <input
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            placeholder="Search title, link or SKU"
+            aria-label="Search title, link or SKU"
+            className={getFieldClass(false, "not-[textarea]:h-8 pr-3 pl-8")}
+          />
+        </form>
+        {search ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => goTo({ search: "", page: 1 })}
           >
-            <FiPlus /> New landing page
-          </button>
-        </div>
-      )}
+            Clear search
+          </Button>
+        ) : null}
+      </Toolbar>
+
+      <AdminTableWrap>
+        {isLoading ? (
+          <TableSkeleton />
+        ) : isError ? (
+          <ErrorState
+            message="Landing pages could not be loaded."
+            onRetry={() => refetch()}
+          />
+        ) : pages.length ? (
+          <AdminTable minWidth="min-w-[900px]">
+            <thead>
+              <tr>
+                <th className={adminTh}>Page</th>
+                <th className={adminTh}>Product</th>
+                <th className={adminTh}>Design</th>
+                <th className={adminThRight}>Add-ons</th>
+                <th className={adminTh}>Updated</th>
+                <th className={adminThRight}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {pages.map((landing) => {
+                const product = landing.productDetails;
+                const isNew = Number(landing.selectedTheme) === NEW_DESIGN;
+                const cover = landing.imageUrl || product?.mainImageUrl;
+                return (
+                  <tr key={landing._id} className={adminRowClass()}>
+                    <td className={`${adminTd} w-[40%] max-w-0`}>
+                      <div className="flex items-center gap-3">
+                        <div className="size-10 shrink-0 overflow-hidden rounded-md border border-line bg-gray-50">
+                          {cover ? (
+                            <img
+                              src={imageSrc(cover)}
+                              alt=""
+                              loading="lazy"
+                              className="size-full object-cover"
+                            />
+                          ) : null}
+                        </div>
+                        <div className="min-w-0">
+                          <Link
+                            to={ROUTES.PRODUCTS.LANDING_EDIT(landing.slug)}
+                            title={landing.title}
+                            className="block truncate font-medium text-gray-900 hover:underline"
+                          >
+                            {landing.title}
+                          </Link>
+                          <p className="truncate text-xs text-gray-500">
+                            /landingpage/{landing.slug}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className={`${adminTd} w-[28%] max-w-0`}>
+                      <p className="truncate" title={product?.name}>
+                        {product?.name ?? (
+                          <span className="text-red-700">Product missing</span>
+                        )}
+                      </p>
+                      {product?.id ? (
+                        <p className="text-xs text-gray-500">{product.id}</p>
+                      ) : null}
+                    </td>
+                    <td className={`${adminTd} whitespace-nowrap`}>
+                      {isNew ? "New design" : `Old design ${landing.selectedTheme ?? 1}`}
+                    </td>
+                    <td className={adminTdRight}>
+                      {landing.relatedProducts?.length || "–"}
+                    </td>
+                    <td className={`${adminTd} whitespace-nowrap text-gray-500`}>
+                      {formatDate(landing.updatedAt)}
+                    </td>
+                    <td className={adminTdRight}>
+                      <div className="flex items-center justify-end gap-1">
+                        <a
+                          href={`${CLIENT_SIDE_URL}/landingpage/${landing.slug}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="View page"
+                          aria-label="View page"
+                          className="flex size-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                        >
+                          <FiExternalLink aria-hidden className="size-4" />
+                        </a>
+                        <IconButton
+                          label="Copy link"
+                          onClick={() => copyLink(landing.slug)}
+                        >
+                          <FiCopy className="size-4" />
+                        </IconButton>
+                        <IconButton
+                          label="Delete"
+                          tone="danger"
+                          onClick={() => handleDelete(landing)}
+                        >
+                          <FiTrash2 className="size-4" />
+                        </IconButton>
+                        <Link
+                          to={ROUTES.PRODUCTS.LANDING_EDIT(landing.slug)}
+                          className={buttonClass("secondary", "sm")}
+                        >
+                          Edit
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </AdminTable>
+        ) : (
+          <EmptyState
+            title={
+              search
+                ? "No landing pages match your search"
+                : "No landing pages yet"
+            }
+            message="Pick a product and let the AI write the whole page in one click."
+            action={newPageButton}
+          />
+        )}
+      </AdminTableWrap>
 
       {data?.totalPage && data.totalPage > 1 ? (
-        <CustomPagination
-          currentPage={page}
+        <AdminListFooter
+          totalCount={totalCount}
+          page={page}
+          pageSize={20}
           totalPages={data.totalPage}
-          handlePageChange={(value: number) => goTo({ page: value })}
+          onPageChange={(value) => goTo({ page: value })}
         />
       ) : null}
     </div>

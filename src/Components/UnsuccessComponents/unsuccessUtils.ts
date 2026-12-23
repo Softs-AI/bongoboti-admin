@@ -5,10 +5,6 @@ import {
 import { SingleIncompleteOrderDetails } from "@/Types/adminOrdersTypes";
 import { useLocation, useNavigate } from "react-router-dom";
 
-export const thClasses =
-  "sticky top-0 z-10 border border-slate-300 bg-gray-100 px-2 py-1.5 text-xs font-semibold shadow-[inset_0_-1px_0_#cbd5e1]";
-export const tdClasses = "border border-slate-300 px-2 py-2 align-top text-xs";
-
 export const formatAmount = (amount: number) =>
   `৳${new Intl.NumberFormat("en-IN").format(Math.round(amount))}`;
 

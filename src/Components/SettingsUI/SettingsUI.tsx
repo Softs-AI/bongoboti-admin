@@ -1,26 +1,34 @@
+import { Badge, Button, IconButton, Panel } from "@/Components/ui";
+import {
+  fieldHelperClass,
+  fieldLabelClass,
+  getFieldClass,
+} from "@/Components/ReusableComponents/formFieldStyles";
 import {
   ClipboardEvent,
   KeyboardEvent,
   ReactNode,
+  createContext,
+  useContext,
   useEffect,
+  useId,
   useState,
 } from "react";
-import { FiRotateCcw, FiSave, FiX } from "react-icons/fi";
+import { FiX } from "react-icons/fi";
 
-/** Shared field styling: quiet at rest, brand ring on focus. */
-const inputBase =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[#8a1538] focus:ring-2 focus:ring-[#8a1538]/15 disabled:bg-slate-50";
+/** Lets `Field` name the control inside it. */
+const FieldIdContext = createContext<string | undefined>(undefined);
 
-/** A titled white card; `id` lets the section nav scroll to it. */
+/** A titled panel; `id` lets the section nav scroll to it. */
 export const SettingsCard = ({
   id,
-  icon,
   title,
   description,
   action,
   children,
 }: {
   id?: string;
+  /** Kept for existing callers; section titles carry no icon. */
   icon?: ReactNode;
   title: string;
   description?: string;
@@ -28,28 +36,15 @@ export const SettingsCard = ({
   action?: ReactNode;
   children: ReactNode;
 }) => (
-  <section
+  <Panel
     id={id}
-    className="scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+    title={title}
+    description={description}
+    actions={action}
+    className="scroll-mt-24"
   >
-    <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
-      <div className="flex min-w-0 items-start gap-3">
-        {icon && (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#8a1538]/10 text-[#8a1538]">
-            {icon}
-          </span>
-        )}
-        <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
-          {description && (
-            <p className="mt-0.5 text-xs text-slate-500">{description}</p>
-          )}
-        </div>
-      </div>
-      {action && <div className="shrink-0">{action}</div>}
-    </header>
-    <div className="space-y-5 p-5">{children}</div>
-  </section>
+    <div className="space-y-4">{children}</div>
+  </Panel>
 );
 
 /** Label + control + optional hint, stacked. */
@@ -63,15 +58,18 @@ export const Field = ({
   hint?: ReactNode;
   children: ReactNode;
   className?: string;
-}) => (
-  <div className={`min-w-0 ${className}`}>
-    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-      {label}
-    </label>
-    {children}
-    {hint && <div className="mt-1 text-[11px] text-slate-500">{hint}</div>}
-  </div>
-);
+}) => {
+  const id = useId();
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <label htmlFor={id} className={fieldLabelClass}>
+        {label}
+      </label>
+      <FieldIdContext.Provider value={id}>{children}</FieldIdContext.Provider>
+      {hint && <div className={fieldHelperClass}>{hint}</div>}
+    </div>
+  );
+};
 
 /** Text/number input with an optional leading icon or text (e.g. ৳). */
 export const TextInput = ({
@@ -90,24 +88,29 @@ export const TextInput = ({
   placeholder?: string;
   min?: number;
   maxLength?: number;
-}) => (
-  <div className="relative">
-    {prefix && (
-      <span className="pointer-events-none absolute inset-y-0 left-0 flex w-9 items-center justify-center text-sm text-slate-400">
-        {prefix}
-      </span>
-    )}
-    <input
-      type={type}
-      value={value}
-      min={min}
-      maxLength={maxLength}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      className={`${inputBase} ${prefix ? "pl-9" : ""}`}
-    />
-  </div>
-);
+}) => {
+  const id = useContext(FieldIdContext);
+  return (
+    <div className="relative">
+      {prefix && (
+        <span className="pointer-events-none absolute inset-y-0 left-0 flex w-9 items-center justify-center text-sm text-gray-500">
+          {prefix}
+        </span>
+      )}
+      <input
+        id={id}
+        aria-label={id ? undefined : placeholder}
+        type={type}
+        value={value}
+        min={min}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        className={getFieldClass(false, prefix ? "pr-3 pl-9" : "px-3")}
+      />
+    </div>
+  );
+};
 
 export const TextArea = ({
   value,
@@ -119,15 +122,20 @@ export const TextArea = ({
   onChange: (value: string) => void;
   placeholder?: string;
   rows?: number;
-}) => (
-  <textarea
-    value={value}
-    rows={rows}
-    placeholder={placeholder}
-    onChange={(e) => onChange(e.target.value)}
-    className={`${inputBase} resize-y`}
-  />
-);
+}) => {
+  const id = useContext(FieldIdContext);
+  return (
+    <textarea
+      id={id}
+      aria-label={id ? undefined : placeholder}
+      value={value}
+      rows={rows}
+      placeholder={placeholder}
+      onChange={(e) => onChange(e.target.value)}
+      className={getFieldClass(false, "resize-y px-3 py-2")}
+    />
+  );
+};
 
 export const SelectInput = ({
   value,
@@ -139,9 +147,10 @@ export const SelectInput = ({
   options: { value: string; label: string }[];
 }) => (
   <select
+    id={useContext(FieldIdContext)}
     value={value}
     onChange={(e) => onChange(e.target.value)}
-    className={inputBase}
+    className={getFieldClass(false, "cursor-pointer px-2.5")}
   >
     {options.map((option) => (
       <option key={option.value} value={option.value}>
@@ -164,6 +173,7 @@ export const TagInput = ({
   onChange: (values: string[]) => void;
   placeholder?: string;
 }) => {
+  const id = useContext(FieldIdContext);
   const [draft, setDraft] = useState("");
 
   const add = (raw: string) => {
@@ -197,37 +207,39 @@ export const TagInput = ({
   };
 
   return (
-    <div className="flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 shadow-sm transition focus-within:border-[#8a1538] focus-within:ring-2 focus-within:ring-[#8a1538]/15">
+    <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-gray-300 bg-white px-1.5 py-1 transition-colors focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/15 hover:border-gray-400">
       {values.map((value, index) => (
         <span
           key={`${value}-${index}`}
-          className="inline-flex max-w-full items-center gap-1 rounded-md bg-slate-100 py-0.5 pl-2 pr-1 text-xs font-medium text-slate-700"
+          className="inline-flex max-w-full items-center gap-1 rounded bg-gray-100 py-0.5 pr-0.5 pl-2 text-xs text-gray-900"
         >
           <span className="truncate">{value}</span>
           <button
             type="button"
             aria-label={`Remove ${value}`}
             onClick={() => onChange(values.filter((_, i) => i !== index))}
-            className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+            className="rounded p-1 text-gray-500 transition-colors hover:bg-gray-200 hover:text-gray-900"
           >
             <FiX className="size-3" />
           </button>
         </span>
       ))}
       <input
+        id={id}
+        aria-label={id ? undefined : placeholder}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
         onBlur={() => draft.trim() && add(draft)}
         placeholder={values.length ? "" : placeholder}
-        className="min-w-[120px] flex-1 border-0 bg-transparent px-1 py-1 text-sm outline-none placeholder:text-slate-400"
+        className="min-w-[120px] flex-1 border-0 bg-transparent px-1.5 py-0.5 text-sm outline-none placeholder:text-gray-400"
       />
     </div>
   );
 };
 
-/** Dashed "+ Add …" button used under lists. */
+/** "+ Add …" button used under lists. */
 export const AddButton = ({
   onClick,
   children,
@@ -235,13 +247,9 @@ export const AddButton = ({
   onClick: () => void;
   children: ReactNode;
 }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-[#8a1538] hover:bg-[#8a1538]/5 hover:text-[#8a1538]"
-  >
+  <Button size="sm" onClick={onClick}>
     {children}
-  </button>
+  </Button>
 );
 
 /** Square icon button for removing a row. */
@@ -252,15 +260,9 @@ export const RemoveButton = ({
   onClick: () => void;
   label?: string;
 }) => (
-  <button
-    type="button"
-    aria-label={label}
-    title={label}
-    onClick={onClick}
-    className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-  >
-    <FiX />
-  </button>
+  <IconButton label={label} tone="danger" size="md" onClick={onClick}>
+    <FiX className="size-4" />
+  </IconButton>
 );
 
 /**
@@ -288,44 +290,35 @@ export const SaveBar = ({
   }, [isDirty]);
 
   return (
-    <div className="sticky top-0 z-20 -mx-2 mb-4 border-b border-slate-200 bg-white/85 px-4 py-3 backdrop-blur">
+    <div className="sticky -top-4 z-20 -mx-4 mb-4 border-b border-line bg-canvas px-4 py-3 lg:-top-6 lg:-mx-6 lg:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-bold text-slate-900">{title}</h2>
-            {isDirty ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200">
-                <span className="size-1.5 rounded-full bg-amber-500" />
-                Unsaved changes
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                All saved
-              </span>
-            )}
-          </div>
+          <h2 className="text-base font-semibold text-gray-900">{title}</h2>
           {description && (
-            <p className="mt-0.5 text-xs text-slate-500">{description}</p>
+            <p className="mt-0.5 text-xs text-gray-500">{description}</p>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onDiscard}
-            disabled={!isDirty || isSaving}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <FiRotateCcw className="size-3.5" /> Discard
-          </button>
-          <button
+        <div className="flex flex-wrap items-center gap-2">
+          <span role="status" className="mr-1 text-xs">
+            {isDirty ? (
+              <Badge tone="warning" dot>
+                Unsaved changes
+              </Badge>
+            ) : (
+              <span className="text-gray-500">All changes saved</span>
+            )}
+          </span>
+          <Button onClick={onDiscard} disabled={!isDirty || isSaving}>
+            Discard
+          </Button>
+          <Button
             type="submit"
-            disabled={!isDirty || isSaving}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#8a1538] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#871834] disabled:cursor-not-allowed disabled:opacity-50"
+            variant="primary"
+            disabled={!isDirty}
+            loading={isSaving}
           >
-            <FiSave className="size-3.5" />
-            {isSaving ? "Saving..." : "Save changes"}
-          </button>
+            {isSaving ? "Saving…" : "Save changes"}
+          </Button>
         </div>
       </div>
     </div>
@@ -360,30 +353,33 @@ export const SectionNav = ({
   }, [sections]);
 
   return (
-    <nav className="sticky top-24 hidden space-y-0.5 lg:block">
-      <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-        On this page
-      </p>
-      {sections.map((section) => (
-        <button
-          key={section.id}
-          type="button"
-          onClick={() => {
-            setActiveId(section.id);
-            document
-              .getElementById(section.id)
-              ?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
-          className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition ${
-            activeId === section.id
-              ? "bg-[#8a1538]/10 font-semibold text-[#8a1538]"
-              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-          }`}
-        >
-          <span className="text-base">{section.icon}</span>
-          {section.label}
-        </button>
-      ))}
+    <nav
+      aria-label="On this page"
+      className="sticky top-24 hidden self-start border-l border-line lg:block"
+    >
+      {sections.map((section) => {
+        const active = activeId === section.id;
+        return (
+          <button
+            key={section.id}
+            type="button"
+            aria-current={active ? "true" : undefined}
+            onClick={() => {
+              setActiveId(section.id);
+              document
+                .getElementById(section.id)
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+            className={`-ml-px block w-full border-l-2 px-3 py-1.5 text-left text-sm transition-colors ${
+              active
+                ? "border-brand-600 font-medium text-brand-600"
+                : "border-transparent text-gray-600 hover:text-gray-900"
+            }`}
+          >
+            {section.label}
+          </button>
+        );
+      })}
     </nav>
   );
 };

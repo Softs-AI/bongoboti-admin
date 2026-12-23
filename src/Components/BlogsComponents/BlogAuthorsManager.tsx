@@ -1,4 +1,5 @@
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
+import { ROUTES } from "@/Routes";
 import { AWS_IMAGE_URL, BASE_URL_ADMIN, CLIENT_SIDE_URL } from "@/environment/environment";
 import {
   adminUpdateBlogAuthorApi,
@@ -15,14 +16,14 @@ import toast from "react-hot-toast";
 import {
   FiAlertCircle,
   FiCamera,
-  FiCheckCircle,
   FiEdit2,
   FiExternalLink,
   FiLoader,
   FiX,
 } from "react-icons/fi";
+import { Badge, Button, ErrorState, IconButton, PageHeader, Skeleton } from "../ui";
 import { EditorCard, FieldLabel, TagInput } from "./BlogEditorParts";
-import { inputClass } from "./blogEditorStyles";
+import { inputClass, prefixFieldClass } from "./blogEditorStyles";
 
 const imgSrc = (key?: string) =>
   key ? (/^https?:\/\//.test(key) ? key : `${AWS_IMAGE_URL}/${key}`) : "";
@@ -42,12 +43,12 @@ function Avatar({ author, size = 56 }: { author: Pick<BlogAuthor, "name" | "prof
       src={src}
       alt=""
       style={{ width: size, height: size }}
-      className="shrink-0 rounded-full object-cover ring-2 ring-white"
+      className="shrink-0 rounded-full object-cover"
     />
   ) : (
     <span
       style={{ width: size, height: size, fontSize: size * 0.36 }}
-      className="flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e6c4cc] to-[#8a1538] font-bold text-white ring-2 ring-white"
+      className="flex shrink-0 items-center justify-center rounded-full bg-brand-100 font-medium text-brand-700"
     >
       {initials(author.name)}
     </span>
@@ -140,40 +141,39 @@ function AuthorEditor({ author, onClose }: { author: BlogAuthor; onClose: () => 
   const bioLength = form.bio.trim().length;
 
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex justify-end bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-[1000] flex justify-end bg-gray-900/40" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`Edit ${author.name}`}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-xl flex-col bg-gray-50 shadow-2xl"
+        className="flex h-full w-full max-w-xl flex-col bg-canvas shadow-dialog"
       >
-        <div className="flex items-center justify-between border-b border-gray-200 bg-white px-5 py-3">
+        <div className="flex items-center justify-between border-b border-line bg-surface px-4 py-3">
           <div>
-            <p className="text-base font-bold text-gray-900">{author.name}</p>
+            <p className="text-base font-semibold text-gray-900">{author.name}</p>
             <p className="text-xs text-gray-500">Public author profile</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-          >
-            <FiX className="h-5 w-5" />
-          </button>
+          <IconButton label="Close" onClick={onClose}>
+            <FiX className="size-4" />
+          </IconButton>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto p-4">
           <EditorCard title="Identity">
             <div className="flex items-center gap-4">
               <div className="relative">
-                <Avatar author={{ name: author.name, profilePicture: form.profilePicture }} size={80} />
-                <label className="absolute -bottom-1 -right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-gray-900 text-white shadow hover:bg-gray-700">
+                <Avatar author={{ name: author.name, profilePicture: form.profilePicture }} size={72} />
+                <label
+                  title="Change photo"
+                  className="absolute -right-1 -bottom-1 flex size-8 cursor-pointer items-center justify-center rounded-full border border-line bg-white text-gray-700 transition-colors focus-within:outline-2 focus-within:outline-brand-600 hover:text-gray-900"
+                >
                   {uploading ? <FiLoader className="h-4 w-4 animate-spin" /> : <FiCamera className="h-4 w-4" />}
                   <input
                     type="file"
                     accept="image/*"
-                    hidden
+                    aria-label="Change photo"
+                    className="sr-only"
                     onChange={(e) => upload(e.target.files?.[0])}
                   />
                 </label>
@@ -184,7 +184,7 @@ function AuthorEditor({ author, onClose }: { author: BlogAuthor; onClose: () => 
                   <button
                     type="button"
                     onClick={() => set("profilePicture", "")}
-                    className="mt-1 text-rose-600 hover:underline"
+                    className="mt-1 font-medium text-red-600 hover:underline"
                   >
                     Remove photo
                   </button>
@@ -214,7 +214,7 @@ function AuthorEditor({ author, onClose }: { author: BlogAuthor; onClose: () => 
               </div>
               <div>
                 <FieldLabel>Profile URL</FieldLabel>
-                <div className="flex items-stretch overflow-hidden rounded-lg border border-slate-300 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100">
+                <div className={prefixFieldClass}>
                   <span className="flex items-center bg-gray-50 px-3 text-xs text-gray-500">
                     /blogs/author/
                   </span>
@@ -223,7 +223,7 @@ function AuthorEditor({ author, onClose }: { author: BlogAuthor; onClose: () => 
                     onChange={(e) => set("authorSlug", e.target.value)}
                     onBlur={() => set("authorSlug", slugifyBlog(form.authorSlug))}
                     placeholder={slugifyBlog(author.name)}
-                    className="min-w-0 flex-1 border-0 px-3 py-2 text-sm outline-none"
+                    className="min-w-0 flex-1 border-0 px-3 text-sm outline-none"
                   />
                 </div>
                 {author.authorSlug && slugifyBlog(form.authorSlug) !== author.authorSlug ? (
@@ -238,7 +238,7 @@ function AuthorEditor({ author, onClose }: { author: BlogAuthor; onClose: () => 
           <EditorCard title="About">
             <div className="space-y-4">
               <div>
-                <FieldLabel hint={`${bioLength}/1500 · 80+ recommended`}>Bio</FieldLabel>
+                <FieldLabel hint={`${bioLength}/1500, 80+ recommended`}>Bio</FieldLabel>
                 <textarea
                   value={form.bio}
                   maxLength={1500}
@@ -277,23 +277,11 @@ function AuthorEditor({ author, onClose }: { author: BlogAuthor; onClose: () => 
           </EditorCard>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-gray-200 bg-white px-5 py-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-100"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={save}
-            disabled={saving || uploading}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:bg-gray-400"
-          >
-            {saving ? <FiLoader className="h-4 w-4 animate-spin" /> : null}
+        <div className="flex items-center justify-end gap-2 border-t border-line bg-surface px-4 py-3">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={save} loading={saving} disabled={uploading}>
             Save profile
-          </button>
+          </Button>
         </div>
       </div>
     </div>,
@@ -305,7 +293,7 @@ const BlogAuthorsManager = () => {
   const { userDetails }: ContextDataType = useContext(DataContext);
   const [editing, setEditing] = useState<BlogAuthor | null>(null);
   const { api, getKey } = getAdminBlogAuthorsApi();
-  const { data: authors = [], isLoading } = useQuery(getKey(), api, {
+  const { data: authors = [], isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
@@ -320,28 +308,30 @@ const BlogAuthorsManager = () => {
   const incomplete = writers.filter((a) => !a.profileComplete).length;
 
   return (
-    <div className="mx-auto w-full max-w-6xl pb-12">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900 md:text-2xl">Blog authors</h1>
-          <p className="mt-1 max-w-2xl text-sm text-gray-600">
-            Every post shows its author’s photo, job title and bio, and each author gets a public
-            profile page. Complete profiles help readers trust the advice and help Google rank it.
-          </p>
-        </div>
-        {incomplete ? (
-          <p className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-amber-200">
-            <FiAlertCircle className="h-4 w-4" />
-            {incomplete} published author{incomplete === 1 ? "" : "s"} need{incomplete === 1 ? "s" : ""} a
-            complete profile
-          </p>
-        ) : null}
-      </header>
+    <div>
+      <PageHeader
+        back={{ to: ROUTES.BLOGS.HOME, label: "Blog posts" }}
+        title="Blog authors"
+        count={isLoading ? undefined : authors.length}
+        description="Every post shows its author’s photo, job title and bio, and each author gets a public profile page. Complete profiles help readers trust the advice and help Google rank it."
+      />
+
+      {incomplete ? (
+        <p className="mb-4 flex items-center gap-2 text-sm text-amber-800">
+          <FiAlertCircle aria-hidden className="size-4 shrink-0" />
+          {incomplete} published author{incomplete === 1 ? "" : "s"} need{incomplete === 1 ? "s" : ""} a
+          complete profile
+        </p>
+      ) : null}
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-20 text-gray-500">
-          <FiLoader className="mr-2 h-5 w-5 animate-spin" /> Loading authors…
+        <div role="status" aria-label="Loading authors" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, index) => (
+            <Skeleton key={index} className="h-48 w-full" />
+          ))}
         </div>
+      ) : isError ? (
+        <ErrorState message="Could not load the authors." onRetry={refetch} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {sorted.map((author) => {
@@ -353,56 +343,44 @@ const BlogAuthorsManager = () => {
             return (
               <article
                 key={author._id}
-                className="flex flex-col rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
+                className="flex flex-col rounded-lg border border-line bg-surface p-4"
               >
                 <div className="flex items-start gap-3">
-                  <Avatar author={author} />
+                  <Avatar author={author} size={44} />
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 truncate font-bold text-gray-900">
-                      {author.name}
-                      {isSelf ? (
-                        <span className="rounded-full bg-blue-50 px-1.5 py-px text-[10px] font-semibold text-blue-700">
-                          You
-                        </span>
-                      ) : null}
-                    </p>
+                    <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+                      <span className="truncate" title={author.name}>
+                        {author.name}
+                      </span>
+                      {isSelf ? <Badge tone="brand">You</Badge> : null}
+                    </h2>
                     <p className="truncate text-sm text-gray-600">
-                      {author.designation || <span className="italic text-gray-400">No job title</span>}
+                      {author.designation || <span className="text-gray-500">No job title</span>}
                     </p>
-                    <p className="mt-0.5 text-xs capitalize text-gray-400">{author.role}</p>
+                    <p className="mt-0.5 text-xs text-gray-500 tabular-nums">
+                      <span className="capitalize">{author.role}</span>, {author.postCount}{" "}
+                      {author.postCount === 1 ? "post" : "posts"}
+                    </p>
                   </div>
-                  <span className="shrink-0 rounded-lg bg-gray-50 px-2 py-1 text-center">
-                    <span className="block text-base font-bold leading-none text-gray-900">
-                      {author.postCount}
-                    </span>
-                    <span className="text-[10px] text-gray-500">posts</span>
-                  </span>
                 </div>
 
                 {author.bio ? (
-                  <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-gray-600">{author.bio}</p>
+                  <p className="mt-3 line-clamp-3 text-sm text-gray-600">{author.bio}</p>
                 ) : null}
 
                 {author.expertise?.length ? (
-                  <div className="mt-3 flex flex-wrap gap-1">
-                    {author.expertise.slice(0, 4).map((topic) => (
-                      <span
-                        key={topic}
-                        className="rounded-full bg-[#8a1538]/10 px-2 py-0.5 text-[11px] font-medium text-[#6b1030]"
-                      >
-                        {topic}
-                      </span>
-                    ))}
-                  </div>
+                  <p className="mt-2 text-xs text-gray-500">
+                    {author.expertise.slice(0, 4).join(", ")}
+                  </p>
                 ) : null}
 
                 <div className="mt-3">
                   {author.profileComplete ? (
-                    <p className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-                      <FiCheckCircle className="h-3.5 w-3.5" /> Profile complete
-                    </p>
+                    <Badge dot tone="success">
+                      Profile complete
+                    </Badge>
                   ) : (
-                    <p className="flex items-start gap-1 text-xs text-amber-700">
+                    <p className="flex items-start gap-1 text-xs text-amber-800">
                       <FiAlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
                       Missing: {author.missing.join(", ")}
                     </p>
@@ -411,15 +389,11 @@ const BlogAuthorsManager = () => {
 
                 <div className="mt-auto flex items-center gap-2 pt-4">
                   {canEdit ? (
-                    <button
-                      type="button"
-                      onClick={() => setEditing(author)}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-gray-900 py-2 text-sm font-semibold text-white hover:bg-gray-700"
-                    >
-                      <FiEdit2 className="h-3.5 w-3.5" /> Edit profile
-                    </button>
+                    <Button size="sm" icon={<FiEdit2 />} onClick={() => setEditing(author)}>
+                      Edit profile
+                    </Button>
                   ) : (
-                    <span className="flex-1 text-xs text-gray-400">Only admins can edit others</span>
+                    <span className="flex-1 text-xs text-gray-500">Only admins can edit others</span>
                   )}
                   {profileUrl && author.postCount > 0 ? (
                     <a
@@ -427,7 +401,8 @@ const BlogAuthorsManager = () => {
                       target="_blank"
                       rel="noreferrer"
                       title="View public profile"
-                      className="inline-flex items-center justify-center rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50"
+                      aria-label={`View public profile of ${author.name}`}
+                      className="ml-auto inline-flex size-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
                     >
                       <FiExternalLink className="h-4 w-4" />
                     </a>

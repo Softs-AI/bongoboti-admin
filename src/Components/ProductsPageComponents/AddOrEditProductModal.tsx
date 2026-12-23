@@ -1,6 +1,11 @@
-import SpinnerLoader from "@/Components/ReusableComponents/SpinnerLoader/SpinnerLoader";
+import { showBlankImage } from "@/utils/imageFallback";
 import { Option } from "@/Components/utils/filterOptionData";
-import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
+import { ROUTES } from "@/Routes";
+import {
+  AWS_IMAGE_URL,
+  BASE_URL_ADMIN,
+  CLIENT_SIDE_URL,
+} from "@/environment/environment";
 import {
   SingleBrand,
   SingleCategory,
@@ -24,20 +29,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useFormik } from "formik";
 import Multiselect from "multiselect-react-dropdown";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import {
-  FiAward,
-  FiCheckCircle,
-  FiPackage,
-  FiStar,
-  FiCpu,
-  FiTrendingUp,
-  FiZap,
-  FiClock,
-  FiLink,
-} from "react-icons/fi";
+import { FiExternalLink, FiPlus } from "react-icons/fi";
+import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
+import { dialogOptions } from "../utils/commonModal";
 import * as Yup from "yup";
 import AdminCustomDropdown from "../ReusableComponents/AdminCustomDropdown";
 import AdminCustomInput from "../ReusableComponents/AdminCustomInput";
@@ -45,11 +42,53 @@ import AdminImageSelector from "../ReusableComponents/AdminImageSelector";
 import SeoFieldMeter from "../ReusableComponents/SeoFieldMeter";
 import AdminToggleField from "../ReusableComponents/AdminToggleField";
 import CustomTextEditorTwo from "../ReusableComponents/CustomTextEditorTwo";
-import { getFieldClass } from "../ReusableComponents/formFieldStyles";
+import {
+  fieldErrorClass,
+  fieldHelperClass,
+  fieldLabelClass,
+  getFieldClass,
+} from "../ReusableComponents/formFieldStyles";
 import Modal from "../ReusableComponents/Modal/Modal";
 import AddImagesComponent from "./AddImagesComponent";
 import SelectCombineProductModal from "./SelectCombineProductModal";
 import SelectProductsField from "./SelectProductsField";
+import { SectionNav } from "../SettingsUI/SettingsUI";
+import { Button, ErrorState, PageHeader, Panel, Skeleton, buttonClass } from "../ui";
+
+const FORM_SECTIONS = [
+  { id: "basics", label: "Basics", icon: null },
+  { id: "media", label: "Media", icon: null },
+  { id: "pricing", label: "Pricing", icon: null },
+  { id: "classification", label: "Classification", icon: null },
+  { id: "status", label: "Status and stock", icon: null },
+  { id: "serials", label: "Sort order", icon: null },
+  { id: "related", label: "Related products", icon: null },
+  { id: "descriptions", label: "Descriptions", icon: null },
+  { id: "faqs", label: "FAQs", icon: null },
+  { id: "seo", label: "SEO", icon: null },
+];
+
+// The library only takes inline styles, so it reads the theme's variables.
+const multiselectStyle = {
+  searchBox: {
+    minHeight: "36px",
+    padding: "3px 28px 3px 8px",
+    borderRadius: "6px",
+    borderColor: "var(--color-gray-300)",
+    background: "var(--color-white)",
+    fontSize: "14px",
+  },
+  inputField: { margin: "2px 0", fontSize: "14px" },
+  chips: {
+    margin: "2px 4px 2px 0",
+    padding: "3px 8px",
+    borderRadius: "4px",
+    background: "var(--color-gray-100)",
+    color: "var(--color-gray-900)",
+    fontSize: "12px",
+  },
+  option: { fontSize: "14px" },
+};
 
 interface Props {
   type: string;
@@ -118,7 +157,6 @@ const STATUS_TOGGLES: {
   name: string;
   label: string;
   description: string;
-  icon: ReactNode;
 }[] = [
   /* {
     name: "showInHome",
@@ -128,45 +166,38 @@ const STATUS_TOGGLES: {
   }, */
   {
     name: "isNewArrival",
-    label: "New Arrival",
+    label: "New arrival",
     description: "Tag the product as newly arrived",
-    icon: <FiZap />,
   },
   {
     name: "isBestSeller",
-    label: "Best Seller",
+    label: "Best seller",
     description: "Show the best seller badge",
-    icon: <FiAward />,
   },
   {
     name: "isFeatured",
     label: "Featured",
     description: "Highlight in featured collections",
-    icon: <FiStar />,
   },
   {
     name: "isTopSelling",
-    label: "Top Selling",
+    label: "Top selling",
     description: "List under top selling products",
-    icon: <FiTrendingUp />,
   },
   {
     name: "isCombo",
-    label: "Combo Package",
+    label: "Combo package",
     description: "Product is sold as a combo",
-    icon: <FiPackage />,
   },
   {
     name: "isAvailable",
-    label: "Taking Orders",
+    label: "Taking orders",
     description: "Customers can order this product",
-    icon: <FiCheckCircle />,
   },
   {
     name: "isPreOrder",
-    label: "Pre-Order",
-    description: "Customers pre-order it; turns Taking Orders off",
-    icon: <FiClock />,
+    label: "Pre-order",
+    description: "Customers pre-order it; turns taking orders off",
   },
 ];
 
@@ -291,6 +322,7 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
   const {
     data: productDetails,
     isLoading,
+    isError,
     refetch,
   } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
@@ -574,14 +606,12 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
 
   const profitTone =
     profitPercentage === null
-      ? { pill: "bg-gray-100 text-gray-500", bar: "bg-gray-300" }
+      ? "text-gray-500"
       : profitPercentage >= 20
-        ? { pill: "bg-emerald-100 text-emerald-700", bar: "bg-emerald-500" }
-        : profitPercentage >= 10
-          ? { pill: "bg-amber-100 text-amber-700", bar: "bg-amber-500" }
-          : profitPercentage > 0
-            ? { pill: "bg-orange-100 text-orange-700", bar: "bg-orange-500" }
-            : { pill: "bg-rose-100 text-rose-700", bar: "bg-rose-500" };
+        ? "text-emerald-700"
+        : profitPercentage > 0
+          ? "text-amber-700"
+          : "text-red-700";
 
   /** Derives the discount price from a target margin: cost / (1 - margin). */
   const applyTargetMargin = (margin: number) => {
@@ -614,10 +644,9 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
     );
     if (hasContent) {
       const { isConfirmed } = await Swal.fire({
+        ...dialogOptions(),
         title: "Replace existing content?",
         text: "AI auto fill overwrites the descriptions, ingredients, how to use, FAQs, SEO fields and product details. Pricing, stock and images are kept.",
-        icon: "warning",
-        showCancelButton: true,
         confirmButtonText: "Replace",
       });
       if (!isConfirmed) return;
@@ -707,91 +736,81 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
   const errorCount = Object.keys(formik.errors).length;
 
   return (
-    <div className="w-full rounded-lg bg-white px-2">
-      {/* sticky header */}
-      <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-200">
-        <div className="flex items-center justify-between gap-4 py-3 px-2">
-          <div className="flex items-center gap-3">
-            <h2 className="text-left text-xl sm:text-2xl font-semibold">
-              {type === "new" ? "Add New" : "Update"} Product
-            </h2>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-red-500">*</span>
-              <span className="text-xs text-gray-500">(Required fields)</span>
-            </div>
-            {formik.submitCount > 0 && errorCount > 0 && (
-              <div className="inline-flex items-center gap-2 rounded-full bg-red-50 px-3 py-1 text-sm font-medium text-red-700 border border-red-100">
-                <span className="inline-block rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
-                  {errorCount}
-                </span>
-                <span>validation error{errorCount > 1 ? "s" : ""}</span>
-              </div>
-            )}
-          </div>
-          <button
-            className="inline-flex items-center gap-2 rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-gray-300"
-            type="button"
-            onClick={() => formik.handleSubmit()}
-          >
-            {type === "edit" ? "Update" : "Save"}
-          </button>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title={type === "new" ? "Add product" : "Edit product"}
+        description={
+          type === "edit" && productDetails?.result
+            ? productDetails.result.name
+            : "Fields marked * are required."
+        }
+        back={{ to: ROUTES.PRODUCTS.HOME, label: "Products" }}
+        actions={
+          type === "edit" && productDetails?.result?.slug && CLIENT_SIDE_URL ? (
+            <a
+              href={`${CLIENT_SIDE_URL}/product/${productDetails.result.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonClass("secondary")}
+            >
+              <FiExternalLink aria-hidden />
+              View on site
+            </a>
+          ) : undefined
+        }
+      />
 
-      {/* scrollable body */}
-      <div className="overflow-y-auto max-h-[90%] pt-4">
-        <div>
-          {(type === "edit" && !isLoading) || type === "new" ? (
-            <form onSubmit={formik.handleSubmit} className="w-full space-y-6">
+      {type === "edit" && isError ? (
+        <ErrorState
+          message="This product could not be loaded."
+          onRetry={() => refetch()}
+        />
+      ) : (type === "edit" && !isLoading) || type === "new" ? (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[10rem_minmax(0,1fr)]">
+          <SectionNav sections={FORM_SECTIONS} />
+          <form
+            onSubmit={formik.handleSubmit}
+            className="w-full max-w-5xl min-w-0"
+          >
+            <div className="space-y-4">
               {/* Product Information Section */}
-              <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center gap-2 border-b border-gray-200 pb-3">
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    Product Information
-                  </h3>
-                  <span className="text-sm text-red-500">*</span>
-                  <span className="text-xs text-gray-500">
-                    (Required fields)
-                  </span>
-                </div>
+              <Panel id="basics" title="Basics">
                 <div className="space-y-4">
                   <AdminCustomInput
-                    label="Product Name"
+                    label="Product name"
                     name="name"
                     type="text"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.name}
-                    placeHolder="Enter Product Name"
+                    placeHolder="e.g. Mint green katan saree"
                     isTouched={formik.touched.name}
                     error={formik.errors.name}
                     isRequired={true}
                   />
                   {/* AI auto fill */}
-                  <div className="rounded-lg border border-[#8a1538]/30 bg-[#8a1538]/5 p-4">
+                  <div className="border-y border-line py-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">
-                          <FiCpu className="text-[#8a1538]" />
+                      <div className="max-w-xl">
+                        <label htmlFor="aiNotes" className={fieldLabelClass}>
                           Auto fill by AI
-                        </p>
-                        <p className="mt-0.5 text-xs text-gray-500">
+                        </label>
+                        <p className="text-xs text-gray-500">
                           Writes the brief, description, ingredients, how to
                           use, FAQs and SEO fields from the product name.
                           Pricing, stock and images stay as they are.
                         </p>
                       </div>
-                      <button
-                        type="button"
+                      <Button
                         onClick={handleAiAutofill}
+                        loading={isAiFilling}
                         disabled={isAiFilling || !formik.values.name?.trim()}
-                        className="inline-flex shrink-0 items-center gap-2 rounded bg-[#8a1538] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#881733] disabled:cursor-not-allowed disabled:bg-gray-300"
                       >
-                        <FiCpu className={isAiFilling ? "animate-spin" : ""} />
                         {isAiFilling ? "Generating..." : "Auto fill by AI"}
-                      </button>
+                      </Button>
                     </div>
                     <textarea
+                      id="aiNotes"
                       className={getFieldClass(
                         false,
                         "mt-3 h-[70px] resize-y px-3 py-2",
@@ -799,7 +818,7 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                       value={aiNotes}
                       onChange={(e) => setAiNotes(e.target.value)}
                       disabled={isAiFilling}
-                      placeholder="Optional notes for the AI — e.g. fabric, weave, occasion, colour, what makes it special..."
+                      placeholder="Optional notes, e.g. fabric, weave, occasion, colour, what makes it special"
                     />
                   </div>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
@@ -811,7 +830,7 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                         handleChange={formik.handleChange}
                         handleBlur={formik.handleBlur}
                         value={formik.values.slug}
-                        placeHolder="Enter Product Slug"
+                        placeHolder="product-slug"
                         isTouched={formik.touched.slug}
                         error={formik.errors.slug}
                         isRequired={true}
@@ -819,26 +838,26 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                     </div>
                     <div className="md:col-span-3">
                       <AdminCustomInput
-                        label="SKU (Barcode)"
+                        label="SKU (barcode)"
                         name="sku"
                         type="text"
                         handleChange={formik.handleChange}
                         handleBlur={formik.handleBlur}
                         value={formik.values.sku}
-                        placeHolder="Enter Product Barcode"
+                        placeHolder="Barcode number"
                         isTouched={formik.touched.sku}
                         error={formik.errors.sku}
                       />
                     </div>
                     <div className="md:col-span-3">
                       <AdminCustomInput
-                        label="POS Product ID"
+                        label="POS product ID"
                         name="posProductId"
                         type="text"
                         handleChange={formik.handleChange}
                         handleBlur={formik.handleBlur}
                         value={formik.values.posProductId}
-                        placeHolder="Enter POS product id"
+                        placeHolder="POS ID"
                         isTouched={formik.touched.posProductId}
                         error={formik.errors.posProductId}
                         helperText="Used when orders are pushed to the POS"
@@ -846,12 +865,10 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                     </div>
                   </div>
                   <div>
-                    <div className="mb-2 flex items-center gap-1">
-                      <label className="block text-xs font-semibold text-gray-700">
-                        Product Brief
-                      </label>
-                      <span className="text-sm text-red-500">*</span>
-                    </div>
+                    <label htmlFor="details" className={fieldLabelClass}>
+                      Product brief
+                      <span className="text-red-600">*</span>
+                    </label>
                     <textarea
                       className={getFieldClass(
                         Boolean(
@@ -859,37 +876,29 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                         ),
                         "h-[115px] resize-y px-3 py-2",
                       )}
+                      id="details"
                       name="details"
                       onChange={formik.handleChange}
                       onBlur={formik.handleBlur}
                       value={formik.values.details}
                       aria-multiline
-                      placeholder="Enter a brief description of the product (this will be displayed on product cards and listings)..."
+                      placeholder="Shown on product cards and listings"
                     />
                     {formik.touched.details && formik.errors.details ? (
-                      <div className="mt-1 text-xs font-normal text-red-500">
+                      <div className={fieldErrorClass}>
                         {formik.errors.details}
                       </div>
                     ) : null}
                   </div>
                 </div>
-              </div>
+              </Panel>
 
               {/* Product Media Section */}
-              <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center gap-2 border-b border-gray-200 pb-3">
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    Product Media
-                  </h3>
-                  <span className="text-sm text-red-500">*</span>
-                  <span className="text-xs text-gray-500">
-                    (Required fields)
-                  </span>
-                </div>
+              <Panel id="media" title="Media">
                 <div className="space-y-6">
                   <div>
                     <AdminImageSelector
-                      label="Main Image"
+                      label="Main image"
                       newImage={mainImage}
                       previousImage={productDetails?.result.mainImageUrl!}
                       setNewImage={(e) =>
@@ -897,35 +906,30 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                       }
                     />
                     {formik.errors.mainImageUrl ? (
-                      <div className="mt-1 text-xs font-normal text-red-500">
+                      <div className={fieldErrorClass}>
                         {formik.errors.mainImageUrl}
                       </div>
                     ) : null}
-                    <p className="mt-2 text-xs text-gray-500">
-                      This is the primary image displayed on product listings
-                      and product pages
+                    <p className={fieldHelperClass}>
+                      Shown on product listings and at the top of the product
+                      page
                     </p>
                   </div>
                   <div>
-                    <div className="mb-2 flex items-center gap-2">
-                      <label className="block text-xs font-semibold text-gray-700">
-                        Other Images
-                      </label>
-                      <span className="text-xs text-gray-500">(Optional)</span>
-                    </div>
+                    <p className={fieldLabelClass}>Other images</p>
                     <AddImagesComponent
                       images={images ?? []}
                       updateImages={(e) => setImages(e)}
                       folderName="products"
                     />
-                    <p className="mt-2 text-xs text-gray-500">
-                      Add additional product images for gallery view
+                    <p className={fieldHelperClass}>
+                      Shown in the product page gallery
                     </p>
                   </div>
                   {/* Video URL */}
                   <div>
                     <AdminCustomInput
-                      label="Youtube Video URL"
+                      label="YouTube video URL"
                       name="video"
                       type="text"
                       handleChange={formik.handleChange}
@@ -934,42 +938,23 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                       placeHolder="https://www.youtube.com/embed/..."
                       isTouched={formik.touched.video}
                       error={formik.errors.video}
+                      helperText="Use the YouTube embed URL"
                     />
-                    <p className="mt-1 text-xs text-gray-500">
-                      Enter the YouTube embed URL for product video
-                    </p>
                   </div>
                 </div>
-              </div>
+              </Panel>
 
               {/* Pricing Section */}
-              <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-semibold text-gray-900">
-                      Pricing
-                    </h3>
-                    <span className="text-sm text-red-500">*</span>
-                  </div>
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-bold ${profitTone.pill}`}
-                    title="Profit margin on the selling price"
-                  >
-                    {profitPercentage === null
-                      ? "Margin N/A"
-                      : `${profitPercentage.toFixed(1)}% margin`}
-                  </span>
-                </div>
-
+              <Panel id="pricing" title="Pricing">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <AdminCustomInput
-                    label="Buying Price"
+                    label="Buying price"
                     name="buyingPrice"
                     type="number"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.buyingPrice}
-                    placeHolder="Buying Price"
+                    placeHolder="0"
                     isTouched={formik.touched.buyingPrice}
                     error={formik.errors.buyingPrice}
                     isRequired={true}
@@ -981,19 +966,19 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.price}
-                    placeHolder="Product Price"
+                    placeHolder="0"
                     isTouched={formik.touched.price}
                     error={formik.errors.price}
                     isRequired={true}
                   />
                   <AdminCustomInput
-                    label="Discount Price"
+                    label="Discount price"
                     name="discountPrice"
                     type="number"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.discountPrice}
-                    placeHolder="Discount Price"
+                    placeHolder="0"
                     isTouched={formik.touched.discountPrice}
                     error={formik.errors.discountPrice}
                     isRequired={true}
@@ -1002,16 +987,12 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
 
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   {/* margin calculator */}
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                    <label
-                      htmlFor="targetMargin"
-                      className="block text-xs font-semibold text-gray-700"
-                    >
-                      Set Discount Price by Profit %
+                  <div>
+                    <label htmlFor="targetMargin" className={fieldLabelClass}>
+                      Set discount price by profit %
                     </label>
-                    <p className="mt-0.5 text-xs text-gray-500">
-                      Calculates the discount price as buying price ÷ (1 −
-                      margin).
+                    <p className="text-xs text-gray-500">
+                      Discount price = buying price ÷ (1 − margin)
                     </p>
 
                     <div className="mt-3 flex items-center gap-2">
@@ -1030,30 +1011,28 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                           placeholder="e.g. 25"
                           className={getFieldClass(
                             false,
-                            "py-2 pr-8 pl-3 font-semibold",
+                            "pr-8 pl-3 tabular-nums",
                           )}
                         />
-                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm font-semibold text-gray-400">
+                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-gray-500">
                           %
                         </span>
                       </div>
-                      <button
-                        type="button"
+                      <Button
                         onClick={() => applyTargetMargin(Number(targetMargin))}
-                        className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
                       >
                         Apply
-                      </button>
+                      </Button>
                     </div>
 
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs text-gray-400">Quick set</span>
+                      <span className="mr-1 text-xs text-gray-500">Quick set</span>
                       {[10, 15, 20, 25, 30, 40].map((margin) => (
                         <button
                           key={margin}
                           type="button"
                           onClick={() => applyTargetMargin(margin)}
-                          className="rounded-full border border-gray-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-gray-600 transition hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700"
+                          className="h-7 rounded-md border border-gray-300 px-2 text-xs text-gray-700 tabular-nums hover:border-gray-400 hover:bg-gray-50"
                         >
                           {margin}%
                         </button>
@@ -1061,96 +1040,70 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                     </div>
 
                     {!buyingPriceValue ? (
-                      <p className="mt-3 rounded bg-amber-50 px-2 py-1.5 text-xs font-medium text-amber-700">
+                      <p className="mt-3 text-xs text-amber-700">
                         Enter the buying price to use this calculator.
                       </p>
                     ) : null}
                   </div>
 
                   {/* live summary */}
-                  <div className="rounded-lg border border-gray-200 bg-white p-4">
-                    <p className="mb-2 text-xs font-bold tracking-wide text-gray-400 uppercase">
-                      Summary
-                    </p>
-
-                    <div className="flex items-baseline justify-between gap-2">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-xl font-bold text-gray-900">
-                          ৳{sellingPrice.toLocaleString()}
-                        </span>
+                  <dl className="space-y-1.5 text-sm lg:border-l lg:border-line lg:pl-6">
+                    <div className="flex items-baseline justify-between gap-4">
+                      <dt className="text-gray-500">Customer pays</dt>
+                      <dd className="text-right font-semibold text-gray-900 tabular-nums">
                         {hasDiscount ? (
-                          <span className="text-sm text-gray-400 line-through">
-                            ৳{priceValue.toLocaleString()}
+                          <span className="mr-2 text-xs font-normal text-gray-500">
+                            <s>৳{priceValue.toLocaleString()}</s> -
+                            {discountPercentage.toFixed(0)}%
                           </span>
                         ) : null}
-                      </div>
-                      {hasDiscount ? (
-                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700">
-                          -{discountPercentage.toFixed(0)}%
-                        </span>
-                      ) : null}
+                        ৳{sellingPrice.toLocaleString()}
+                      </dd>
                     </div>
-
-                    <div className="mt-3 flex items-center justify-between text-sm">
-                      <span className="text-gray-500">Cost</span>
-                      <span className="font-semibold text-gray-700">
+                    <div className="flex items-baseline justify-between gap-4">
+                      <dt className="text-gray-500">Cost</dt>
+                      <dd className="text-gray-900 tabular-nums">
                         ৳{buyingPriceValue.toLocaleString()}
-                      </span>
+                      </dd>
                     </div>
-
-                    <div className="mt-1 flex items-center justify-between text-sm">
-                      <span className="text-gray-500">Profit</span>
-                      <span
-                        className={`font-bold ${
-                          profitAmount >= 0
-                            ? "text-emerald-700"
-                            : "text-rose-700"
+                    <div className="flex items-baseline justify-between gap-4">
+                      <dt className="text-gray-500">Profit</dt>
+                      <dd
+                        className={`font-medium tabular-nums ${
+                          profitAmount >= 0 ? "text-gray-900" : "text-red-700"
                         }`}
                       >
-                        {profitAmount >= 0 ? "+" : "-"}৳
+                        {profitAmount >= 0 ? "" : "-"}৳
                         {Math.abs(profitAmount).toLocaleString()}
-                      </span>
+                      </dd>
                     </div>
-
-                    <div className="mt-2 flex items-center gap-2">
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
-                        <div
-                          className={`h-full rounded-full transition-all ${profitTone.bar}`}
-                          style={{
-                            width: `${Math.min(Math.max(profitPercentage ?? 0, 0), 100)}%`,
-                          }}
-                        />
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${profitTone.pill}`}
-                      >
+                    <div className="flex items-baseline justify-between gap-4">
+                      <dt className="text-gray-500">
+                        Margin on selling price
+                      </dt>
+                      <dd className={`font-medium tabular-nums ${profitTone}`}>
                         {profitPercentage === null
-                          ? "N/A"
+                          ? "Not available"
                           : `${profitPercentage.toFixed(1)}%`}
-                      </span>
+                      </dd>
                     </div>
 
                     {discountPriceValue > priceValue ? (
-                      <p className="mt-3 rounded bg-rose-50 px-2 py-1.5 text-xs font-medium text-rose-700">
+                      <div className="pt-1 text-xs text-red-700">
                         Discount price is higher than the regular price.
-                      </p>
+                      </div>
                     ) : null}
                     {buyingPriceValue > 0 && sellingPrice < buyingPriceValue ? (
-                      <p className="mt-2 rounded bg-rose-50 px-2 py-1.5 text-xs font-medium text-rose-700">
+                      <div className="pt-1 text-xs text-red-700">
                         Selling price is below the buying price.
-                      </p>
+                      </div>
                     ) : null}
-                  </div>
+                  </dl>
                 </div>
-              </div>
+              </Panel>
 
               {/* Product Details Section */}
-              <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center gap-2 border-b border-gray-200 pb-3">
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    Product Details
-                  </h3>
-                </div>
+              <Panel id="classification" title="Classification">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <AdminCustomDropdown
                     label="Brand"
@@ -1164,13 +1117,13 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                         value: single.slug,
                       };
                     })}
-                    placeHolder="Select Brand"
+                    placeHolder="Select brand"
                     isTouched={formik.touched.brandSlug}
                     error={formik.errors.brandSlug}
                     isRequired={true}
                   />
                   <AdminCustomDropdown
-                    label="Region / Weave"
+                    label="Region / weave"
                     name="origin"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
@@ -1200,7 +1153,7 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <AdminCustomDropdown
-                    label="Main Category"
+                    label="Main category"
                     name="productType"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
@@ -1218,7 +1171,7 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                     error={formik.errors.productType}
                   />
                   <AdminCustomDropdown
-                    label="Product Category"
+                    label="Product category"
                     name="categorySlug"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
@@ -1231,16 +1184,14 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                         };
                       },
                     )}
-                    placeHolder="Select Category"
+                    placeHolder="Select category"
                     isTouched={formik.touched.categorySlug}
                     error={formik.errors.categorySlug}
                   />
                   <div className="w-full">
-                    <div className="mb-1 flex items-center gap-1">
-                      <h2 className="text-xs font-semibold text-gray-700">
-                        Occasion
-                      </h2>
-                    </div>
+                    <label htmlFor="occasion_input" className={fieldLabelClass}>
+                      Occasion
+                    </label>
                     <Multiselect
                       options={occasionData?.results?.map(
                         (single: SingleBrand) => {
@@ -1254,18 +1205,17 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                       onSelect={(e) => handleSelectOccasion(e)}
                       onRemove={(e) => handleSelectOccasion(e)}
                       displayValue="value"
-                      className="w-full text-xs font-normal"
-                      style={{ width: "100%", marginTop: "10px" }}
-                      placeholder="Select Occasion"
+                      id="occasion"
+                      className="w-full"
+                      style={multiselectStyle}
+                      placeholder="Select occasion"
                       showArrow
                     />
                   </div>
                   <div className="w-full">
-                    <div className="mb-1 flex items-center gap-1">
-                      <h2 className="text-xs font-semibold text-gray-700">
-                        Fabric
-                      </h2>
-                    </div>
+                    <label htmlFor="fabric_input" className={fieldLabelClass}>
+                      Fabric
+                    </label>
                     <Multiselect
                       options={fabricData?.results?.map(
                         (single: SingleBrand) => {
@@ -1279,31 +1229,30 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                       onSelect={(e) => handleSelectFabric(e)}
                       onRemove={(e) => handleSelectFabric(e)}
                       displayValue="value"
-                      className="w-full text-xs font-normal"
-                      style={{ width: "100%", marginTop: "10px" }}
-                      placeholder="Select Fabric"
+                      id="fabric"
+                      className="w-full"
+                      style={multiselectStyle}
+                      placeholder="Select fabric"
                       showArrow
                     />
                   </div>
                 </div>
-              </div>
+              </Panel>
               {/* Product Status Section */}
-              <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    Product Status & Availability
-                  </h3>
-                  <span className="rounded-full bg-[#8a1538]/10 px-3 py-1 text-xs font-semibold text-[#8a1538]">
+              <Panel
+                id="status"
+                title="Status and stock"
+                actions={
+                  <span className="text-xs text-gray-500">
                     {activeToggleCount} of {STATUS_TOGGLES.length} enabled
                   </span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                }
+              >
+                <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
                   {STATUS_TOGGLES.map((toggle) => (
                     <AdminToggleField
                       key={toggle.name}
                       label={toggle.label}
-                      icon={toggle.icon}
                       checked={isToggleOn(toggle.name)}
                       disabled={
                         toggle.name === "isAvailable" &&
@@ -1312,7 +1261,7 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                       description={
                         toggle.name === "isAvailable" &&
                         isToggleOn("isPreOrder")
-                          ? "Off while Pre-Order is on"
+                          ? "Off while pre-order is on"
                           : toggle.description
                       }
                       onChange={(checked) => {
@@ -1337,144 +1286,100 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.availableQuantity}
-                    placeHolder="Available Quantity"
+                    placeHolder="0"
                     isTouched={formik.touched.availableQuantity}
                     error={formik.errors.availableQuantity}
                     suffix="pcs"
                     helperText="Stock count shown to customers"
                   />
                 </div>
-              </div>
+              </Panel>
 
               {/* Serials Section */}
-              <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center gap-2 border-b border-gray-200 pb-3">
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    Product Serials
-                  </h3>
-                </div>
+              <Panel
+                id="serials"
+                title="Sort order"
+                description="Lower serial numbers appear first in their listing."
+              >
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <AdminCustomInput
-                    label="Product Wise Serial"
+                    label="Product serial"
                     name="productWiseSerial"
                     type="number"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.productWiseSerial}
-                    placeHolder="Product Wise Serial"
+                    placeHolder="1"
                     isTouched={formik.touched.productWiseSerial}
                     error={formik.errors.productWiseSerial}
                   />
                   <AdminCustomInput
-                    label="Category Wise Serial"
+                    label="Category serial"
                     name="categoryWiseSerial"
                     type="number"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.categoryWiseSerial}
-                    placeHolder="Category Wise Serial"
+                    placeHolder="1"
                     isTouched={formik.touched.categoryWiseSerial}
                     error={formik.errors.categoryWiseSerial}
                   />
                   <AdminCustomInput
-                    label="Brand Wise Serial"
+                    label="Brand serial"
                     name="brandWiseSerial"
                     type="number"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.brandWiseSerial}
-                    placeHolder="Brand Wise Serial"
+                    placeHolder="1"
                     isTouched={formik.touched.brandWiseSerial}
                     error={formik.errors.brandWiseSerial}
                   />
                 </div>
-              </div>
+              </Panel>
 
               {/* Product Media & Links Section */}
-              <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center gap-2 border-b border-gray-200 pb-3">
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    Related Products & Links
-                  </h3>
-                  <span className="text-xs text-gray-500">(Optional)</span>
-                </div>
-                <div className="space-y-6">
+              <Panel id="related" title="Related products">
+                <div className="divide-y divide-line [&>*]:py-5 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
                   {/* Combined Product */}
                   <div>
-                    <div className="mb-2 flex items-center gap-1">
-                      <label className="block text-xs font-semibold text-gray-700">
-                        Combined Product
-                      </label>
-                      <span className="text-xs text-gray-500">(Optional)</span>
-                    </div>
-                    <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                      {selectedCombinedProduct ? (
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={`${AWS_IMAGE_URL}/${selectedCombinedProduct?.mainImageUrl}`}
-                              alt={selectedCombinedProduct?.name}
-                              className="h-16 w-16 rounded-lg object-cover border border-gray-200"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).src =
-                                  "https://via.placeholder.com/64?text=No+Image";
-                              }}
-                            />
-                            <div>
-                              <h4 className="text-sm font-medium text-gray-900">
-                                {selectedCombinedProduct?.name}
-                              </h4>
-                              <p className="mt-1 text-xs text-gray-500">
-                                Linked product
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() =>
-                                setSelectedCombinedProduct(undefined)
-                              }
-                              type="button"
-                              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50"
-                            >
-                              Clear
-                            </button>
-                            <button
-                              onClick={() => setShowModal(true)}
-                              type="button"
-                              className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-blue-700"
-                            >
-                              Change
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-16 w-16 items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-white">
-                              <span className="text-xs text-gray-400">
-                                No Product
-                              </span>
-                            </div>
-                            <div>
-                              <p className="text-sm text-gray-500">
-                                No combined product selected
-                              </p>
-                              <p className="mt-1 text-xs text-gray-400">
-                                Link this product with another product
-                              </p>
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => setShowModal(true)}
-                            type="button"
-                            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-900">
+                          Combined product
+                        </h3>
+                        <p className="text-xs text-gray-500">
+                          Link this product with another product
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {selectedCombinedProduct ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setSelectedCombinedProduct(undefined)}
                           >
-                            Select Product
-                          </button>
-                        </div>
-                      )}
+                            Clear
+                          </Button>
+                        ) : null}
+                        <Button size="sm" onClick={() => setShowModal(true)}>
+                          {selectedCombinedProduct ? "Change" : "Select product"}
+                        </Button>
+                      </div>
                     </div>
+                    {selectedCombinedProduct ? (
+                      <div className="mt-3 flex items-center gap-3">
+                        <img
+                          src={`${AWS_IMAGE_URL}/${selectedCombinedProduct?.mainImageUrl}`}
+                          alt=""
+                          onError={showBlankImage}
+                          className="size-12 shrink-0 rounded-md border border-line bg-gray-50 object-cover"
+                        />
+                        <p className="min-w-0 text-sm text-gray-900">
+                          {selectedCombinedProduct?.name}
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
 
                   {/* Related Products */}
@@ -1482,12 +1387,12 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                     <SelectProductsField
                       selectedProducts={selectedRelatedProducts}
                       setSelectedProducts={setSelectedRelatedProducts}
-                      title="Related Products"
+                      title="Related products"
                       description="Add products that are related to this product"
-                      buttonLabel="Add Related Products"
+                      buttonLabel="Add related products"
                       emptyTitle="No related products selected"
                       emptyDescription="Get started by adding related products to help customers discover similar items."
-                      modalTitle="Select Related Products"
+                      modalTitle="Select related products"
                       modalDescription="Search and select products to add as related items"
                       maxItems={10}
                       brandOptions={brandOptions}
@@ -1505,10 +1410,10 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                       setSelectedProducts={setSelectedVariants}
                       title="Variants"
                       description="Add other products that are variants of this product"
-                      buttonLabel="Add Variants"
+                      buttonLabel="Add variants"
                       emptyTitle="No variants selected"
                       emptyDescription="Add products that are different variants of this item, such as another size or shade."
-                      modalTitle="Select Variants"
+                      modalTitle="Select variants"
                       modalDescription="Search and select products to add as variants"
                       brandOptions={brandOptions}
                       categoryOptions={categoryOptions}
@@ -1524,25 +1429,15 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                             ? "Each selected product will list this product (and the others) as its variants too"
                             : "Only this product gets these variants; the selected products are left unchanged"
                         }
-                        icon={<FiLink />}
                         checked={linkVariantsBothWays}
                         onChange={setLinkVariantsBothWays}
                       />
                     </div>
                   </div>
                 </div>
-              </div>
+              </Panel>
               {/* Product Details Section */}
-              <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center gap-2 border-b border-gray-200 pb-3">
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    Product Details
-                  </h3>
-                  <span className="text-sm text-red-500">*</span>
-                  <span className="text-xs text-gray-500">
-                    (Required fields)
-                  </span>
-                </div>
+              <Panel id="descriptions" title="Descriptions">
                 <div className="space-y-6">
                   <div>
                     <CustomTextEditorTwo
@@ -1561,7 +1456,7 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                       handleChange={(value) =>
                         formik.setFieldValue("productDescription", value)
                       }
-                      label="Product Description"
+                      label="Product description"
                       isRequired={true}
                     />
                   </div>
@@ -1576,27 +1471,29 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                     />
                   </div>
                 </div>
-              </div>
+              </Panel>
 
               {/* FAQs Section */}
-              <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center justify-between border-b border-gray-200 pb-3">
-                  <h3 className="text-lg font-semibold text-gray-900">FAQs</h3>
-                  <button
-                    type="button"
+              <Panel
+                id="faqs"
+                title="FAQs"
+                actions={
+                  <Button
+                    size="sm"
+                    icon={<FiPlus aria-hidden />}
                     onClick={() =>
                       formik.setFieldValue("faqs", [
                         ...formik.values.faqs,
                         { question: "", answer: "" },
                       ])
                     }
-                    className="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-700"
                   >
-                    + Add FAQ
-                  </button>
-                </div>
+                    Add FAQ
+                  </Button>
+                }
+              >
                 {formik.values.faqs.length === 0 && (
-                  <p className="text-sm text-gray-400">No FAQs added yet.</p>
+                  <p className="text-sm text-gray-500">No FAQs added yet.</p>
                 )}
                 {formik.values.faqs.map(
                   (
@@ -1605,11 +1502,11 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                   ) => (
                     <div
                       key={index}
-                      className="mb-4 rounded border border-gray-100 bg-gray-50 p-4"
+                      className="border-b border-line py-4 first:pt-0 last:border-b-0 last:pb-0"
                     >
                       <div className="mb-2 flex items-center justify-between">
-                        <span className="text-sm font-semibold text-gray-600">
-                          FAQ #{index + 1}
+                        <span className="text-sm font-medium text-gray-900">
+                          Question {index + 1}
                         </span>
                         <button
                           type="button"
@@ -1619,14 +1516,15 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                             );
                             formik.setFieldValue("faqs", updated);
                           }}
-                          className="text-xs text-red-500 hover:text-red-700"
+                          className="rounded px-1.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
                         >
                           Remove
                         </button>
                       </div>
                       <input
                         type="text"
-                        className={`mb-2 ${getFieldClass(false, "px-3 py-2")}`}
+                        className={`mb-2 ${getFieldClass(false, "px-3")}`}
+                        aria-label={`Question ${index + 1}`}
                         placeholder="Question"
                         value={faq.question}
                         onChange={(e) => {
@@ -1643,6 +1541,7 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                           false,
                           "h-[80px] resize-y px-3 py-2",
                         )}
+                        aria-label={`Answer ${index + 1}`}
                         placeholder="Answer"
                         value={faq.answer}
                         onChange={(e) => {
@@ -1657,88 +1556,84 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                     </div>
                   ),
                 )}
-              </div>
+              </Panel>
 
               {/* SEO Section */}
-              <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center gap-2 border-b border-gray-200 pb-3">
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    SEO Contents
-                  </h3>
-                  <span className="text-xs text-gray-500">
-                    (Optional fields)
-                  </span>
-                </div>
-                <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+              <Panel
+                id="seo"
+                title="SEO"
+                description="Optional. Used by search engines and link previews."
+              >
+                <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
                   <AdminCustomInput
-                    label="Meta Title"
+                    label="Meta title"
                     name="metaTitle"
                     type="text"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.metaTitle}
-                    placeHolder="Enter Product metaTitle"
+                    placeHolder="Page title in search results"
                     isTouched={formik.touched.metaTitle}
                     error={formik.errors.metaTitle}
                     seoKind="title"
                     seoWordCount
                   />
                   <AdminCustomInput
-                    label="Main Image Alt"
+                    label="Main image alt text"
                     name="mainImageAlt"
                     type="text"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.mainImageAlt}
-                    placeHolder="Enter Product mainImageAlt"
+                    placeHolder="Describe the image"
                     isTouched={formik.touched.mainImageAlt}
                     error={formik.errors.mainImageAlt}
                     seoKind="alt"
                   />
                 </div>
-                <div className="mt-2 grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-x-4 md:grid-cols-3">
                   <AdminCustomInput
-                    label="Image One Alt"
+                    label="Image one alt text"
                     name="imageOneAlt"
                     type="text"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.imageOneAlt}
-                    placeHolder="Enter Product imageOneAlt"
+                    placeHolder="Describe the image"
                     isTouched={formik.touched.imageOneAlt}
                     error={formik.errors.imageOneAlt}
                     seoKind="alt"
                   />
                   <AdminCustomInput
-                    label="Image Two Alt"
+                    label="Image two alt text"
                     name="imageTwoAlt"
                     type="text"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.imageTwoAlt}
-                    placeHolder="Enter Product imageTwoAlt"
+                    placeHolder="Describe the image"
                     isRequired={false}
                     isTouched={formik.touched.imageTwoAlt}
                     error={formik.errors.imageTwoAlt}
                     seoKind="alt"
                   />
                   <AdminCustomInput
-                    label="Image Three Alt"
+                    label="Image three alt text"
                     name="imageThreeAlt"
                     type="text"
                     handleChange={formik.handleChange}
                     handleBlur={formik.handleBlur}
                     value={formik.values.imageThreeAlt}
-                    placeHolder="Enter Product imageThreeAlt"
+                    placeHolder="Describe the image"
                     isTouched={formik.touched.imageThreeAlt}
                     error={formik.errors.imageThreeAlt}
                     seoKind="alt"
                   />
                 </div>
-                <div className="mt-2 grid w-full grid-cols-2 gap-2">
-                  <div className="mb-4 w-full">
-                    <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                      Meta Descriptions
+                <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="w-full">
+                    <label htmlFor="metaDescription" className={fieldLabelClass}>
+                      Meta description
                     </label>
                     <textarea
                       className={getFieldClass(
@@ -1746,12 +1641,13 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                         "h-[115px] resize-y px-3 py-2",
                       )}
                       // type="text"
+                      id="metaDescription"
                       name="metaDescription"
                       onChange={formik.handleChange}
                       onBlur={formik.handleBlur}
                       value={formik.values.metaDescription}
                       aria-multiline
-                      placeholder="Enter Product Brief"
+                      placeholder="One or two sentences for search results"
                     />
                     <SeoFieldMeter
                       kind="description"
@@ -1759,8 +1655,8 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                       showWordCount
                     />
                   </div>
-                  <div className="mb-4 w-full">
-                    <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                  <div className="w-full">
+                    <label htmlFor="keywords" className={fieldLabelClass}>
                       Keywords
                     </label>
                     <textarea
@@ -1769,6 +1665,7 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                         "h-[115px] resize-y px-3 py-2",
                       )}
                       // type="text"
+                      id="keywords"
                       name="keywords"
                       onChange={formik.handleChange}
                       onBlur={formik.handleBlur}
@@ -1782,13 +1679,39 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
                     />
                   </div>
                 </div>
-              </div>
-            </form>
-          ) : (
-            <SpinnerLoader />
-          )}
+              </Panel>
+            </div>
+
+            {/* sticky save bar */}
+            <div className="sticky -bottom-4 z-20 -mx-4 mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-canvas px-4 py-3 lg:-bottom-6 lg:mx-0 lg:px-0">
+              {formik.submitCount > 0 && errorCount > 0 ? (
+                <p role="alert" className="mr-auto text-sm text-red-700">
+                  {errorCount} field{errorCount > 1 ? "s need" : " needs"}{" "}
+                  attention:{" "}
+                  {Object.values(formik.errors)
+                    .filter((message) => typeof message === "string")
+                    .join(", ")}
+                </p>
+              ) : null}
+              <Link
+                to={ROUTES.PRODUCTS.HOME}
+                className={buttonClass("secondary")}
+              >
+                Cancel
+              </Link>
+              <Button variant="primary" onClick={() => formik.handleSubmit()}>
+                {type === "edit" ? "Update product" : "Save product"}
+              </Button>
+            </div>
+          </form>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-4" aria-busy="true">
+          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      )}
       <Modal showModal={showModal} setShowModal={setShowModal}>
         <div className="flex w-full items-center justify-center">
           <SelectCombineProductModal
@@ -1800,6 +1723,6 @@ const AddOrEditProduct = ({ type, productId }: Props) => {
       </Modal>
     </div>
   );
-};;
+};
 
 export default AddOrEditProduct;

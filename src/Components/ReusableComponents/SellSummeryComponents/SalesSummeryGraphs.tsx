@@ -1,19 +1,7 @@
-import {
-  CustomerTypeAnalytic,
-  DailySummery,
-  SingleBrandSummery,
-  SingleCategorySummery,
-  SingleSourceSummery,
-  StatusWiseSummery,
-} from "@/Types/dashboardTypes";
-import { useEffect, useState } from "react";
+import { Panel } from "@/Components/ui";
+import { CustomerTypeAnalytic, DailySummery } from "@/Types/dashboardTypes";
 import ReusableBarChart from "../Graphs/ReusableBarChart";
-import DonutStatCard from "../Graphs/DonutStatCard";
-
-interface SeriesDataType {
-  name: string;
-  data: number[];
-}
+import ShareBars from "../Graphs/ShareBars";
 
 interface Props {
   data: DailySummery;
@@ -24,151 +12,70 @@ interface Props {
 const SalesSummeryGraphs = ({
   data,
   hideGraph = true,
-  customerTypes,
+  customerTypes = [],
 }: Props) => {
-  const [categorySeries, setCategorySeries] = useState<SeriesDataType[]>();
-  const [categoriesList, setCategoriesList] = useState<string[]>();
-
-  const [brandSeries, setBrandSeries] = useState<SeriesDataType[]>();
-  const [brandsList, setBrandsList] = useState<string[]>();
-
-  const [statusList, setStatusList] = useState<string[]>();
-  const [statusWiseCount, setStatusWiseCount] = useState<number[]>();
-
-  const [sourceList, setSourceList] = useState<string[]>();
-  const [sourceWiseCount, setSourceWiseCount] = useState<number[]>();
-
-  const [customerSourceList, setCustomerSourceList] = useState<string[]>();
-  const [customerSourceWiseCount, setCustomerSourceWiseCount] =
-    useState<number[]>();
-
-  const [customerTypeList, setCustomerTypeList] = useState<string[]>();
-  const [customerSourceTypeCount, setCustomerTypeWiseCount] =
-    useState<number[]>();
-
-  useEffect(() => {
-    if (data) {
-      const categoryWiseSellData = data?.categories?.map(
-        (category: SingleCategorySummery) => category.quantity
-      );
-      const categories = data?.categories?.map(
-        (category: SingleCategorySummery) => category.category
-      );
-
-      const brandWiseSellData = data?.brands?.map(
-        (brand: SingleBrandSummery) => brand.quantity
-      );
-      const brands = data?.brands?.map(
-        (brand: SingleBrandSummery) => brand.brand
-      );
-
-      const statuses = data?.status?.map(
-        (status: StatusWiseSummery) => status.status
-      );
-
-      const statusCount = data?.status?.map(
-        (status: StatusWiseSummery) => status.totalCount
-      );
-
-      const sources = data?.sources?.map(
-        (source: SingleSourceSummery) => source.source
-      );
-
-      const sourceCount = data?.sources?.map(
-        (source: SingleSourceSummery) => source.totalCount
-      );
-
-      const customerSources = data?.customerSources?.map(
-        (source: SingleSourceSummery) => source.source
-      );
-
-      const customerSourceCount = data?.customerSources?.map(
-        (source: SingleSourceSummery) => source.totalCount
-      );
-
-      const customerTypesData = customerTypes?.map(
-        (source: CustomerTypeAnalytic) => source.customerType
-      );
-
-      const customerTypesCount = customerTypes?.map(
-        (source: CustomerTypeAnalytic) => source.count
-      );
-
-      setStatusList(statuses);
-      setStatusWiseCount(statusCount);
-      setCategoriesList(categories);
-      setCategorySeries([{ name: "Total Sell", data: categoryWiseSellData }]);
-      // setStatusSeries([{ name: "Quantity", data: statusCount }]);
-
-      setBrandsList(brands);
-      setBrandSeries([{ name: "Total Sell", data: brandWiseSellData }]);
-
-      setSourceList(sources);
-      setSourceWiseCount(sourceCount);
-
-      setCustomerSourceList(customerSources);
-      setCustomerSourceWiseCount(customerSourceCount);
-
-      setCustomerTypeList(customerTypesData);
-      setCustomerTypeWiseCount(customerTypesCount);
-    }
-  }, [data]);
+  const categories = data?.categories ?? [];
+  const brands = data?.brands ?? [];
 
   return (
-    <div className="mt-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <DonutStatCard
-          title="Order status"
-          accent="indigo"
-          labels={statusList ?? []}
-          series={statusWiseCount ?? []}
-        />
-        <DonutStatCard
-          title="Created from"
-          accent="orange"
-          labels={sourceList ?? []}
-          series={sourceWiseCount ?? []}
-        />
-        <DonutStatCard
-          title="Customer source"
-          accent="emerald"
-          labels={customerSourceList ?? []}
-          series={customerSourceWiseCount ?? []}
-        />
-        <DonutStatCard
-          title="Customer type"
-          accent="pink"
-          labels={customerTypeList ?? []}
-          series={customerSourceTypeCount ?? []}
-        />
-      </div>
+    <div className="space-y-4">
+      <Panel title="Order breakdown">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
+          <ShareBars
+            title="Order status"
+            labels={(data?.status ?? []).map((entry) => entry.status)}
+            series={(data?.status ?? []).map((entry) => entry.totalCount)}
+          />
+          <ShareBars
+            title="Created from"
+            labels={(data?.sources ?? []).map((entry) => entry.source)}
+            series={(data?.sources ?? []).map((entry) => entry.totalCount)}
+          />
+          <ShareBars
+            title="Customer source"
+            labels={(data?.customerSources ?? []).map((entry) => entry.source)}
+            series={(data?.customerSources ?? []).map(
+              (entry) => entry.totalCount,
+            )}
+          />
+          <ShareBars
+            title="Customer type"
+            labels={customerTypes.map((entry) => entry.customerType)}
+            series={customerTypes.map((entry) => entry.count)}
+          />
+        </div>
+      </Panel>
 
       {!hideGraph ? (
-        <>
-          <div>
-            {categorySeries?.length && (
-              <ReusableBarChart
-                categories={categoriesList}
-                series={categorySeries}
-                chartName="Category Wise Sell"
-                height={350}
-              />
-            )}
-          </div>
-          <div>
-            {brandSeries?.length && (
-              <ReusableBarChart
-                categories={brandsList}
-                series={brandSeries}
-                chartName="Brand Wise Sell"
-                height={350}
-              />
-            )}
-          </div>
-        </>
-      ) : (
-        ""
-      )}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <Panel title="Units sold by category">
+            <ReusableBarChart
+              categories={categories.map((entry) => entry.category)}
+              series={[
+                {
+                  name: "Units sold",
+                  data: categories.map((entry) => entry.quantity),
+                },
+              ]}
+              chartName="Units sold by category"
+              height={220}
+            />
+          </Panel>
+          <Panel title="Units sold by brand">
+            <ReusableBarChart
+              categories={brands.map((entry) => entry.brand)}
+              series={[
+                {
+                  name: "Units sold",
+                  data: brands.map((entry) => entry.quantity),
+                },
+              ]}
+              chartName="Units sold by brand"
+              height={220}
+            />
+          </Panel>
+        </div>
+      ) : null}
     </div>
   );
 };

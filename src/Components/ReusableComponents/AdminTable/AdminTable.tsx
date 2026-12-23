@@ -1,35 +1,35 @@
 import { ReactNode } from "react";
 import CustomPagination from "../PaginationComponent/CustomPagination";
 
-/** Shared cell chrome — All Customers table is the source of truth. */
-export const adminTh =
-  "sticky top-0 z-10 border border-slate-200 bg-slate-100 px-2 py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-600";
+const TH =
+  "sticky top-0 z-10 border-b border-line bg-gray-50 px-3 py-2 text-xs font-medium whitespace-nowrap text-gray-500";
+const TD =
+  "border-b border-line px-3 py-2.5 align-middle text-sm text-gray-700 [tr:last-child>&]:border-b-0";
 
-export const adminTd =
-  "border border-slate-200 px-2 py-2 text-center text-xs text-slate-700 align-middle";
+/** Cell classes for every admin table: text left, figures right. */
+export const adminTh = `${TH} text-left`;
+export const adminTd = `${TD} text-left`;
+export const adminThLeft = `${adminTh}`;
+export const adminTdLeft = `${adminTd}`;
+export const adminThRight = `${TH} text-right`;
+export const adminTdRight = `${TD} text-right tabular-nums`;
 
-export const adminThLeft =
-  "sticky top-0 z-10 border border-slate-200 bg-slate-100 px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-600";
+// Separate borders keep the hairline under the sticky header while scrolling.
+export const adminTableClass = "w-full border-separate border-spacing-0";
 
-export const adminTdLeft =
-  "border border-slate-200 px-2 py-2 text-left text-xs text-slate-700 align-middle";
-
-export const adminTableClass = "w-full border-collapse";
-
+/** Shrinks to its rows and scrolls once the page runs out of height. */
 export const adminTableWrapClass =
-  "min-h-0 flex-1 overflow-auto rounded-lg border border-slate-200 bg-white";
+  "min-h-0 overflow-auto rounded-lg border border-line bg-surface";
 
-export const adminListPageClass =
-  "flex h-[calc(100vh-68px-var(--admin-banner-h,0px))] min-h-0 flex-col overflow-hidden";
+/** Fills the layout's content area so the table scrolls, not the page. */
+export const adminListPageClass = "flex h-full min-h-0 flex-col";
 
 export const adminListFooterClass =
-  "mt-2 flex shrink-0 items-center justify-between gap-3 bg-white px-1 py-2";
+  "flex shrink-0 flex-wrap items-center justify-between gap-3 pt-3";
 
-export function adminRowClass(index: number) {
-  return `transition-colors hover:bg-sky-50/70 ${
-    index % 2 === 0 ? "bg-slate-50" : "bg-white"
-  }`;
-}
+/** `index` is accepted for older callers; rows no longer alternate. */
+export const adminRowClass: (index?: number) => string = () =>
+  "transition-colors hover:bg-gray-50";
 
 export function AdminTable({
   children,
@@ -81,14 +81,13 @@ export function AdminListFooter({
 
   return (
     <div className={adminListFooterClass}>
-      {totalCount ? (
-        <span className="text-xs text-slate-500">
-          Showing {rangeStart}-{rangeEnd} out of {totalCount}
-        </span>
-      ) : (
-        <span className="text-xs text-slate-400">{emptyLabel}</span>
-      )}
+      <span className="text-xs text-gray-500 tabular-nums">
+        {totalCount
+          ? `${rangeStart} to ${rangeEnd} of ${totalCount.toLocaleString()}`
+          : emptyLabel}
+      </span>
       <CustomPagination
+        className=""
         currentPage={page}
         totalPages={Math.max(1, totalPages)}
         handlePageChange={onPageChange}

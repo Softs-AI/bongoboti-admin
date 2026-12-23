@@ -1,3 +1,13 @@
+import {
+  Button,
+  buttonClass,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Segmented,
+  StatStrip,
+  Toolbar,
+} from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import { getProductWiseSalesSummeryApi } from "@/services/dashboardServices";
 import {
@@ -6,22 +16,26 @@ import {
 } from "@/Types/dashboardTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { BiPackage, BiSearch, BiTrendingUp } from "react-icons/bi";
-import { BsBoxSeam, BsEye } from "react-icons/bs";
-import { FaChevronDown, FaChevronRight } from "react-icons/fa";
-import { MdOutlineCategory } from "react-icons/md";
-import { useLocation, useNavigate } from "react-router-dom";
+import { FiChevronRight, FiSearch } from "react-icons/fi";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import {
+  formatNumber,
+  formatTaka,
+  parseInputValue,
+} from "../ReusableComponents/ReportsUI/reportFormatters";
+import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
+import {
+  reportControlClass,
+  reportRowClass,
+  reportTdClass,
+  reportThClass,
+} from "../ReusableComponents/ReportsUI/reportStyles";
 import ReportFilterBar from "./ReportFilterBar";
-import StatCard from "./StatCard";
 import {
   buildDefaultFilters,
-  formatAmount,
-  formatNumber,
   formatRangeLabel,
   isFilterRangeValid,
-  parseInputValue,
   ProductSortKey,
   ReportFilters,
   SORT_OPTIONS,
@@ -66,7 +80,7 @@ const ProductWiseSalesReportOverview = () => {
     appliedFilters.orderStatus
   );
 
-  const { data, isLoading, isFetching } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
     keepPreviousData: true,
     refetchOnWindowFocus: false,
   });
@@ -170,24 +184,24 @@ const ProductWiseSalesReportOverview = () => {
 
   const topQuantity = categories[0]?.products?.[0]?.totalQuantity ?? 0;
 
+  const productReportUrl = (productId: string) =>
+    `${ROUTES.SINGLE_PRODUCT_WISE_SALES(productId)}?startDate=${
+      appliedFilters.startDate
+    }&endDate=${appliedFilters.endDate}${
+      appliedFilters.orderStatus
+        ? `&orderStatus=${appliedFilters.orderStatus}`
+        : ""
+    }`;
+
   return (
-    <div className="space-y-4 pb-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-800">
-            Product Wise Sales Report
-          </h2>
-          <p className="mt-0.5 text-sm font-semibold text-gray-500">
-            {formatRangeLabel(
-              appliedFilters.startDate,
-              appliedFilters.endDate
-            )}
-            {appliedFilters.orderStatus
-              ? ` · ${appliedFilters.orderStatus}`
-              : " · All statuses"}
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Product sales"
+        description={`${formatRangeLabel(
+          appliedFilters.startDate,
+          appliedFilters.endDate,
+        )}, ${appliedFilters.orderStatus || "all statuses"}`}
+      />
 
       <ReportFilterBar
         draft={draft}
@@ -198,297 +212,231 @@ const ProductWiseSalesReportOverview = () => {
       />
 
       {isLoading ? (
-        <SpinnerLoader />
+        <ReportSkeleton />
+      ) : isError ? (
+        <div className="rounded-lg border border-line bg-surface">
+          <ErrorState
+            message="Product sales could not be loaded."
+            onRetry={() => refetch()}
+          />
+        </div>
       ) : (
-        <div className={isFetching ? "opacity-60 transition" : "transition"}>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard
-              label="UNITS SOLD"
-              value={formatNumber(totals.totalQuantity)}
-              hint={`${formatNumber(data?.summary?.totalOrders)} orders in range`}
-              icon={<BsBoxSeam size={20} />}
-              tone="blue"
-            />
-            <StatCard
-              label="REVENUE"
-              value={`${formatAmount(totals.totalDiscountedRevenue)} TK`}
-              hint="After product discounts"
-              icon={<BiTrendingUp size={20} />}
-              tone="green"
-            />
-            <StatCard
-              label="PROFIT"
-              value={`${formatAmount(totals.totalProfit)} TK`}
-              hint="Discount price minus buying price"
-              icon={<BiPackage size={20} />}
-              tone="amber"
-            />
-            <StatCard
-              label="CATALOGUE"
-              value={`${formatNumber(totals.totalProducts)} products`}
-              hint={`Across ${formatNumber(totals.totalCategories)} categories`}
-              icon={<MdOutlineCategory size={20} />}
-              tone="violet"
-            />
-          </div>
+        <div
+          aria-busy={isFetching}
+          className={`transition-opacity duration-150 ${isFetching ? "opacity-60" : ""}`}
+        >
+          <StatStrip
+            className="mb-4"
+            items={[
+              {
+                key: "units",
+                label: "Units sold",
+                value: formatNumber(totals.totalQuantity),
+                hint: `${formatNumber(data?.summary?.totalOrders)} orders in range`,
+              },
+              {
+                key: "revenue",
+                label: "Revenue",
+                value: formatTaka(totals.totalDiscountedRevenue),
+                hint: "After product discounts",
+              },
+              {
+                key: "profit",
+                label: "Profit",
+                value: formatTaka(totals.totalProfit),
+                hint: "Discount price minus buying price",
+              },
+              {
+                key: "catalogue",
+                label: "Products sold",
+                value: formatNumber(totals.totalProducts),
+                hint: `Across ${formatNumber(totals.totalCategories)} categories`,
+              },
+            ]}
+          />
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
-            <div className="relative min-w-[240px] flex-1">
-              <BiSearch
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+          <Toolbar>
+            <div className="relative w-full sm:w-72">
+              <FiSearch
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400"
               />
               <input
-                type="text"
+                type="search"
+                aria-label="Search by product name or SKU"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search by product name or SKU"
-                className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none"
+                placeholder="Product name or SKU"
+                className={`${reportControlClass} w-full pl-9 placeholder:text-gray-500`}
               />
             </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1 rounded-lg bg-gray-100 p-1">
-                <span className="px-2 text-xs font-bold text-gray-500">
-                  SORT BY
-                </span>
-                {SORT_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setSortKey(option.value)}
-                    className={`rounded-md px-3 py-1 text-sm font-semibold transition ${
-                      sortKey === option.value
-                        ? "bg-white text-blue-600 shadow"
-                        : "text-gray-500 hover:text-gray-700"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAllCollapsed(false)}
-                  className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-600 transition hover:border-blue-500 hover:text-blue-600"
-                >
-                  Expand all
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAllCollapsed(true)}
-                  className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-600 transition hover:border-blue-500 hover:text-blue-600"
-                >
-                  Collapse all
-                </button>
-              </div>
+            <div className="flex items-center gap-2 sm:ml-auto">
+              <span className="text-xs text-gray-500">Sort by</span>
+              <Segmented
+                label="Sort by"
+                value={sortKey}
+                onChange={setSortKey}
+                options={SORT_OPTIONS}
+              />
             </div>
-          </div>
+            <Button size="sm" variant="ghost" onClick={() => setAllCollapsed(false)}>
+              Expand all
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setAllCollapsed(true)}>
+              Collapse all
+            </Button>
+          </Toolbar>
 
-          {!categories.length ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-gray-300 bg-white py-16 text-center">
-              <p className="text-lg font-bold text-gray-700">
-                No sales data found
-              </p>
-              <p className="mt-1 text-sm font-semibold text-gray-500">
-                {searchTerm
-                  ? "No product matches your search in this range."
-                  : "Try a wider date range or a different order status."}
-              </p>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-3">
-              {categories.map((category) => {
-                const isCollapsed = collapsedCategories[category.category];
+          <div className="overflow-hidden rounded-lg border border-line bg-surface">
+            {!categories.length ? (
+              <EmptyState
+                title={searchTerm ? "No matching products" : "No sales in this range"}
+                message={
+                  searchTerm
+                    ? "No product matches your search in this range."
+                    : "Try a wider date range or a different order status."
+                }
+              />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[880px] text-left text-sm">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className={`${reportThClass} w-12`}>#</th>
+                      <th className={reportThClass}>Product</th>
+                      <th className={reportThClass}>SKU</th>
+                      <th className={`${reportThClass} text-right`}>Units</th>
+                      <th className={`${reportThClass} text-right`}>Price</th>
+                      <th className={`${reportThClass} text-right`}>Revenue</th>
+                      <th className={`${reportThClass} text-right`}>Profit</th>
+                      <th className={reportThClass}>
+                        <span className="sr-only">Report</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  {categories.map((category) => {
+                    const isCollapsed = collapsedCategories[category.category];
 
-                return (
-                  <div
-                    key={category.category}
-                    className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleCategory(category.category)}
-                      className="flex w-full flex-wrap items-center justify-between gap-3 bg-gray-50 px-4 py-3 text-left transition hover:bg-gray-100"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="text-gray-400">
-                          {isCollapsed ? (
-                            <FaChevronRight size={13} />
-                          ) : (
-                            <FaChevronDown size={13} />
-                          )}
-                        </span>
-                        <div>
-                          <p className="font-bold text-gray-800">
-                            {category.category || "Uncategorised"}
-                          </p>
-                          <p className="text-xs font-semibold text-gray-500">
-                            {formatNumber(category.products.length)} products
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-5">
-                        <div className="text-right">
-                          <p className="text-[11px] font-bold tracking-wide text-gray-400">
-                            UNITS
-                          </p>
-                          <p className="font-bold text-blue-600">
+                    return (
+                      <tbody key={category.category}>
+                        <tr className="border-t border-line bg-gray-50/70 font-medium text-gray-900 tabular-nums">
+                          <td colSpan={3} className="px-4 py-2">
+                            <button
+                              type="button"
+                              aria-expanded={!isCollapsed}
+                              onClick={() => toggleCategory(category.category)}
+                              className="flex items-center gap-2 rounded hover:text-brand-600"
+                            >
+                              <FiChevronRight
+                                aria-hidden
+                                className={`size-4 text-gray-400 transition-transform duration-150 ${
+                                  isCollapsed ? "" : "rotate-90"
+                                }`}
+                              />
+                              {category.category || "Uncategorised"}
+                              <span className="text-xs font-normal text-gray-500">
+                                {formatNumber(category.products.length)} products
+                              </span>
+                            </button>
+                          </td>
+                          <td className="px-4 py-2 text-right">
                             {formatNumber(category.totalQuantity)}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-[11px] font-bold tracking-wide text-gray-400">
-                            REVENUE
-                          </p>
-                          <p className="font-bold text-gray-800">
-                            {formatAmount(category.totalDiscountedRevenue)} TK
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-[11px] font-bold tracking-wide text-gray-400">
-                            PROFIT
-                          </p>
-                          <p className="font-bold text-green-600">
-                            {formatAmount(category.totalProfit)} TK
-                          </p>
-                        </div>
-                      </div>
-                    </button>
-
-                    {!isCollapsed && (
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[880px] text-left text-sm">
-                          <thead className="bg-white text-[11px] uppercase tracking-wide text-gray-500">
-                            <tr className="border-y border-gray-100">
-                              <th className="px-4 py-2.5 font-bold">#</th>
-                              <th className="px-4 py-2.5 font-bold">Product</th>
-                              <th className="px-4 py-2.5 font-bold">SKU</th>
-                              <th className="px-4 py-2.5 text-right font-bold">
-                                Units
-                              </th>
-                              <th className="px-4 py-2.5 text-right font-bold">
-                                Price
-                              </th>
-                              <th className="px-4 py-2.5 text-right font-bold">
-                                Revenue
-                              </th>
-                              <th className="px-4 py-2.5 text-right font-bold">
-                                Profit
-                              </th>
-                              <th className="px-4 py-2.5 text-center font-bold">
-                                Action
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {category.products.map(
+                          </td>
+                          <td />
+                          <td className="px-4 py-2 text-right">
+                            {formatTaka(category.totalDiscountedRevenue)}
+                          </td>
+                          <td className="px-4 py-2 text-right">
+                            {formatTaka(category.totalProfit)}
+                          </td>
+                          <td />
+                        </tr>
+                        {isCollapsed
+                          ? null
+                          : category.products.map(
                               (product: ProductWiseSalesSummary, index) => (
                                 <tr
                                   key={`${product.productId}-${product.size}`}
-                                  className="border-b border-gray-50 transition last:border-0 hover:bg-blue-50/40"
+                                  className={reportRowClass}
                                 >
-                                  <td className="px-4 py-2.5">
-                                    <span
-                                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                                        index < 3
-                                          ? "bg-blue-100 text-blue-600"
-                                          : "bg-gray-100 text-gray-500"
-                                      }`}
-                                    >
-                                      {index + 1}
-                                    </span>
+                                  <td className="px-4 py-2 text-xs text-gray-500 tabular-nums">
+                                    {index + 1}
                                   </td>
-                                  <td className="px-4 py-2.5">
+                                  <td className="px-4 py-2">
                                     <div className="flex items-center gap-3">
-                                      <div className="w-14 shrink-0">
-                                        <ImageViewer imageUrl={product.image} />
-                                      </div>
+                                      <ImageViewer
+                                        imageUrl={product.image}
+                                        alt={product.name}
+                                        size="size-10"
+                                      />
                                       <div className="min-w-0">
-                                        <p className="font-semibold text-gray-800">
+                                        <p className="text-gray-900">
                                           {product.name}
                                         </p>
-                                        {product.size && (
-                                          <p className="text-xs font-semibold text-gray-400">
+                                        {product.size ? (
+                                          <p className="text-xs text-gray-500">
                                             {product.size}
                                           </p>
-                                        )}
+                                        ) : null}
                                       </div>
                                     </div>
                                   </td>
-                                  <td className="px-4 py-2.5 font-mono text-xs text-gray-500">
+                                  <td className={reportTdClass}>
                                     {stripSkuPrefix(product.productId)}
                                   </td>
-                                  <td className="px-4 py-2.5 text-right">
-                                    <p className="font-bold text-gray-800">
+                                  <td className={`${reportTdClass} text-right`}>
+                                    <span className="font-medium text-gray-900">
                                       {formatNumber(product.totalQuantity)}
-                                    </p>
-                                    <div className="ml-auto mt-1 h-1.5 w-20 overflow-hidden rounded-full bg-gray-100">
+                                    </span>
+                                    <div
+                                      aria-hidden
+                                      className="mt-1 ml-auto h-1 w-16 rounded-full bg-gray-100"
+                                    >
                                       <div
-                                        className="h-full rounded-full bg-blue-500"
+                                        className="ml-auto h-full rounded-full bg-brand-600"
                                         style={{
                                           width: `${
                                             topQuantity
-                                              ? (product.totalQuantity /
-                                                  topQuantity) *
-                                                100
+                                              ? Math.min(
+                                                  (product.totalQuantity /
+                                                    topQuantity) *
+                                                    100,
+                                                  100,
+                                                )
                                               : 0
                                           }%`,
                                         }}
                                       />
                                     </div>
                                   </td>
-                                  <td className="px-4 py-2.5 text-right font-semibold text-gray-600">
-                                    {formatAmount(product.price)} TK
+                                  <td className={`${reportTdClass} text-right`}>
+                                    {formatTaka(product.price)}
                                   </td>
-                                  <td className="px-4 py-2.5 text-right font-semibold text-gray-800">
-                                    {formatAmount(
-                                      product.totalDiscountedRevenue
-                                    )}{" "}
-                                    TK
+                                  <td className={`${reportTdClass} text-right`}>
+                                    {formatTaka(product.totalDiscountedRevenue)}
                                   </td>
-                                  <td className="px-4 py-2.5 text-right font-semibold text-green-600">
-                                    {formatAmount(product.totalProfit)} TK
+                                  <td className={`${reportTdClass} text-right`}>
+                                    {formatTaka(product.totalProfit)}
                                   </td>
-                                  <td className="px-4 py-2.5 text-center">
-                                    <button
-                                      type="button"
-                                      title="View product report"
-                                      onClick={() =>
-                                        navigate(
-                                          `${ROUTES.SINGLE_PRODUCT_WISE_SALES(
-                                            product.productId
-                                          )}?startDate=${
-                                            appliedFilters.startDate
-                                          }&endDate=${
-                                            appliedFilters.endDate
-                                          }${
-                                            appliedFilters.orderStatus
-                                              ? `&orderStatus=${appliedFilters.orderStatus}`
-                                              : ""
-                                          }`
-                                        )
-                                      }
-                                      className="inline-flex items-center justify-center rounded-lg border border-gray-200 p-2 text-gray-500 transition hover:border-blue-500 hover:bg-blue-50 hover:text-blue-600"
+                                  <td className="px-4 py-2 text-right">
+                                    <Link
+                                      to={productReportUrl(product.productId)}
+                                      aria-label={`Report for ${product.name}`}
+                                      className={buttonClass("ghost", "sm")}
                                     >
-                                      <BsEye size={15} />
-                                    </button>
+                                      Report
+                                    </Link>
                                   </td>
                                 </tr>
-                              )
+                              ),
                             )}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                      </tbody>
+                    );
+                  })}
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

@@ -8,30 +8,18 @@ import {
   syncMetaCatalogApi,
   testMetaCatalogApi,
 } from "@/services/metaCatalogServices";
+import { Badge, Button, type Tone } from "@/Components/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { FiRefreshCw, FiUploadCloud } from "react-icons/fi";
 
-const STATE_LOOK: Record<MetaSyncState, { label: string; className: string }> =
-  {
-    idle: {
-      label: "Not synced yet",
-      className: "bg-slate-100 text-slate-600 ring-slate-200",
-    },
-    running: {
-      label: "Syncing…",
-      className: "bg-sky-50 text-sky-700 ring-sky-200",
-    },
-    submitted: {
-      label: "Sent to Meta",
-      className: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-    },
-    failed: {
-      label: "Failed",
-      className: "bg-rose-50 text-rose-700 ring-rose-200",
-    },
-  };
+const STATE_LOOK: Record<MetaSyncState, { label: string; tone: Tone }> = {
+  idle: { label: "Not synced yet", tone: "neutral" },
+  running: { label: "Syncing…", tone: "info" },
+  submitted: { label: "Sent to Meta", tone: "success" },
+  failed: { label: "Failed", tone: "danger" },
+};
 
 type ApiError = {
   response?: { data?: { message?: string } };
@@ -52,13 +40,10 @@ const formatDateTime = (value?: string | null) =>
         hour: "numeric",
         minute: "2-digit",
       })
-    : "—";
+    : "–";
 
 /** How long this page keeps checking on a running sync by itself. */
 const POLL_FOR_MS = 5 * 60 * 1000;
-
-const buttonClass =
-  "inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 
 /**
  * Runs and reports the catalog sync, inside the Meta settings page. It works
@@ -140,18 +125,16 @@ export default function MetaCatalogSyncPanel({
   const canRun = info.connected && !hasUnsaved;
 
   return (
-    <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+    <div className="space-y-4 border-t border-line pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-800">Product sync</h3>
-        <span
-          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${look.className}`}
-        >
+        <h3 className="text-sm font-semibold text-gray-900">Product sync</h3>
+        <Badge tone={info.connected ? look.tone : "neutral"}>
           {info.connected ? look.label : "Not connected"}
-        </span>
+        </Badge>
       </div>
 
       {!info.connected ? (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-gray-500">
           {!info.catalogId
             ? "Enter your Catalog ID and save the settings to connect."
             : "A catalog access token is needed too (above). Save the settings to connect."}
@@ -159,42 +142,38 @@ export default function MetaCatalogSyncPanel({
       ) : (
         <>
           {hasUnsaved ? (
-            <p className="text-xs font-medium text-amber-600">
+            <p className="text-xs font-medium text-amber-700">
               You changed the Catalog ID. Save the settings before syncing.
             </p>
           ) : null}
 
-          <dl className="grid grid-cols-3 gap-2 text-xs">
-            <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
-              <dt className="text-slate-500">Products</dt>
-              <dd className="text-sm font-bold text-slate-900">
-                {info.productCount}
-              </dd>
-            </div>
-            <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
-              <dt className="text-slate-500">Items sent</dt>
-              <dd className="text-sm font-bold text-slate-900">
-                {info.lastSyncItemCount ?? "—"}
-              </dd>
-            </div>
-            <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
-              <dt className="text-slate-500">Last sync</dt>
-              <dd className="text-xs font-semibold text-slate-900">
-                {formatDateTime(info.lastSyncAt)}
-              </dd>
-            </div>
+          <dl className="flex flex-wrap gap-x-10 gap-y-3 text-sm">
+            {(
+              [
+                ["Products", info.productCount],
+                ["Items sent", info.lastSyncItemCount ?? "–"],
+                ["Last sync", formatDateTime(info.lastSyncAt)],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-xs text-gray-500">{label}</dt>
+                <dd className="mt-0.5 font-medium text-gray-900 tabular-nums">
+                  {value}
+                </dd>
+              </div>
+            ))}
           </dl>
 
           {info.lastSyncError ? (
-            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200">
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
               {info.lastSyncError}
             </p>
           ) : null}
 
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-            <p className="text-xs font-semibold text-slate-800">
+          <fieldset className="space-y-2">
+            <legend className="mb-1.5 text-xs font-medium text-gray-700">
               How to send all products
-            </p>
+            </legend>
             <div className="grid gap-2 sm:grid-cols-3">
               {(
                 [
@@ -205,10 +184,10 @@ export default function MetaCatalogSyncPanel({
               ).map(([value, label, hint]) => (
                 <label
                   key={value}
-                  className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 transition ${
+                  className={`flex cursor-pointer items-start gap-2 rounded-md border p-2.5 transition-colors ${
                     groupBy === value
-                      ? "border-[#8a1538] bg-[#8a1538]/[0.06] ring-1 ring-[#8a1538]/40"
-                      : "border-slate-200 hover:border-slate-300"
+                      ? "border-brand-600 bg-brand-50"
+                      : "border-gray-300 hover:bg-gray-50"
                   }`}
                 >
                   <input
@@ -216,13 +195,13 @@ export default function MetaCatalogSyncPanel({
                     name="metaGroupBy"
                     checked={groupBy === value}
                     onChange={() => setGroupBy(value)}
-                    className="mt-0.5 accent-[#8a1538]"
+                    className="mt-0.5 accent-brand-600"
                   />
                   <span>
-                    <span className="block text-xs font-semibold text-slate-800">
+                    <span className="block text-[13px] font-medium text-gray-900">
                       {label}
                     </span>
-                    <span className="block text-[11px] text-slate-500">
+                    <span className="block text-xs text-gray-500">
                       {hint}
                     </span>
                   </span>
@@ -231,16 +210,16 @@ export default function MetaCatalogSyncPanel({
             </div>
             {groupBy !== "none" ? (
               <>
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-700">
                   <input
                     type="checkbox"
                     checked={createSets}
                     onChange={(e) => setCreateSets(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-[#8a1538]"
+                    className="size-4 accent-brand-600"
                   />
                   Also create a Meta product set for each {groupBy}
                 </label>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-gray-500">
                   All {info.productCount} products are sent, one {groupBy} at a
                   time, so Meta reports each group separately. Every item also
                   carries its brand and category as labels
@@ -252,74 +231,65 @@ export default function MetaCatalogSyncPanel({
               </>
             ) : null}
             {info.lastSyncGroupBy !== "none" && info.lastSyncGroupCount ? (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-gray-500">
                 Last sync: grouped by {info.lastSyncGroupBy} (
                 {info.lastSyncGroupCount} groups).
               </p>
             ) : null}
-          </div>
+          </fieldset>
 
-          <p className="text-[11px] text-slate-500">
-            Each product becomes one catalog item keyed by its product ID — the
-            same ID the Pixel sends — so catalog ads can match views and
+          <p className="text-xs text-gray-500">
+            Each product becomes one catalog item keyed by its product ID, the
+            same ID the Pixel sends, so catalog ads can match views and
             purchases. Syncing again updates items instead of duplicating them.
             Meta processes the upload in the background.
           </p>
 
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              icon={<FiUploadCloud aria-hidden />}
               disabled={!canRun || state === "running" || isStarting}
               onClick={() =>
                 sync({ groupBy, createSets: createSets && groupBy !== "none" })
               }
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#8a1538] px-3.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
             >
-              <FiUploadCloud />{" "}
               {state === "running"
                 ? "Syncing…"
                 : groupBy === "none"
                   ? "Sync all products"
                   : `Sync all, grouped by ${groupBy}`}
-            </button>
+            </Button>
             {state === "running" ? (
-              <button
-                type="button"
+              <Button
+                icon={<FiRefreshCw aria-hidden />}
                 onClick={() => {
                   openedAt.current = Date.now();
                   refetch();
                 }}
-                className={buttonClass}
               >
-                <FiRefreshCw /> Refresh
-              </button>
+                Refresh
+              </Button>
             ) : null}
-            <button
-              type="button"
-              disabled={!canRun || isTesting}
-              onClick={() => test()}
-              className={buttonClass}
-            >
-              <FiRefreshCw /> {isTesting ? "Testing…" : "Test connection"}
-            </button>
-            <button
-              type="button"
+            <Button disabled={!canRun || isTesting} onClick={() => test()}>
+              {isTesting ? "Testing…" : "Test connection"}
+            </Button>
+            <Button
               disabled={!canRun || isChecking || !info.batchCount}
               onClick={() => checkResults()}
-              className={buttonClass}
             >
-              <FiRefreshCw /> {isChecking ? "Checking…" : "Check Meta's result"}
-            </button>
+              {isChecking ? "Checking…" : "Check Meta's result"}
+            </Button>
           </div>
 
           {/* Groups of products inside the Meta catalog */}
-          <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-3 border-t border-line pt-4">
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold text-slate-800">
+                <h3 className="text-sm font-semibold text-gray-900">
                   Product sets
-                </p>
-                <p className="text-[11px] text-slate-500">
+                </h3>
+                <p className="text-xs text-gray-500">
                   Group the catalog by brand or by category, so shops and ads
                   can use one brand&apos;s or category&apos;s products. Existing
                   sets are kept, only new ones are added. Sync the products
@@ -327,47 +297,45 @@ export default function MetaCatalogSyncPanel({
                 </p>
               </div>
               {info.setsState !== "idle" ? (
-                <span
-                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${
+                <Badge
+                  tone={
                     info.setsState === "running"
-                      ? "bg-sky-50 text-sky-700 ring-sky-200"
+                      ? "info"
                       : info.setsState === "done"
-                        ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                        : "bg-rose-50 text-rose-700 ring-rose-200"
-                  }`}
+                        ? "success"
+                        : "danger"
+                  }
                 >
                   {info.setsState === "running"
                     ? "Creating…"
                     : info.setsState === "done"
                       ? "Done"
                       : "Failed"}
-                </span>
+                </Badge>
               ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
+              <Button
+                size="sm"
                 disabled={
                   !canRun || info.setsState === "running" || isStartingSets
                 }
                 onClick={() => makeSets("brand")}
-                className={buttonClass}
               >
                 Create brand sets
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                size="sm"
                 disabled={
                   !canRun || info.setsState === "running" || isStartingSets
                 }
                 onClick={() => makeSets("category")}
-                className={buttonClass}
               >
                 Create category sets
-              </button>
+              </Button>
             </div>
             {info.setsSummary ? (
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-gray-600">
                 {info.setsSummary}
                 {info.setsAt ? ` (${formatDateTime(info.setsAt)})` : ""}
               </p>
@@ -375,10 +343,10 @@ export default function MetaCatalogSyncPanel({
           </div>
 
           {batchResult ? (
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs">
-              <p className="font-semibold text-slate-800">
+            <div className="space-y-2 border-t border-line pt-4 text-xs">
+              <p className="font-semibold text-gray-800">
                 {batchResult.inProgress
-                  ? "Meta is still processing — check again in a minute."
+                  ? "Meta is still processing. Check again in a minute."
                   : batchResult.errorsTotal === 0
                     ? "Meta accepted everything."
                     : `Meta rejected ${batchResult.errorsTotal} item(s).`}
@@ -390,7 +358,7 @@ export default function MetaCatalogSyncPanel({
                 .flatMap((batch) => batch.errors)
                 .slice(0, 10)
                 .map((item, index) => (
-                  <p key={`${item.id}-${index}`} className="text-rose-600">
+                  <p key={`${item.id}-${index}`} className="text-red-700">
                     {item.id ? `${item.id}: ` : ""}
                     {item.message}
                   </p>

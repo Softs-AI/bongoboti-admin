@@ -1,3 +1,5 @@
+import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
+import { Segmented } from "@/Components/ui";
 import { OfferSchedule, OfferScheduleMode } from "@/services/offerSettingsApis";
 import {
   WEEK_DAYS,
@@ -12,8 +14,7 @@ const MODES: { value: OfferScheduleMode; label: string }[] = [
   { value: "weekly", label: "Weekly" },
 ];
 
-const inputClass =
-  "mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-[#8a1538] focus:ring-2 focus:ring-[#8a1538]/15";
+const inputClass = getFieldClass(false, "mt-1.5 px-3");
 
 interface Props {
   schedule: OfferSchedule;
@@ -33,32 +34,20 @@ const OfferScheduleEditor = ({ schedule, onChange }: Props) => {
     });
 
   return (
-    <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+    <div className="space-y-3 border-t border-line pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Schedule
-        </span>
-        <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5">
-          {MODES.map((mode) => (
-            <button
-              key={mode.value}
-              type="button"
-              onClick={() => update({ mode: mode.value })}
-              className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
-                schedule.mode === mode.value
-                  ? "bg-white text-[#8a1538] shadow-sm"
-                  : "text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
+        <span className="text-xs font-medium text-gray-700">Schedule</span>
+        <Segmented
+          label="When this offer runs"
+          value={schedule.mode}
+          options={MODES}
+          onChange={(mode) => update({ mode })}
+        />
       </div>
 
       {schedule.mode === "dateRange" && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-slate-700">
+          <label className="text-xs font-medium text-gray-700">
             Starts
             <input
               type="datetime-local"
@@ -67,7 +56,7 @@ const OfferScheduleEditor = ({ schedule, onChange }: Props) => {
               onChange={(e) => update({ startAt: fromDhakaInput(e.target.value) })}
             />
           </label>
-          <label className="text-xs font-semibold text-slate-700">
+          <label className="text-xs font-medium text-gray-700">
             Ends
             <input
               type="datetime-local"
@@ -86,11 +75,12 @@ const OfferScheduleEditor = ({ schedule, onChange }: Props) => {
               <button
                 key={label}
                 type="button"
+                aria-pressed={schedule.weekDays.includes(day)}
                 onClick={() => toggleDay(day)}
-                className={`h-8 min-w-[44px] rounded-lg border px-2 text-xs font-semibold transition ${
+                className={`h-8 min-w-11 rounded-md border px-2 text-xs font-medium transition-colors ${
                   schedule.weekDays.includes(day)
-                    ? "border-[#8a1538] bg-[#8a1538] text-white shadow-sm"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                    ? "border-brand-600 bg-brand-50 text-brand-700"
+                    : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                 }`}
               >
                 {label}
@@ -98,7 +88,7 @@ const OfferScheduleEditor = ({ schedule, onChange }: Props) => {
             ))}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <label className="text-xs font-semibold text-slate-700">
+            <label className="text-xs font-medium text-gray-700">
               From
               <input
                 type="time"
@@ -107,7 +97,7 @@ const OfferScheduleEditor = ({ schedule, onChange }: Props) => {
                 onChange={(e) => update({ startTime: e.target.value })}
               />
             </label>
-            <label className="text-xs font-semibold text-slate-700">
+            <label className="text-xs font-medium text-gray-700">
               To
               <input
                 type="time"
@@ -120,7 +110,7 @@ const OfferScheduleEditor = ({ schedule, onChange }: Props) => {
         </div>
       )}
 
-      <p className="text-[11px] text-slate-500">
+      <p className="text-xs text-gray-500">
         {describeSchedule(schedule)} · Bangladesh time
       </p>
     </div>
