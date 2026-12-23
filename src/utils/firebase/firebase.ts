@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 
-// Web push config comes from VITE_FIREBASE_* (see .env.example); nothing is
+// Web push config comes from VITE_FIREBASE_*; nothing is
 // hardcoded here.
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
