@@ -99,6 +99,7 @@ export const ROUTES = {
 
   ELIT_BUZZ: (page?: string) => `/sms-panel?page=${page ?? "1"}`,
   SYSTEM_HEALTH: "/system-health",
+  DALAL_CHAT: "/dalal-chat",
 
   NOTIFICATIONS: {
     HOME: "/notifications",

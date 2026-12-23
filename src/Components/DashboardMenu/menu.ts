@@ -16,6 +16,7 @@ import {
   FiKey,
   FiLayers,
   FiLayout,
+  FiMessageCircle,
   FiMessageSquare,
   FiMonitor,
   FiSearch,
@@ -61,6 +62,7 @@ export const SECTIONS: { key: string; label: string }[] = [
 
 export const SECTION_OF: Record<string, string> = {
   dashboard: "overview",
+  "dalal-chat": "overview",
   payments: "overview",
   reports: "overview",
   orders: "sales",
@@ -119,6 +121,14 @@ export const getMenuItems = (
       icon: FiCreditCard,
       href: ROUTES.AFFILIATE.PAYMENTS,
       roles: ["collaborator"],
+    },
+    {
+      key: "dalal-chat",
+      label: "Dalal Chat",
+      icon: FiMessageCircle,
+      href: ROUTES.DALAL_CHAT,
+      // Keep in step with permissionsForRole in the backend's assistant folder.
+      roles: ["super-admin", "admin", "manager", "biller", "content-manager"],
     },
     {
       key: "reports",

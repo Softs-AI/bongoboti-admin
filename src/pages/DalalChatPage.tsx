@@ -1,0 +1,253 @@
+import AssistantChatBody from "@/Components/Assistant/AssistantChatBody";
+import AssistantSettingsButton, { type AssistantSettingsHandle } from "@/Components/Assistant/AssistantSettingsButton";
+import { Alert, Button, IconButton, SearchField, Skeleton } from "@/Components/ui";
+import { ContextDataType, DataContext } from "@/Context/DataProvider";
+import { useAssistantChat } from "@/hooks/useAssistantChat";
+import { useAssistantPersonal, useAssistantSettings } from "@/hooks/useAssistantSettings";
+import {
+  listAssistantThreads,
+  openAssistantThread,
+  startNewAssistantThread,
+  type AssistantThreadSummary,
+} from "@/services/assistantServices";
+import { useQuery } from "@tanstack/react-query";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import toast from "react-hot-toast";
+import { FiPlus, FiSidebar, FiX } from "react-icons/fi";
+import { useNavigate } from "react-router-dom";
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+const GROUPS = ["Today", "Yesterday", "Last 7 days", "Older"];
+
+const groupOf = (iso: string): string => {
+  const days = Math.round((startOfDay(new Date()) - startOfDay(new Date(iso))) / 86_400_000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return days < 7 ? "Last 7 days" : "Older";
+};
+
+/**
+ * Dalal Chat: the live conversation and the earlier ones. The server keeps
+ * them, so the chat continues where it was left, on any device.
+ */
+const DalalChatPage = () => {
+  const navigate = useNavigate();
+  const chat = useAssistantChat();
+  const { messages, sending, loadSession } = chat;
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const settingsRef = useRef<AssistantSettingsHandle>(null);
+  const { userDetails }: ContextDataType = useContext(DataContext);
+  const isSuperAdmin = userDetails?.role === "super-admin";
+  const { data: settings } = useAssistantSettings(isSuperAdmin);
+  const { data: personal } = useAssistantPersonal();
+  /** The chat being opened, or "new". */
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const threadsQuery = useQuery({
+    queryKey: ["assistant-threads"],
+    queryFn: listAssistantThreads,
+    refetchOnWindowFocus: false,
+    notifyOnChangeProps: "all",
+  });
+  const { refetch } = threadsQuery;
+
+  useEffect(() => {
+    void loadSession(true);
+    inputRef.current?.focus();
+  }, [loadSession]);
+
+  // A reply changes the live chat's title and time in the list.
+  const storedCount = messages.filter((m) => !m.failed).length;
+  useEffect(() => {
+    if (!sending && storedCount > 0) void refetch();
+  }, [sending, storedCount, refetch]);
+
+  const current = threadsQuery.data?.current ?? null;
+  const liveId = current ? (current.id ?? "live") : "";
+
+  const groups = useMemo(() => {
+    const threads = threadsQuery.data?.threads ?? [];
+    const all: AssistantThreadSummary[] = [
+      ...(current ? [{ ...current, id: liveId }] : []),
+      ...threads.filter((t) => t.id !== liveId),
+    ];
+    const wanted = search.trim().toLowerCase();
+    const shown = all
+      .filter((t) => t.title.toLowerCase().includes(wanted))
+      .sort((a, b) => Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt));
+    return GROUPS.map((label) => ({
+      label,
+      items: shown.filter((t) => groupOf(t.lastMessageAt) === label),
+    })).filter((group) => group.items.length > 0);
+  }, [threadsQuery.data, current, liveId, search]);
+
+  const blocked = sending || busyId !== null;
+
+  const startNew = async () => {
+    setHistoryOpen(false);
+    if (blocked) return;
+    if (messages.length > 0) {
+      setBusyId("new");
+      try {
+        await startNewAssistantThread();
+        chat.reset();
+        await refetch();
+      } catch {
+        toast.error("Could not start a new chat.");
+      } finally {
+        setBusyId(null);
+      }
+    }
+    inputRef.current?.focus();
+  };
+
+  const openThread = async (id: string) => {
+    setHistoryOpen(false);
+    if (blocked || id === liveId) return;
+    setBusyId(id);
+    try {
+      await openAssistantThread(id);
+      await loadSession(true);
+      await refetch();
+    } catch {
+      toast.error("Could not open that chat.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const activeId = busyId && busyId !== "new" ? busyId : liveId;
+
+  const history = (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="shrink-0 space-y-2 p-3">
+        <Button
+          className="w-full"
+          icon={<FiPlus aria-hidden className="size-4" />}
+          loading={busyId === "new"}
+          disabled={blocked}
+          onClick={() => void startNew()}
+        >
+          New chat
+        </Button>
+        <SearchField
+          live
+          className="w-full"
+          aria-label="Search chats"
+          placeholder="Search chats"
+          value={search}
+          onSubmit={setSearch}
+        />
+      </div>
+      <nav aria-label="Chat history" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        {threadsQuery.isLoading ? (
+          <div className="space-y-2 px-1">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
+        ) : threadsQuery.isError ? (
+          <div className="px-2 text-sm text-red-700">
+            <p className="m-0 mb-2">Could not load your chats.</p>
+            <Button size="sm" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : groups.length === 0 ? (
+          <p className="m-0 px-2 text-sm text-gray-500">
+            {search.trim() ? "No chat matches that search." : "Your chats will be listed here."}
+          </p>
+        ) : (
+          groups.map(({ label, items }) => (
+            <section key={label} className="mb-3">
+              <h2 className="m-0 px-2 pb-1 text-xs font-medium text-gray-500">{label}</h2>
+              <ul className="m-0 list-none p-0">
+                {items.map((thread) => {
+                  const active = thread.id === activeId;
+                  return (
+                    <li key={thread.id} className="mb-0">
+                      <button
+                        type="button"
+                        aria-current={active ? "page" : undefined}
+                        disabled={blocked && !active}
+                        onClick={() => void openThread(thread.id)}
+                        className={`w-full truncate rounded-md px-2 py-2 text-left text-sm transition-colors duration-150 disabled:cursor-not-allowed ${
+                          active
+                            ? "bg-brand-50 font-medium text-brand-700"
+                            : "text-gray-700 hover:bg-gray-100"
+                        }`}
+                      >
+                        {thread.title}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))
+        )}
+      </nav>
+    </div>
+  );
+
+  return (
+    <div className="@container relative flex h-full min-h-[420px] overflow-hidden rounded-lg border border-line bg-canvas shadow-panel">
+      <aside className="hidden w-64 shrink-0 border-r border-line bg-surface @3xl:block">
+        {history}
+      </aside>
+      {historyOpen ? (
+        <div className="absolute inset-0 z-20 flex @3xl:hidden">
+          <div className="w-72 max-w-[85%] border-r border-line bg-surface">{history}</div>
+          <button
+            type="button"
+            aria-label="Close chat history"
+            onClick={() => setHistoryOpen(false)}
+            className="flex-1 bg-black/30"
+          />
+        </div>
+      ) : null}
+
+      <section aria-label="Dalal Chat" className="flex min-w-0 flex-1 flex-col">
+        <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-4 py-2.5">
+          <span className="@3xl:hidden">
+            <IconButton
+              label="Chat history"
+              aria-expanded={historyOpen}
+              onClick={() => setHistoryOpen((open) => !open)}
+            >
+              {historyOpen ? <FiX className="size-4" /> : <FiSidebar className="size-4" />}
+            </IconButton>
+          </span>
+          <h1 className="m-0 min-w-0 flex-1 truncate text-base font-semibold text-gray-900">
+            Dalal Chat
+          </h1>
+          <AssistantSettingsButton ref={settingsRef} isSuperAdmin={isSuperAdmin} />
+        </header>
+        {settings?.source === "none" ? (
+          <Alert
+            tone="warning"
+            className="m-3 mb-0 shrink-0"
+            action={
+              <Button size="sm" onClick={() => settingsRef.current?.open("key")}>
+                Add API key
+              </Button>
+            }
+          >
+            Add a Gemini API key to start using Dalal Chat.
+          </Alert>
+        ) : null}
+        <AssistantChatBody
+          chat={chat}
+          inputRef={inputRef}
+          starters={personal?.preferences.starters}
+          enterSends={personal?.preferences.enterSends}
+          onNavigate={(path) => navigate(path)}
+        />
+      </section>
+    </div>
+  );
+};
+
+export default DalalChatPage;
