@@ -56,6 +56,9 @@ compared use `tabular-nums` and are right-aligned in tables.
   `icon` `loading`. One primary per view. `buttonClass(variant, size)` for links.
 - `IconButton` needs `label`. `tone="danger"` for delete.
 - `Badge` `tone="neutral|brand|success|warning|danger|info"` `dot`. State only.
+- Header and sidebar: one `brand-700` surface with the `Motif` weave (`size={44}`).
+  Inset fields and trays are `brand-900/35` with a `white/12` ring. Solid white is
+  only for the current page, the chosen search scope and incomplete orders.
 - `PageHeader` `title count description back actions`: first thing on each page.
 - `Panel` `title description actions flush`.
 - `Toolbar`: one wrapping row for search and filters.

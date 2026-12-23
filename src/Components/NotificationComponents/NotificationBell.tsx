@@ -267,13 +267,13 @@ const NotificationBell = () => {
         title="Notifications"
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
         aria-expanded={open}
-        className={`relative inline-flex size-8 shrink-0 items-center justify-center rounded-md transition-colors duration-150 hover:bg-gray-100 hover:text-gray-900 ${
-          open ? "bg-gray-100 text-gray-900" : "text-gray-500"
+        className={`relative inline-flex size-8 shrink-0 items-center justify-center rounded-md transition-colors duration-150 hover:bg-white/10 hover:text-white ${
+          open ? "bg-white/15 text-white" : "text-white/80"
         }`}
       >
         <FiBell aria-hidden className="size-4" />
         {unread > 0 && (
-          <span className="absolute -top-0.5 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-600 px-1 text-2xs font-semibold text-white tabular-nums ring-2 ring-white">
+          <span className="absolute -top-0.5 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-2xs font-semibold text-brand-700 tabular-nums ring-2 ring-brand-700">
             {unread > 99 ? "99+" : unread}
           </span>
         )}

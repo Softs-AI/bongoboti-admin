@@ -68,6 +68,12 @@
     --header-h: 56px;
   }
 
+  @media (width >= 64rem) {
+    :root {
+      --header-h: 64px;
+    }
+  }
+
   body {
     width: 100%;
     font-family: var(--font-sans);

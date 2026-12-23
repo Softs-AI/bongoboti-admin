@@ -1,37 +1,13 @@
+import { Motif } from "@/Components/ui";
 import logo from "@/images/bongoboti_logo.png";
 import logoWhite from "@/images/logo-white.png";
 import { ReactNode } from "react";
-
-/* Quatrefoil weave motif, drawn as hairlines on the brand panel. */
-const MotifPattern = () => (
-  <svg
-    aria-hidden="true"
-    className="pointer-events-none absolute inset-0 size-full text-white/10"
-  >
-    <defs>
-      <pattern
-        id="login-motif"
-        width="86"
-        height="86"
-        patternUnits="userSpaceOnUse"
-      >
-        <g fill="none" stroke="currentColor">
-          <circle cx="0" cy="0" r="60" />
-          <circle cx="86" cy="0" r="60" />
-          <circle cx="0" cy="86" r="60" />
-          <circle cx="86" cy="86" r="60" />
-        </g>
-      </pattern>
-    </defs>
-    <rect width="100%" height="100%" fill="url(#login-motif)" />
-  </svg>
-);
 
 /** Brand panel beside one narrow form: login and password reset. */
 const AuthLayout = ({ children }: { children: ReactNode }) => (
   <main className="grid min-h-dvh w-full bg-white lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
     <section className="relative hidden flex-col justify-between overflow-hidden bg-brand-700 p-12 lg:flex">
-      <MotifPattern />
+      <Motif />
       <img
         src={logoWhite}
         alt="Bongoboti"

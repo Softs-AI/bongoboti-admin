@@ -1,4 +1,5 @@
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
+import { Motif } from "@/Components/ui";
 import logo from "@/images/logo-white.png";
 import { ROUTES } from "@/Routes";
 import { logoutAdmin } from "@/utils/adminAuth";
@@ -32,20 +33,35 @@ const matches = (label: string, query: string) =>
 
 const FOCUS = "focus-visible:-outline-offset-2 focus-visible:outline-white";
 
-const ITEM = `flex h-[34px] w-full min-w-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors duration-150 ${FOCUS}`;
+const ITEM_BASE = `flex w-full min-w-0 items-center gap-3 text-[13px] transition-colors duration-150 ${FOCUS}`;
 
-const RAIL_ITEM = `flex size-10 items-center justify-center rounded-md transition-colors duration-150 ${FOCUS}`;
+const ITEM = `${ITEM_BASE} h-9 rounded-lg px-3`;
+
+const SUB_ITEM = `${ITEM_BASE} h-8 rounded-[8px] pr-2 pl-10`;
+
+const RAIL_ITEM = `flex size-10 items-center justify-center rounded-lg transition-colors duration-150 ${FOCUS}`;
 
 const itemTone = (active: boolean) =>
   active
-    ? "bg-white font-medium text-brand-700"
+    ? "bg-white font-semibold text-brand-700"
     : "text-white/80 hover:bg-white/10 hover:text-white";
+
+/** Same weave as the header, faded out below it. The width is a multiple of the
+    44px tile and sits on the right edge, so both patterns join. */
+const SidebarMotif = () => (
+  <div
+    aria-hidden
+    className="pointer-events-none absolute top-0 right-0 h-44 w-[308px] mask-b-from-35%"
+  >
+    <Motif size={44} className="text-white/6" />
+  </div>
+);
 
 const Count = ({ value, active }: { value?: number; active?: boolean }) =>
   value === undefined ? null : (
     <span
-      className={`ml-auto shrink-0 text-xs font-normal tabular-nums ${
-        active ? "text-brand-700" : "text-white/65"
+      className={`ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums ${
+        active ? "bg-brand-100 text-brand-700" : "bg-white/10 text-white/80"
       }`}
     >
       {value.toLocaleString()}
@@ -295,7 +311,12 @@ const DashboardMenu = ({
 
     const submenuId = `submenu-${item.key}`;
     return (
-      <div key={item.key}>
+      <div
+        key={item.key}
+        className={`rounded-xl transition-colors duration-150 ${
+          expanded ? "bg-brand-900/35 ring-1 ring-white/8 ring-inset" : ""
+        }`}
+      >
         <button
           type="button"
           aria-expanded={expanded}
@@ -306,7 +327,7 @@ const DashboardMenu = ({
           }}
           className={`${ITEM} ${
             active
-              ? "font-medium text-white hover:bg-white/10"
+              ? `font-semibold text-white hover:bg-white/10 ${expanded ? "" : "bg-white/10"}`
               : "text-white/80 hover:bg-white/10 hover:text-white"
           }`}
         >
@@ -316,7 +337,7 @@ const DashboardMenu = ({
           <FiChevronRight
             aria-hidden
             className={`size-3.5 shrink-0 text-white/65 transition-transform duration-150 ${
-              item.count === undefined ? "ml-auto" : "-ml-1"
+              item.count === undefined ? "ml-auto" : "-ml-1.5"
             } ${expanded ? "rotate-90" : ""}`}
           />
         </button>
@@ -328,7 +349,7 @@ const DashboardMenu = ({
           }`}
         >
           <div className="min-h-0 overflow-hidden">
-            <div className="ml-[17px] flex flex-col gap-px border-l border-white/15 py-0.5 pl-2">
+            <div className="flex flex-col gap-0.5 px-1 pt-0.5 pb-1">
               {item.children?.map((child) => {
                 const childActive = isActive(child.href);
                 return (
@@ -337,7 +358,7 @@ const DashboardMenu = ({
                     to={child.href ?? "#"}
                     onClick={() => setSearch("")}
                     aria-current={childActive ? "page" : undefined}
-                    className={`${ITEM} h-8 ${itemTone(childActive)}`}
+                    className={`${SUB_ITEM} ${itemTone(childActive)}`}
                   >
                     <span className="truncate">{child.label}</span>
                     <Count value={child.count} active={childActive} />
@@ -353,8 +374,9 @@ const DashboardMenu = ({
 
   if (collapsed) {
     return (
-      <div className="flex h-full flex-col">
-        <div className="flex h-(--header-h) shrink-0 items-center justify-center">
+      <div className="relative flex h-full flex-col overflow-hidden">
+        <SidebarMotif />
+        <div className="relative flex h-(--header-h) shrink-0 items-center justify-center">
           <Link
             to={ROUTES.HOME}
             aria-label="Bongoboti dashboard"
@@ -366,7 +388,7 @@ const DashboardMenu = ({
         <nav
           ref={navRef}
           aria-label="Main"
-          className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col items-center gap-0.5 overflow-y-auto py-2"
+          className="relative flex min-h-0 flex-1 [scrollbar-width:none] flex-col items-center gap-0.5 overflow-y-auto py-2"
         >
           <button
             type="button"
@@ -379,7 +401,7 @@ const DashboardMenu = ({
           {groupedSections.map((section) => (
             <div
               key={section.key}
-              className="flex flex-col gap-0.5 border-t border-white/10 pt-1.5 pb-1"
+              className="flex flex-col gap-1 border-t border-white/10 py-1.5"
             >
               {section.items.map(renderRailItem)}
             </div>
@@ -403,15 +425,16 @@ const DashboardMenu = ({
   }
 
   return (
-    <div className="flex h-full w-full flex-col">
-      <div className="flex h-(--header-h) shrink-0 items-center justify-between pr-2 pl-5">
+    <div className="relative flex h-full w-full flex-col overflow-hidden">
+      <SidebarMotif />
+      <div className="relative flex h-(--header-h) shrink-0 items-center justify-between pr-2 pl-5">
         <Link to={ROUTES.HOME} className="rounded focus-visible:outline-white">
           <img
             src={logo}
             alt="Bongoboti"
-            width={106}
-            height={30}
-            className="h-[30px] w-[106px]"
+            width={120}
+            height={34}
+            className="h-[34px] w-[120px]"
           />
         </Link>
         {onClose ? (
@@ -427,10 +450,10 @@ const DashboardMenu = ({
         ) : null}
       </div>
 
-      <div className="relative mx-3 mt-1 mb-2 shrink-0">
+      <div className="relative mx-3 mt-2 shrink-0">
         <FiSearch
           aria-hidden
-          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-white/65"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white/65"
         />
         <input
           ref={searchInputRef}
@@ -449,7 +472,7 @@ const DashboardMenu = ({
           }}
           placeholder="Search menu"
           aria-label="Search menu"
-          className="h-[34px] w-full rounded-md bg-white/10 pr-8 pl-9 text-base text-white outline-none placeholder:text-white/65 hover:bg-white/15 focus:bg-white/15 focus:ring-1 focus:ring-white/60 md:text-[13px]"
+          className="h-10 w-full rounded-xl bg-brand-900/35 pr-9 pl-10 text-base text-white ring-1 ring-white/12 transition-colors duration-150 outline-none ring-inset placeholder:text-white/65 hover:ring-white/25 focus:bg-brand-900/55 focus:ring-white/50 md:text-[13px]"
         />
         {search ? (
           <button
@@ -459,14 +482,14 @@ const DashboardMenu = ({
               searchInputRef.current?.focus();
             }}
             aria-label="Clear search"
-            className="absolute top-1/2 right-1 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-white/70 hover:text-white focus-visible:outline-white"
+            className="absolute top-1/2 right-2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-white/70 hover:text-white focus-visible:outline-white"
           >
             <FiX aria-hidden className="size-3.5" />
           </button>
         ) : (
           <kbd
             aria-hidden
-            className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 font-sans text-xs text-white/65 md:block"
+            className="pointer-events-none absolute top-1/2 right-3.5 hidden -translate-y-1/2 font-sans text-xs text-white/65 md:block"
           >
             /
           </kbd>
@@ -476,7 +499,11 @@ const DashboardMenu = ({
       <nav
         ref={navRef}
         aria-label="Main"
-        className="min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-color:rgb(255_255_255/0.2)_transparent] overflow-x-hidden overflow-y-auto px-3 pb-4"
+        className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto mask-t-from-[calc(100%-8px)] mask-b-from-[calc(100%-24px)] pt-2 pb-6 ${
+          onClose
+            ? "[scrollbar-width:none] px-3"
+            : "[scrollbar-width:thin] [scrollbar-color:transparent_transparent] [scrollbar-gutter:stable_both-edges] px-1 hover:[scrollbar-color:rgb(255_255_255/0.25)_transparent]"
+        }`}
       >
         {groupedSections.length === 0 ? (
           <p className="px-2.5 py-6 text-[13px] text-white/70">
@@ -484,11 +511,11 @@ const DashboardMenu = ({
           </p>
         ) : (
           groupedSections.map((section) => (
-            <div key={section.key} className="mt-3 first:mt-1">
-              <p className="mb-0.5 px-2.5 text-xs leading-6 text-white/60">
+            <div key={section.key} className="mt-4 first:mt-1">
+              <p className="mb-1 px-3 text-xs leading-5 font-medium text-white/60">
                 {section.label}
               </p>
-              <div className="flex flex-col gap-px">
+              <div className="flex flex-col gap-0.5">
                 {section.items.map(renderItem)}
               </div>
             </div>

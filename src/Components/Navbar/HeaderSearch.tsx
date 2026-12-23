@@ -1,20 +1,29 @@
 import { ROUTES } from "@/Routes";
-import { FormEvent, useEffect, useRef, useState } from "react";
-import { FiChevronDown, FiSearch, FiX } from "react-icons/fi";
+import { FormEvent, RefObject, useEffect, useRef, useState } from "react";
+import { FiSearch, FiX } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 
 export type SearchScope = "products" | "orders";
 
 const PLACEHOLDER: Record<SearchScope, string> = {
-  products: "Search by product name",
-  orders: "Search by phone number",
+  products: "Product name",
+  orders: "Phone number",
 };
+
+const SCOPES: { value: SearchScope; label: string }[] = [
+  { value: "products", label: "Products" },
+  { value: "orders", label: "Orders" },
+];
+
+const SHORTCUT = /mac/i.test(navigator.userAgent) ? "⌘ K" : "Ctrl K";
 
 interface Props {
   defaultScope: SearchScope;
   /** Focus on mount: used by the overlay shown on narrower screens. */
   autoFocus?: boolean;
   onClose?: () => void;
+  /** Lets the header focus this field from the keyboard shortcut. */
+  fieldRef?: RefObject<HTMLInputElement | null>;
   className?: string;
 }
 
@@ -23,17 +32,19 @@ const HeaderSearch = ({
   defaultScope,
   autoFocus = false,
   onClose,
+  fieldRef,
   className = "",
 }: Props) => {
   const navigate = useNavigate();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const ownRef = useRef<HTMLInputElement>(null);
+  const inputRef = fieldRef ?? ownRef;
   const [pickedScope, setPickedScope] = useState<SearchScope>();
   const [text, setText] = useState("");
   const scope = pickedScope ?? defaultScope;
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
-  }, [autoFocus]);
+  }, [autoFocus, inputRef]);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -54,26 +65,16 @@ const HeaderSearch = ({
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose?.();
       }}
-      className={`flex h-9 min-w-0 items-center rounded-md border border-gray-300 bg-white transition-colors duration-150 focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600 ${className}`}
+      className={`flex h-10 min-w-0 items-center rounded-xl bg-brand-900/35 text-white ring-1 ring-white/12 transition-colors duration-150 ring-inset focus-within:bg-brand-900/55 focus-within:ring-white/50 hover:ring-white/25 ${className}`}
     >
-      <div className="relative h-full shrink-0 border-r border-line">
-        <select
-          value={scope}
-          onChange={(event) => {
-            setPickedScope(event.target.value as SearchScope);
-            inputRef.current?.focus();
-          }}
-          aria-label="Search in"
-          className="h-full cursor-pointer appearance-none rounded-l-md bg-transparent pr-7 pl-3 text-base text-gray-700 outline-none hover:bg-gray-50 focus-visible:bg-gray-100 md:text-sm"
-        >
-          <option value="products">Products</option>
-          <option value="orders">Orders</option>
-        </select>
-        <FiChevronDown
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-gray-400"
-        />
-      </div>
+      <button
+        type="submit"
+        aria-label="Search"
+        title="Search"
+        className="inline-flex h-full w-10 shrink-0 items-center justify-center rounded-l-xl text-white/70 hover:text-white focus-visible:-outline-offset-2"
+      >
+        <FiSearch aria-hidden className="size-4" />
+      </button>
       <input
         ref={inputRef}
         type="text"
@@ -82,24 +83,48 @@ const HeaderSearch = ({
         value={text}
         onChange={(event) => setText(event.target.value)}
         placeholder={PLACEHOLDER[scope]}
-        aria-label={PLACEHOLDER[scope]}
-        className="h-full min-w-0 flex-1 bg-transparent px-3 text-base text-gray-900 outline-none placeholder:text-gray-500 md:text-sm"
+        aria-label={`Search by ${PLACEHOLDER[scope].toLowerCase()}`}
+        className="h-full min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-white/65 md:text-[13px]"
       />
-      <button
-        type="submit"
-        aria-label="Search"
-        title="Search"
-        className="inline-flex h-full w-9 shrink-0 items-center justify-center text-gray-500 hover:text-brand-600 focus-visible:-outline-offset-2"
+      {fieldRef && !text ? (
+        <kbd
+          aria-hidden
+          className="mx-2 hidden shrink-0 font-sans text-xs text-white/55 2xl:block"
+        >
+          {SHORTCUT}
+        </kbd>
+      ) : null}
+      <div
+        role="group"
+        aria-label="Search in"
+        className="mr-1 flex h-8 shrink-0 items-center rounded-lg bg-white/8 p-0.5"
       >
-        <FiSearch aria-hidden className="size-4" />
-      </button>
+        {SCOPES.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={scope === option.value}
+            onClick={() => {
+              setPickedScope(option.value);
+              inputRef.current?.focus();
+            }}
+            className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors duration-150 ${
+              scope === option.value
+                ? "bg-white text-brand-700"
+                : "text-white/75 hover:text-white"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
       {onClose ? (
         <button
           type="button"
           onClick={onClose}
           aria-label="Close search"
           title="Close search"
-          className="inline-flex h-full w-9 shrink-0 items-center justify-center rounded-r-md border-l border-line text-gray-500 hover:bg-gray-50 hover:text-gray-900 focus-visible:-outline-offset-2"
+          className="inline-flex h-full w-9 shrink-0 items-center justify-center rounded-r-xl border-l border-white/15 text-white/80 hover:bg-white/10 hover:text-white focus-visible:-outline-offset-2"
         >
           <FiX aria-hidden className="size-4" />
         </button>

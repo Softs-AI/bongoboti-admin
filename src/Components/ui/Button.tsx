@@ -42,7 +42,8 @@ export const Button = ({
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** Required: becomes the accessible name and the tooltip. */
   label: string;
-  tone?: "neutral" | "danger";
+  /** `inverse` sits on the brand-coloured header. */
+  tone?: "neutral" | "danger" | "inverse";
   size?: ButtonSize;
 }
 
@@ -59,12 +60,14 @@ export const IconButton = ({
     type={type}
     aria-label={label}
     title={label}
-    className={`inline-flex shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
+    className={`inline-flex shrink-0 items-center justify-center rounded-md transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
       size === "sm" ? "size-8" : "size-9"
     } ${
       tone === "danger"
-        ? "hover:bg-red-50 hover:text-red-700"
-        : "hover:bg-gray-100 hover:text-gray-900"
+        ? "text-gray-500 hover:bg-red-50 hover:text-red-700"
+        : tone === "inverse"
+          ? "text-white/80 hover:bg-white/10 hover:text-white"
+          : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
     } ${className}`}
     {...rest}
   >
