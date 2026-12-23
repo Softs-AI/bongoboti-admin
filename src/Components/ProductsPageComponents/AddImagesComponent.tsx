@@ -1,147 +1,96 @@
-import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
+import { BASE_URL_ADMIN } from "@/environment/environment";
 import axios from "axios";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { FiUploadCloud, FiX } from "react-icons/fi";
+import { FiX } from "react-icons/fi";
+import { FileField, IconButton, Thumb } from "../ui";
 import { deleteModal } from "../utils/commonModal";
 
 interface Props {
   images: string[];
   updateImages: (images: string[]) => void;
   folderName: string;
+  /** Lets the form wait, so it can't be saved before the images are attached. */
+  onUploadingChange?: (isUploading: boolean) => void;
 }
 
-const AddImagesComponent = ({ images, updateImages, folderName }: Props) => {
+const uploadImage = async (file: File, folderName: string) => {
+  const { data } = await axios.post(`${BASE_URL_ADMIN}/aws/upload-others`, {
+    folderName,
+    filename: file.name,
+    extension: file.name.split(".").pop(),
+    contentType: file.type,
+  });
+  await fetch(data.signed_url, {
+    method: "PUT",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+  return data.key as string;
+};
+
+const AddImagesComponent = ({
+  images,
+  updateImages,
+  folderName,
+  onUploadingChange,
+}: Props) => {
   const [isUploading, setIsUploading] = useState(false);
-  const [dragActive, setDragActive] = useState(false);
 
-  const handleUploadFilesOnAws = async (file: File) => {
-    if (!file) return;
-
-    setIsUploading(true);
-    try {
-      const data = {
-        folderName: folderName ?? "reviewImages",
-        filename: file.name,
-        extension: file.name.split(".").pop(),
-        contentType: file.type,
-      };
-
-      const res = await axios.post(`${BASE_URL_ADMIN}/aws/upload-others`, data);
-
-      await fetch(res.data.signed_url, {
-        method: "PUT",
-        headers: {
-          "Content-Type": file.type,
-        },
-        body: file,
-      });
-
-      updateImages(images?.length ? [...images, res.data.key] : [res.data.key]);
-    } catch (error) {
-      toast.error("Error on file upload");
-    } finally {
-      setIsUploading(false);
-    }
+  const setUploading = (value: boolean) => {
+    setIsUploading(value);
+    onUploadingChange?.(value);
   };
 
-  const handleDeleteImage = async (key: string) => {
+  const handleUpload = async (files: File[]) => {
+    setUploading(true);
+    // One after the other, each added to the last list, so none is lost.
+    let next = images ?? [];
+    for (const file of files) {
+      try {
+        next = [...next, await uploadImage(file, folderName)];
+        updateImages(next);
+      } catch {
+        toast.error(`${file.name} could not be uploaded`);
+      }
+    }
+    setUploading(false);
+  };
+
+  const handleDelete = async (key: string) => {
     try {
       await axios.post(`${BASE_URL_ADMIN}/aws/delete`, { key });
-
-      const filtered = images.filter((img) => img !== key);
-      updateImages(filtered);
-
-      toast.success("Image deleted successfully");
-    } catch (error) {
-      toast.error("Error on image delete");
+      updateImages(images.filter((image) => image !== key));
+      toast.success("Image deleted");
+    } catch {
+      toast.error("The image could not be deleted");
     }
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setDragActive(false);
-
-    if (e.dataTransfer.files?.length) {
-      Array.from(e.dataTransfer.files).forEach((file) =>
-        handleUploadFilesOnAws(file),
-      );
-    }
-  };
-
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setDragActive(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setDragActive(false);
   };
 
   return (
-    <div className="flex flex-wrap gap-3">
-      {/* Blocks the form so it can't be saved before the image is attached. */}
-      {isUploading ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50">
-          <p
-            role="status"
-            className="rounded-2xl bg-white px-6 py-4 text-sm font-medium text-gray-900 shadow-dialog"
-          >
-            Uploading image...
-          </p>
-        </div>
-      ) : null}
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3">
       {images?.map((image, index) => (
-        <div key={image} className="relative size-28">
-          <img
-            src={`${AWS_IMAGE_URL}/${image}`}
-            alt={`Uploaded image ${index + 1}`}
-            className="size-full rounded-md border border-line bg-gray-50 object-cover"
-          />
-          <button
-            type="button"
-            aria-label={`Delete image ${index + 1}`}
-            onClick={() =>
-              deleteModal("Review Image", () => handleDeleteImage(image))
-            }
-            className="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-md border border-line bg-white text-gray-600 hover:text-red-700"
+        <div key={image} className="relative">
+          <Thumb src={image} className="aspect-square w-full" />
+          <IconButton
+            label={`Delete image ${index + 1}`}
+            tone="danger"
+            size="sm"
+            disabled={isUploading}
+            onClick={() => deleteModal("Image", () => handleDelete(image))}
+            className="absolute top-1.5 right-1.5 border border-line bg-surface"
           >
             <FiX aria-hidden className="size-4" />
-          </button>
+          </IconButton>
         </div>
       ))}
-
-      {/* Upload box */}
-      <div
-        onDrop={handleDrop}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        className={`size-28 rounded-md border border-dashed transition-colors focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/15 ${
-          dragActive
-            ? "border-brand-600 bg-brand-50"
-            : "border-gray-300 hover:border-gray-400"
-        }`}
-      >
-        <label className="flex size-full cursor-pointer flex-col items-center justify-center gap-1.5 px-2 text-center text-xs text-gray-500">
-          <input
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            multiple
-            disabled={isUploading}
-            onChange={(e) => {
-              if (e.target.files?.length) {
-                Array.from(e.target.files).forEach((file) =>
-                  handleUploadFilesOnAws(file),
-                );
-              }
-            }}
-          />
-          <FiUploadCloud aria-hidden className="size-5 text-gray-400" />
-          Drop images or browse
-        </label>
-      </div>
+      <FileField
+        aria-label="Gallery images"
+        onFiles={handleUpload}
+        loading={isUploading}
+        previewClass="aspect-square"
+        prompt="Add images"
+      />
     </div>
   );
 };

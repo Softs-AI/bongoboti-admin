@@ -1,10 +1,9 @@
+import { Button, Dialog, TextField } from "@/Components/ui";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { adminAddOrderTrackingApi } from "@/services/adminOrdersServices";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
-import AdminFormModal, { FormActions, FormField } from "./AdminFormModal";
-import { getFieldClass } from "./formFieldStyles";
 
 interface Props {
   handleClose: () => void;
@@ -13,76 +12,63 @@ interface Props {
 
 const AdminAddOrderTrackingIdModal = ({ handleClose, orderDetails }: Props) => {
   const queryClient = useQueryClient();
-  const [trackingId, setTrackingId] = useState<string>("");
+  const [trackingId, setTrackingId] = useState(orderDetails?.courierTracking);
   const { api: updateOrderTrackingApi } = adminAddOrderTrackingApi();
 
-  const { mutateAsync: updateOrderTrackingMutateAsync, isLoading } = useMutation(
-    updateOrderTrackingApi,
-    {
+  const { mutateAsync: updateOrderTrackingMutateAsync, isLoading } =
+    useMutation(updateOrderTrackingApi, {
       onSuccess: () => {
         queryClient.invalidateQueries(["adminGetOrdersDetailsApi"]);
         handleClose();
       },
-    }
-  );
+    });
 
   const handleUpdateOrderTrackingId = () => {
-    const data = {
-      orderId: orderDetails?.orderId,
-      trackingId: trackingId,
-      userId: orderDetails?.userId?._id,
-    };
     toast.promise(
-      updateOrderTrackingMutateAsync(data),
+      updateOrderTrackingMutateAsync({
+        orderId: orderDetails?.orderId,
+        trackingId,
+        userId: orderDetails?.userId?._id,
+      }),
       {
-        success: "Tracking Id updated Successful",
-        error: "Error updating tracking Id",
-        loading: "Updating order tracking id",
+        success: "Tracking ID updated",
+        error: "The tracking ID could not be updated",
+        loading: "Updating tracking ID",
       },
-      {
-        id: "update-order-tracking",
-      }
+      { id: "update-order-tracking" },
     );
   };
 
-  useEffect(() => {
-    if (orderDetails) {
-      setTrackingId(orderDetails?.courierTracking);
-    }
-  }, [orderDetails]);
-
-  const handleCancel = () => {
-    handleClose();
-    setTrackingId("");
-  };
-
   return (
-    <AdminFormModal
+    <Dialog
+      open
+      dismissible={false}
+      onClose={handleClose}
+      size="sm"
       title="Tracking ID"
-      subtitle={
+      description={
         orderDetails?.orderId ? `Order ${orderDetails.orderId}` : undefined
       }
-      maxWidth="max-w-md"
-      onClose={handleCancel}
       footer={
-        <FormActions
-          onCancel={handleCancel}
-          onSave={handleUpdateOrderTrackingId}
-          isSaving={isLoading}
-          saveLabel="Save tracking ID"
-        />
+        <>
+          <Button onClick={handleClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            loading={isLoading}
+            onClick={handleUpdateOrderTrackingId}
+          >
+            Save tracking ID
+          </Button>
+        </>
       }
     >
-      <FormField label="Courier tracking ID">
-        <input
-          autoFocus
-          type="text"
-          className={getFieldClass(false, "px-3")}
-          onChange={(e) => setTrackingId(e.target.value)}
-          value={trackingId}
-        />
-      </FormField>
-    </AdminFormModal>
+      <TextField
+        label="Courier tracking ID"
+        autoFocus
+        value={trackingId ?? ""}
+        onChange={(event) => setTrackingId(event.target.value)}
+      />
+    </Dialog>
   );
 };
 

@@ -1,5 +1,6 @@
+import { RankedBars } from "@/Components/ui/charts";
 import { CategoryWiseOrderSummeryResponseType } from "@/Types/dashboardTypes";
-import ShareBars from "../Graphs/ShareBars";
+import { toShares } from "./shares";
 
 interface Props {
   data?: CategoryWiseOrderSummeryResponseType["result"];
@@ -7,21 +8,30 @@ interface Props {
 
 /** Status and source shares of the orders behind a report. */
 const SalesSummaryGraphPieOnly = ({ data }: Props) => (
-  <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-3">
-    <ShareBars
+  <div className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-3">
+    <RankedBars
       title="Order status"
-      labels={(data?.status ?? []).map((entry) => entry.status)}
-      series={(data?.status ?? []).map((entry) => entry.totalCount)}
+      items={toShares(
+        data?.status,
+        (entry) => entry.status,
+        (entry) => entry.totalCount,
+      )}
     />
-    <ShareBars
+    <RankedBars
       title="Created from"
-      labels={(data?.sources ?? []).map((entry) => entry.source)}
-      series={(data?.sources ?? []).map((entry) => entry.totalCount)}
+      items={toShares(
+        data?.sources,
+        (entry) => entry.source,
+        (entry) => entry.totalCount,
+      )}
     />
-    <ShareBars
+    <RankedBars
       title="Customer source"
-      labels={(data?.customerSources ?? []).map((entry) => entry.source)}
-      series={(data?.customerSources ?? []).map((entry) => entry.totalCount)}
+      items={toShares(
+        data?.customerSources,
+        (entry) => entry.source,
+        (entry) => entry.totalCount,
+      )}
     />
   </div>
 );

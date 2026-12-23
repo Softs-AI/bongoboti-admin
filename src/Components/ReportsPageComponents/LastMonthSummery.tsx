@@ -1,4 +1,4 @@
-import { ErrorState } from "@/Components/ui";
+import { ErrorState, Panel, SelectField } from "@/Components/ui";
 import { getThirtyDaysOrderSummeryApi } from "@/services/dashboardServices";
 import { SevenAndThirtyDaysResult } from "@/Types/dashboardTypes";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +11,6 @@ import {
 } from "../ReusableComponents/ReportsUI/reportFormatters";
 import ReportSectionHeader from "../ReusableComponents/ReportsUI/ReportSectionHeader";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
-import { reportControlClass } from "../ReusableComponents/ReportsUI/reportStyles";
 import { Months } from "../utils/filterOptionData";
 import PeriodReportBody from "./PeriodReportBody";
 
@@ -73,48 +72,44 @@ const LastMonthSummery = () => {
     Months.find((month) => month.value === selectedMonth)?.label ?? "";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <ReportSectionHeader
         title={`${monthLabel} ${selectedYear}`}
         actions={
           <>
-            <select
+            <SelectField
               aria-label="Month"
-              value={selectedMonth}
+              className="w-36"
+              value={String(selectedMonth)}
               onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
-              className={reportControlClass}
-            >
-              {Months.map((month) => (
-                <option key={month.value} value={month.value}>
-                  {month.label}
-                </option>
-              ))}
-            </select>
-            <select
+              options={Months.map(({ value, label }) => ({
+                value: String(value),
+                label,
+              }))}
+            />
+            <SelectField
               aria-label="Year"
-              value={selectedYear}
+              className="w-24"
+              value={String(selectedYear)}
               onChange={(e) => setSelectedYear(parseInt(e.target.value))}
-              className={reportControlClass}
-            >
-              {availableYears().map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
+              options={availableYears().map((year) => ({
+                value: String(year),
+                label: String(year),
+              }))}
+            />
           </>
         }
       />
 
       {isLoading ? (
-        <ReportSkeleton />
+        <ReportSkeleton figures={5} />
       ) : isError ? (
-        <div className="rounded-lg border border-line bg-surface">
+        <Panel flush>
           <ErrorState
             message="This month could not be loaded."
             onRetry={() => refetch()}
           />
-        </div>
+        </Panel>
       ) : !report.length ? (
         <ReportEmptyState
           title="No data for this month"

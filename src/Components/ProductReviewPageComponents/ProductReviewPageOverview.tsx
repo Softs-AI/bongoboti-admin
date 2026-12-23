@@ -1,42 +1,87 @@
-"use client";
+import { useMediaQuery } from "@/Layouts/useMediaQuery";
 import { ROUTES } from "@/Routes";
 import {
   adminApproveReviewApi,
   adminDeleteReviewApi,
+  SingleReview,
   getAdminProductReviewsListApi,
 } from "@/services/reviewServices";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
-import { FiCheck, FiExternalLink, FiStar } from "react-icons/fi";
-import {
-  AdminColumn,
-  AdminDataTable,
-  DateCell,
-  RowActions,
-} from "@/Components/ReusableComponents/AdminListPage";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { FiCheck, FiExternalLink, FiStar, FiTrash2 } from "react-icons/fi";
+import { useLocation, useNavigate } from "react-router-dom";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
+import RowActionMenu from "../ReusableComponents/RowActionMenu/RowActionMenu";
 import {
-  AdminListFooter,
-  adminListPageClass,
-} from "../ReusableComponents/AdminTable/AdminTable";
-import { Badge, EmptyState, IconButton, PageHeader, Tabs } from "../ui";
+  Badge,
+  Button,
+  Column,
+  DataTable,
+  EmptyState,
+  PageHeader,
+  Tabs,
+  formatDay,
+} from "../ui";
 import { confirmationModal, deleteModal } from "../utils/commonModal";
 import { CLIENT_SIDE_URL } from "@/environment/environment";
 
+const PAGE_SIZE = 20;
+
+
+const ReviewImage = ({ review }: { review: SingleReview }) => (
+  <ImageViewer
+    imageUrl={review.reviewImage}
+    alt={`the review by ${review.reviewerName}`}
+  />
+);
+
+const ReviewText = ({ review }: { review: SingleReview }) => (
+    <div className="max-w-xl">
+      <p className="flex items-center gap-2">
+        <span className="truncate font-medium text-gray-900">
+          {review.reviewerName}
+        </span>
+        <span
+          className="inline-flex items-center gap-1 text-xs text-gray-700 tabular-nums"
+          title={`${review.rating} out of 5`}
+        >
+          <FiStar
+            aria-hidden
+            className="size-3 fill-amber-500 stroke-amber-500"
+          />
+          {review.rating}
+        </span>
+      </p>
+      <p
+        className="mt-0.5 line-clamp-3 break-words"
+        title={review.reviewMessage}
+      >
+        {review.reviewMessage}
+      </p>
+    </div>
+);
+
+const ReviewStatus = ({ review }: { review: SingleReview }) => (
+  <Badge tone={review.isApproved ? "success" : "warning"} dot>
+    {review.isApproved ? "Approved" : "Pending"}
+  </Badge>
+);
+
 const ProductReviewPageOverview = () => {
   const navigate = useNavigate();
+  const isCompact = useMediaQuery("(max-width: 63.99rem)");
   const searchParams = new URLSearchParams(useLocation().search);
   const status = searchParams.get("status") ?? "";
-  const page = searchParams.get("page") ?? 1;
+  const page = Number(searchParams.get("page")) || 1;
   const { api, getKey } = getAdminProductReviewsListApi({
-    page: page ? Number(page) : 1,
+    page,
     isApproved: status ? status : "",
   });
   const {
     data: products,
     isLoading,
     isError,
+    isFetching,
     refetch,
   } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
@@ -56,13 +101,13 @@ const ProductReviewPageOverview = () => {
       id: reviewId,
       isApproved: true,
     };
-    confirmationModal("Are You Sure you want to approve review", "Verify", () =>
+    confirmationModal("Approve this review?", "Verify", () =>
       toast.promise(
         verifyReviewMutedAsync(data),
         {
-          success: "Review verified Successful",
-          error: "Error verify review",
-          loading: "Verifying review",
+          success: "Review approved",
+          error: "The review could not be approved",
+          loading: "Approving review",
         },
         {
           id: "update-order-review",
@@ -88,9 +133,9 @@ const ProductReviewPageOverview = () => {
       toast.promise(
         removeProductFromListMutateAsync(reviewId),
         {
-          success: "Review removed  Successful",
-          error: "Error removing Review ",
-          loading: "Removing Review ",
+          success: "Review deleted",
+          error: "The review could not be deleted",
+          loading: "Deleting review",
         },
         {
           id: "remove-from-review",
@@ -108,105 +153,127 @@ const ProductReviewPageOverview = () => {
     );
   };
 
-  const reviews = products?.reviews ?? [];
+  const actionColumn: Column<SingleReview> = {
+      key: "actions",
+      header: "",
+      align: "right",
+      sticky: "right",
+      cell: (review) => (
+        <div className="flex items-center justify-end gap-1">
+          {review.isApproved ? null : (
+            <Button
+              size="sm"
+              className="max-sm:hidden"
+              icon={<FiCheck aria-hidden />}
+              onClick={() => handleApproval(review._id)}
+            >
+              Approve
+            </Button>
+          )}
+          <RowActionMenu
+            label="Review actions"
+            groups={[
+              [
+                {
+                  key: "approve",
+                  label: "Approve review",
+                  icon: <FiCheck />,
+                  hidden: review.isApproved,
+                  onClick: () => handleApproval(review._id),
+                },
+                {
+                  key: "view",
+                  label: "View on site",
+                  icon: <FiExternalLink />,
+                  to: `${CLIENT_SIDE_URL}/reviews/${review.slug}`,
+                  newTab: true,
+                  hidden: !review.isApproved,
+                },
+                {
+                  key: "delete",
+                  label: "Delete review",
+                  icon: <FiTrash2 />,
+                  danger: true,
+                  hidden: review.isApproved,
+                  onClick: () => handleDelete(review._id),
+                },
+              ],
+            ]}
+          />
+        </div>
+      ),
+    };
 
-  const columns: AdminColumn<(typeof reviews)[number]>[] = [
+  const phoneColumns: Column<SingleReview>[] = [
+    {
+      key: "review",
+      header: "Review",
+      // Takes the row's width and wraps inside it.
+      className: "w-full max-w-0",
+      cell: (review) => (
+        <div className="flex items-start gap-3 py-1">
+          <ReviewImage review={review} />
+          <div className="min-w-0 flex-1">
+            <ReviewText review={review} />
+            <p className="mt-1 truncate text-xs text-gray-500">
+              {review.productId?.name ?? "Deleted product"}
+            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+              <ReviewStatus review={review} />
+              {formatDay(review.createdAt)}
+            </div>
+          </div>
+        </div>
+      ),
+    },
+    actionColumn,
+  ];
+
+  const wideColumns: Column<SingleReview>[] = [
     {
       key: "product",
-      label: "Product",
-      width: "w-64",
-      render: (review) => (
+      header: "Product",
+      width: 240,
+      cell: (review) => (
         <div className="flex items-center gap-3">
-          <ImageViewer
-            imageUrl={review.reviewImage}
-            alt={`the review by ${review.reviewerName}`}
-          />
-          <span className="font-medium text-gray-900">
-            {review.productId?.name}
+          <ReviewImage review={review} />
+          <span
+            title={review.productId?.name}
+            className="line-clamp-2 font-medium text-gray-900"
+          >
+            {review.productId?.name ?? "Deleted product"}
           </span>
         </div>
       ),
     },
     {
       key: "review",
-      label: "Review",
-      render: (review) => (
-        <div className="max-w-xl">
-          <p className="flex items-center gap-2">
-            <span className="font-medium text-gray-900">
-              {review.reviewerName}
-            </span>
-            <span
-              className="inline-flex items-center gap-1 text-xs text-gray-700 tabular-nums"
-              title={`${review.rating} out of 5`}
-            >
-              <FiStar
-                aria-hidden
-                className="size-3 fill-amber-500 stroke-amber-500"
-              />
-              {review.rating}
-            </span>
-          </p>
-          <p
-            className="mt-0.5 line-clamp-3 text-gray-700"
-            title={review.reviewMessage}
-          >
-            {review.reviewMessage}
-          </p>
+      header: "Review",
+      cell: (review) => (
+        <div className="min-w-56 py-1">
+          <ReviewText review={review} />
         </div>
       ),
     },
     {
       key: "date",
-      label: "Date",
-      width: "w-32",
-      render: (review) => DateCell(review.createdAt),
-    },
-    {
-      key: "status",
-      label: "Status",
-      width: "w-28",
-      render: (review) => (
-        <Badge tone={review.isApproved ? "success" : "warning"} dot>
-          {review.isApproved ? "Approved" : "Pending"}
-        </Badge>
+      header: "Date",
+      cell: (review) => (
+        <span className="whitespace-nowrap tabular-nums">
+          {formatDay(review.createdAt)}
+        </span>
       ),
     },
     {
-      key: "actions",
-      label: "Actions",
-      width: "w-24",
-      align: "right",
-      render: (review) =>
-        review.isApproved ? (
-          <Link
-            to={`${CLIENT_SIDE_URL}/reviews/${review.slug}`}
-            title="View on site"
-            aria-label="View review on site"
-            className="ml-auto flex size-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-            target="_blank"
-          >
-            <FiExternalLink aria-hidden className="size-4" />
-          </Link>
-        ) : (
-          <RowActions
-            extra={
-              <IconButton
-                label="Approve review"
-                onClick={() => handleApproval(review._id)}
-              >
-                <FiCheck className="size-4" />
-              </IconButton>
-            }
-            onDelete={() => handleDelete(review._id)}
-            deleteTitle="Delete review"
-          />
-        ),
+      key: "status",
+      header: "Status",
+      cell: (review) => <ReviewStatus review={review} />,
     },
+    actionColumn,
   ];
 
   return (
-    <div className={`${adminListPageClass} max-lg:h-auto`}>
+    <div className="flex h-full min-h-0 flex-col max-sm:h-auto">
       <PageHeader title="Reviews" count={products?.totalCount} />
 
       <Tabs
@@ -221,38 +288,34 @@ const ProductReviewPageOverview = () => {
         onChange={(value: string) => handleFilter(value, "status")}
       />
 
-      <AdminDataTable
-        columns={columns}
-        rows={reviews}
+      <DataTable
+        fill
+        label="Reviews"
+        rows={products?.reviews ?? []}
         rowKey={(review) => review._id}
-        minWidth="min-w-[820px]"
-        isLoading={isLoading}
-        isError={isError}
+        columns={isCompact ? phoneColumns : wideColumns}
+        minWidth={isCompact ? undefined : 780}
+        loading={isLoading}
+        fetching={isFetching}
+        error={isError ? "Reviews could not be loaded." : undefined}
         onRetry={() => refetch()}
         empty={
-          <div className="rounded-lg border border-line bg-surface">
-            <EmptyState
-              icon={<FiStar />}
-              title="No reviews found"
-              message={
-                status
-                  ? `There are no ${status} reviews right now.`
-                  : "Customer reviews appear here once they are submitted."
-              }
-            />
-          </div>
+          <EmptyState
+            icon={<FiStar />}
+            title="No reviews found"
+            message={
+              status
+                ? `There are no ${status} reviews right now.`
+                : "Customer reviews appear here once they are submitted."
+            }
+          />
         }
-      />
-
-      <AdminListFooter
-        totalCount={products?.totalCount ?? 0}
-        page={Number(page)}
-        pageSize={20}
-        totalPages={
-          products?.totalCount ? Math.ceil(products?.totalCount / 20) : 1
-        }
-        onPageChange={(value: number) => handleFilter(value.toString(), "page")}
-        emptyLabel="No reviews"
+        pagination={{
+          page,
+          pageSize: PAGE_SIZE,
+          total: products?.totalCount ?? 0,
+          onPageChange: (value) => handleFilter(String(value), "page"),
+        }}
       />
     </div>
   );

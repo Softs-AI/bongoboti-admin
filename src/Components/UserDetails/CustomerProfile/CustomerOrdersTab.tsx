@@ -1,34 +1,182 @@
 import {
-  AdminTable,
-  AdminTableWrap,
-  adminRowClass,
-  adminTd,
-  adminTdRight,
-  adminTh,
-  adminThRight,
-} from "@/Components/ReusableComponents/AdminTable/AdminTable";
-import { SearchField } from "@/Components/ReusableComponents/FilterControls/FilterControls";
-import StatusViewer from "@/Components/ReusableComponents/StatusViewer";
-import { Badge, IconButton, Panel, Segmented } from "@/Components/ui";
+  Badge,
+  CellFigure,
+  Column,
+  DataTable,
+  DescriptionList,
+  EmptyState,
+  FilterBar,
+  Panel,
+  Segmented,
+  StatusBadge,
+  Thumb,
+  formatTaka,
+} from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import { CustomerOrderRow } from "@/services/adminCustomerProfileServices";
-import { Fragment, useMemo, useState } from "react";
-import { FiChevronDown } from "react-icons/fi";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Empty, Thumb } from "./CustomerProfileParts";
-import { formatDateTime, OrderBucket, orderBucket, taka } from "./customerProfileUtils";
+import { Empty } from "./CustomerProfileParts";
+import {
+  formatDateTime,
+  imageUrl,
+  OrderBucket,
+  orderBucket,
+} from "./customerProfileUtils";
 
 const BUCKETS: { key: OrderBucket; label: string }[] = [
   { key: "all", label: "All" },
   { key: "open", label: "In progress" },
   { key: "delivered", label: "Delivered" },
-  { key: "lost", label: "Cancelled / failed" },
+  { key: "lost", label: "Cancelled or failed" },
 ];
+
+const columns: Column<CustomerOrderRow>[] = [
+  {
+    key: "order",
+    header: "Order",
+    cell: (order) => (
+      <>
+        <Link
+          to={ROUTES.ORDERS.VIEW(order.orderId)}
+          target="_blank"
+          className="rounded-sm font-medium whitespace-nowrap text-gray-900 underline-offset-2 hover:text-brand-600 hover:underline"
+        >
+          {order.orderId}
+        </Link>
+        <p className="text-xs whitespace-nowrap text-gray-500">
+          {formatDateTime(order.createdAt)}
+        </p>
+        {order.isPreOrder ? <Badge tone="warning">Pre-order</Badge> : null}
+      </>
+    ),
+  },
+  {
+    key: "items",
+    header: "Items",
+    cell: ({ items }) => {
+      const quantity = items.reduce(
+        (sum, item) => sum + (Number(item.quantity) || 0),
+        0,
+      );
+      return (
+        <div className="flex items-center gap-2.5">
+          <Thumb src={imageUrl(items[0]?.image)} title={items[0]?.name} />
+          <div className="min-w-0">
+            <p className="max-w-70 truncate text-gray-900">
+              {items[0]?.name ?? "–"}
+            </p>
+            <p className="text-xs text-gray-500">
+              {quantity} item{quantity === 1 ? "" : "s"}
+              {items.length > 1 ? `, ${items.length} products` : ""}
+            </p>
+          </div>
+        </div>
+      );
+    },
+  },
+  {
+    key: "total",
+    header: "Total",
+    align: "right",
+    cell: (order) => (
+      <CellFigure
+        strong
+        value={formatTaka(order.totalAmount)}
+        meta={order.discount > 0 ? `${formatTaka(order.discount)} off` : undefined}
+      />
+    ),
+  },
+  {
+    key: "paid",
+    header: "Paid",
+    align: "right",
+    cell: (order) => (
+      <CellFigure
+        value={formatTaka(order.paidAmount)}
+        meta={
+          <span className={order.dueAmount > 0 ? "text-red-700" : ""}>
+            {formatTaka(order.dueAmount)} due
+          </span>
+        }
+      />
+    ),
+  },
+  {
+    key: "payment",
+    header: "Payment",
+    cell: (order) => order.paymentMethod,
+  },
+  {
+    key: "status",
+    header: "Status",
+    cell: (order) => <StatusBadge status={order.orderStatus} />,
+  },
+];
+
+/** Items and amounts of one order, under its row. */
+const OrderDetail = ({ order }: { order: CustomerOrderRow }) => (
+  <div className="grid gap-x-10 gap-y-4 md:grid-cols-[minmax(0,1fr)_20rem]">
+    <ul className="divide-y divide-line">
+      {order.items.map((item, index) => (
+        <li
+          key={`${item.productId}-${index}`}
+          className="flex items-center gap-3 py-2 first:pt-0"
+        >
+          <Thumb src={imageUrl(item.image)} title={item.name} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium text-gray-900">{item.name}</p>
+            <p className="text-xs text-gray-500">
+              {[item.brand, item.size].filter(Boolean).join(", ")}
+            </p>
+          </div>
+          <p className="text-gray-500 tabular-nums">
+            {item.quantity} × {formatTaka(item.discountPrice || item.price)}
+          </p>
+          <p className="w-20 text-right font-medium text-gray-900 tabular-nums">
+            {formatTaka((item.discountPrice || item.price) * item.quantity)}
+          </p>
+        </li>
+      ))}
+    </ul>
+    <DescriptionList
+      layout="inline"
+      items={[
+        { label: "Products", value: formatTaka(order.productPrice) },
+        { label: "Delivery", value: formatTaka(order.deliveryCharge) },
+        {
+          label: "Discounts",
+          value: `−${formatTaka(order.discount)}`,
+          hidden: !(order.discount > 0),
+        },
+        {
+          label: "Points used",
+          value: order.pointsRedeemed,
+          hidden: !(order.pointsRedeemed > 0),
+        },
+        { label: "Total", value: formatTaka(order.totalAmount) },
+        {
+          label: "Ship to",
+          value: [order.deliveryAddress, order.district]
+            .filter(Boolean)
+            .join(", "),
+        },
+        { label: "Phone", value: order.phoneNumber },
+        { label: "Offer", value: order.offerLabel, hidden: !order.offerLabel },
+        {
+          label: "Tracking",
+          value: order.courierTracking,
+          hidden: !order.courierTracking,
+        },
+      ]}
+    />
+  </div>
+);
 
 const CustomerOrdersTab = ({ orders }: { orders: CustomerOrderRow[] }) => {
   const [bucket, setBucket] = useState<OrderBucket>("all");
   const [search, setSearch] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string[]>([]);
 
   const counts = useMemo(() => {
     const c: Record<OrderBucket, number> = { all: orders.length, open: 0, delivered: 0, lost: 0 };
@@ -56,160 +204,46 @@ const CustomerOrdersTab = ({ orders }: { orders: CustomerOrderRow[] }) => {
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="max-w-full overflow-x-auto">
+      <FilterBar
+        search={{
+          placeholder: "Order ID or product",
+          value: search,
+          onSubmit: setSearch,
+          live: true,
+        }}
+      >
+        <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
           <Segmented
             label="Filter orders by outcome"
             value={bucket}
             onChange={setBucket}
-            options={BUCKETS.map((b) => ({
-              value: b.key,
-              label: `${b.label} ${counts[b.key]}`,
+            className="max-w-none"
+            options={BUCKETS.map(({ key, label }) => ({
+              value: key,
+              label,
+              count: counts[key],
             }))}
           />
         </div>
-        <SearchField
-          placeholder="Order ID or product"
-          value={search}
-          onSubmit={setSearch}
-          className="w-full sm:w-60"
-        />
-      </div>
+      </FilterBar>
 
-      <AdminTableWrap>
-        <AdminTable minWidth="min-w-[900px]">
-          <thead>
-            <tr>
-              <th className={adminTh}>Order</th>
-              <th className={adminTh}>Items</th>
-              <th className={adminThRight}>Total</th>
-              <th className={adminThRight}>Paid</th>
-              <th className={adminTh}>Payment</th>
-              <th className={adminTh}>Status</th>
-              <th className={`${adminTh} w-12`}>
-                <span className="sr-only">Details</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((order) => {
-              const isOpen = open === order.orderId;
-              const qty = order.items.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
-              return (
-                <Fragment key={order.orderId}>
-                  <tr
-                    className={`${adminRowClass()} cursor-pointer`}
-                    onClick={() => setOpen(isOpen ? null : order.orderId)}
-                  >
-                    <td className={adminTd}>
-                      <Link
-                        to={ROUTES.ORDERS.VIEW(order.orderId)}
-                        target="_blank"
-                        onClick={(e) => e.stopPropagation()}
-                        className="font-medium whitespace-nowrap text-gray-900 hover:text-brand-600 hover:underline"
-                      >
-                        {order.orderId}
-                      </Link>
-                      <p className="text-xs text-gray-500">{formatDateTime(order.createdAt)}</p>
-                      {order.isPreOrder ? <Badge tone="warning">Pre-order</Badge> : null}
-                    </td>
-                    <td className={adminTd}>
-                      <div className="flex items-center gap-2.5">
-                        <Thumb src={order.items[0]?.image} alt={order.items[0]?.name} size="size-9" />
-                        <div className="min-w-0">
-                          <p className="max-w-[280px] truncate text-gray-900">
-                            {order.items[0]?.name ?? "–"}
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            {qty} item{qty === 1 ? "" : "s"}
-                            {order.items.length > 1 ? `, ${order.items.length} products` : ""}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className={adminTdRight}>
-                      <p className="font-medium text-gray-900">{taka(order.totalAmount)}</p>
-                      {order.discount > 0 ? (
-                        <p className="text-xs text-gray-500">{taka(order.discount)} off</p>
-                      ) : null}
-                    </td>
-                    <td className={adminTdRight}>
-                      <p>{taka(order.paidAmount)}</p>
-                      <p className={`text-xs ${order.dueAmount > 0 ? "text-red-700" : "text-gray-500"}`}>
-                        {taka(order.dueAmount)} due
-                      </p>
-                    </td>
-                    <td className={adminTd}>{order.paymentMethod || "–"}</td>
-                    <td className={adminTd}>
-                      <StatusViewer status={order.orderStatus} />
-                    </td>
-                    <td className={adminTdRight}>
-                      <IconButton
-                        label={`${isOpen ? "Hide" : "Show"} details of ${order.orderId}`}
-                        aria-expanded={isOpen}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpen(isOpen ? null : order.orderId);
-                        }}
-                      >
-                        <FiChevronDown className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
-                      </IconButton>
-                    </td>
-                  </tr>
-                  {isOpen ? (
-                    <tr>
-                      <td colSpan={7} className={`${adminTd} bg-gray-50`}>
-                        <div className="grid gap-x-8 gap-y-4 py-1 md:grid-cols-[minmax(0,1fr)_280px]">
-                          <ul className="m-0 list-none p-0 divide-y divide-line">
-                            {order.items.map((item, i) => (
-                              <li key={`${item.productId}-${i}`} className="m-0 flex items-center gap-3 py-2">
-                                <Thumb src={item.image} alt={item.name} />
-                                <div className="min-w-0 flex-1">
-                                  <p className="truncate font-medium text-gray-900">{item.name}</p>
-                                  <p className="text-xs text-gray-500">
-                                    {[item.brand, item.size].filter(Boolean).join(", ")}
-                                  </p>
-                                </div>
-                                <p className="text-gray-500 tabular-nums">
-                                  {item.quantity} × {taka(item.discountPrice || item.price)}
-                                </p>
-                                <p className="w-20 text-right font-medium text-gray-900 tabular-nums">
-                                  {taka((item.discountPrice || item.price) * item.quantity)}
-                                </p>
-                              </li>
-                            ))}
-                          </ul>
-                          <dl className="space-y-1.5 text-gray-600">
-                            <Row label="Products" value={taka(order.productPrice)} />
-                            <Row label="Delivery" value={taka(order.deliveryCharge)} />
-                            {order.discount > 0 ? <Row label="Discounts" value={`−${taka(order.discount)}`} /> : null}
-                            {order.pointsRedeemed > 0 ? <Row label="Points used" value={order.pointsRedeemed} /> : null}
-                            <Row label="Total" value={taka(order.totalAmount)} strong />
-                                                        <Row label="Ship to" value={[order.deliveryAddress, order.district].filter(Boolean).join(", ")} />
-                            <Row label="Phone" value={order.phoneNumber} />
-                            {order.offerLabel ? <Row label="Offer" value={order.offerLabel} /> : null}
-                            {order.courierTracking ? <Row label="Tracking" value={order.courierTracking} /> : null}
-                          </dl>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : null}
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </AdminTable>
-        {!rows.length ? <Empty>No orders match.</Empty> : null}
-      </AdminTableWrap>
+      <DataTable
+        label="Orders"
+        rows={rows}
+        rowKey={(order) => order.orderId}
+        columns={columns}
+        expandedRow={(order) => <OrderDetail order={order} />}
+        expanded={open}
+        // One at a time, so the list stays readable.
+        onExpandedChange={(keys) => setOpen(keys.slice(-1))}
+        onRowClick={({ orderId }) =>
+          setOpen(open.includes(orderId) ? [] : [orderId])
+        }
+        minWidth={900}
+        empty={<EmptyState title="No orders match" />}
+      />
     </div>
   );
 };
-
-const Row = ({ label, value, strong }: { label: string; value: React.ReactNode; strong?: boolean }) => (
-  <div className="flex justify-between gap-3">
-    <dt className="shrink-0 text-gray-500">{label}</dt>
-    <dd className={`text-right ${strong ? "font-semibold text-gray-900" : "text-gray-700"}`}>{value}</dd>
-  </div>
-);
 
 export default CustomerOrdersTab;

@@ -1,25 +1,24 @@
-import { Badge, Button, IconButton, Panel } from "@/Components/ui";
 import {
-  fieldHelperClass,
-  fieldLabelClass,
-  getFieldClass,
-} from "@/Components/ReusableComponents/formFieldStyles";
+  Button,
+  EmptyState,
+  ErrorState,
+  FieldProps,
+  IconButton,
+  PageHeader,
+  Panel,
+  Skeleton,
+  TextField,
+} from "@/Components/ui";
 import {
   ClipboardEvent,
   KeyboardEvent,
   ReactNode,
-  createContext,
-  useContext,
   useEffect,
-  useId,
   useState,
 } from "react";
-import { FiX } from "react-icons/fi";
+import { FiPlus, FiX } from "react-icons/fi";
 
-/** Lets `Field` name the control inside it. */
-const FieldIdContext = createContext<string | undefined>(undefined);
-
-/** A titled panel; `id` lets the section nav scroll to it. */
+/** One settings topic; `id` lets the section nav scroll to it. */
 export const SettingsCard = ({
   id,
   title,
@@ -28,152 +27,31 @@ export const SettingsCard = ({
   children,
 }: {
   id?: string;
-  /** Kept for existing callers; section titles carry no icon. */
-  icon?: ReactNode;
   title: string;
   description?: string;
   /** Right side of the header, e.g. a switch or status. */
   action?: ReactNode;
   children: ReactNode;
 }) => (
-  <Panel
-    id={id}
-    title={title}
-    description={description}
-    actions={action}
-    className="scroll-mt-24"
-  >
-    <div className="space-y-4">{children}</div>
+  <Panel id={id} title={title} description={description} actions={action}>
+    <div className="space-y-5">{children}</div>
   </Panel>
-);
-
-/** Label + control + optional hint, stacked. */
-export const Field = ({
-  label,
-  hint,
-  children,
-  className = "",
-}: {
-  label: string;
-  hint?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) => {
-  const id = useId();
-  return (
-    <div className={`min-w-0 ${className}`}>
-      <label htmlFor={id} className={fieldLabelClass}>
-        {label}
-      </label>
-      <FieldIdContext.Provider value={id}>{children}</FieldIdContext.Provider>
-      {hint && <div className={fieldHelperClass}>{hint}</div>}
-    </div>
-  );
-};
-
-/** Text/number input with an optional leading icon or text (e.g. ৳). */
-export const TextInput = ({
-  value,
-  onChange,
-  prefix,
-  type = "text",
-  placeholder,
-  min,
-  maxLength,
-}: {
-  value: string | number;
-  onChange: (value: string) => void;
-  prefix?: ReactNode;
-  type?: "text" | "number" | "url" | "email" | "tel";
-  placeholder?: string;
-  min?: number;
-  maxLength?: number;
-}) => {
-  const id = useContext(FieldIdContext);
-  return (
-    <div className="relative">
-      {prefix && (
-        <span className="pointer-events-none absolute inset-y-0 left-0 flex w-9 items-center justify-center text-sm text-gray-500">
-          {prefix}
-        </span>
-      )}
-      <input
-        id={id}
-        aria-label={id ? undefined : placeholder}
-        type={type}
-        value={value}
-        min={min}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        className={getFieldClass(false, prefix ? "pr-3 pl-9" : "px-3")}
-      />
-    </div>
-  );
-};
-
-export const TextArea = ({
-  value,
-  onChange,
-  placeholder,
-  rows = 3,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  rows?: number;
-}) => {
-  const id = useContext(FieldIdContext);
-  return (
-    <textarea
-      id={id}
-      aria-label={id ? undefined : placeholder}
-      value={value}
-      rows={rows}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      className={getFieldClass(false, "resize-y px-3 py-2")}
-    />
-  );
-};
-
-export const SelectInput = ({
-  value,
-  onChange,
-  options,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
-}) => (
-  <select
-    id={useContext(FieldIdContext)}
-    value={value}
-    onChange={(e) => onChange(e.target.value)}
-    className={getFieldClass(false, "cursor-pointer px-2.5")}
-  >
-    {options.map((option) => (
-      <option key={option.value} value={option.value}>
-        {option.label}
-      </option>
-    ))}
-  </select>
 );
 
 /**
  * Values as removable chips. Enter or comma adds; pasting a comma-separated
  * list adds each item; Backspace on an empty input removes the last chip.
  */
-export const TagInput = ({
+export const TagField = ({
   values,
   onChange,
   placeholder = "Type and press Enter",
-}: {
+  ...field
+}: FieldProps & {
   values: string[];
   onChange: (values: string[]) => void;
   placeholder?: string;
 }) => {
-  const id = useContext(FieldIdContext);
   const [draft, setDraft] = useState("");
 
   const add = (raw: string) => {
@@ -189,52 +67,56 @@ export const TagInput = ({
     setDraft("");
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter" || event.key === ",") {
+      event.preventDefault();
       add(draft);
-    } else if (e.key === "Backspace" && !draft && values.length) {
+    } else if (event.key === "Backspace" && !draft && values.length) {
       onChange(values.slice(0, -1));
     }
   };
 
-  const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
-    const text = e.clipboardData.getData("text");
+  const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const text = event.clipboardData.getData("text");
     if (text.includes(",")) {
-      e.preventDefault();
+      event.preventDefault();
       add(text);
     }
   };
 
   return (
-    <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-gray-300 bg-white px-1.5 py-1 transition-colors focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/15 hover:border-gray-400">
-      {values.map((value, index) => (
-        <span
-          key={`${value}-${index}`}
-          className="inline-flex max-w-full items-center gap-1 rounded bg-gray-100 py-0.5 pr-0.5 pl-2 text-xs text-gray-900"
-        >
-          <span className="truncate">{value}</span>
-          <button
-            type="button"
-            aria-label={`Remove ${value}`}
-            onClick={() => onChange(values.filter((_, i) => i !== index))}
-            className="rounded p-1 text-gray-500 transition-colors hover:bg-gray-200 hover:text-gray-900"
-          >
-            <FiX className="size-3" />
-          </button>
-        </span>
-      ))}
-      <input
-        id={id}
-        aria-label={id ? undefined : placeholder}
+    <div className={field.className}>
+      <TextField
+        {...field}
+        className=""
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(event) => setDraft(event.target.value)}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
         onBlur={() => draft.trim() && add(draft)}
-        placeholder={values.length ? "" : placeholder}
-        className="min-w-[120px] flex-1 border-0 bg-transparent px-1.5 py-0.5 text-sm outline-none placeholder:text-gray-400"
+        placeholder={placeholder}
       />
+      {values.length ? (
+        <ul className="m-0 mt-2 flex list-none flex-wrap gap-1.5">
+          {values.map((value, index) => (
+            <li
+              key={`${value}-${index}`}
+              className="m-0 inline-flex h-7 max-w-full items-center rounded-md bg-gray-100 pr-0.5 pl-2.5 text-xs text-gray-900"
+            >
+              <span className="truncate" title={value}>
+                {value}
+              </span>
+              <IconButton
+                label={`Remove ${value}`}
+                className="size-6!"
+                onClick={() => onChange(values.filter((_, i) => i !== index))}
+              >
+                <FiX aria-hidden className="size-3" />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 };
@@ -247,12 +129,12 @@ export const AddButton = ({
   onClick: () => void;
   children: ReactNode;
 }) => (
-  <Button size="sm" onClick={onClick}>
+  <Button size="sm" icon={<FiPlus aria-hidden />} onClick={onClick}>
     {children}
   </Button>
 );
 
-/** Square icon button for removing a row. */
+/** Icon button for removing a row from a list. */
 export const RemoveButton = ({
   onClick,
   label = "Remove",
@@ -261,63 +143,52 @@ export const RemoveButton = ({
   label?: string;
 }) => (
   <IconButton label={label} tone="danger" size="md" onClick={onClick}>
-    <FiX className="size-4" />
+    <FiX aria-hidden className="size-4" />
   </IconButton>
 );
 
 /**
- * Sticky bar at the top of a settings form: title, unsaved-changes state,
- * Discard and Save. Also warns before leaving the page with unsaved changes.
+ * Discard and Save, floating at the bottom of the view once something changed.
+ * Also warns before the tab is closed with unsaved changes. Place it last in
+ * the form.
  */
 export const SaveBar = ({
-  title,
-  description,
   isDirty,
   isSaving,
   onDiscard,
 }: {
-  title: string;
-  description?: string;
   isDirty: boolean;
   isSaving: boolean;
   onDiscard: () => void;
 }) => {
   useEffect(() => {
     if (!isDirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [isDirty]);
 
+  if (!isDirty && !isSaving) return null;
+
   return (
-    <div className="sticky -top-4 z-20 -mx-4 mb-4 border-b border-line bg-canvas px-4 py-3 lg:-top-6 lg:-mx-6 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold text-gray-900">{title}</h2>
-          {description && (
-            <p className="mt-0.5 text-xs text-gray-500">{description}</p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span role="status" className="mr-1 text-xs">
-            {isDirty ? (
-              <Badge tone="warning" dot>
-                Unsaved changes
-              </Badge>
-            ) : (
-              <span className="text-gray-500">All changes saved</span>
-            )}
-          </span>
-          <Button onClick={onDiscard} disabled={!isDirty || isSaving}>
+    <div className="pointer-events-none sticky bottom-0 z-20 mt-5 flex justify-center">
+      <div className="pointer-events-auto flex w-full max-w-xl items-center justify-between gap-3 rounded-lg bg-surface py-2 pr-2 pl-4 shadow-popover">
+        <p
+          role="status"
+          className="flex min-w-0 items-center gap-2 text-ui font-medium text-gray-900"
+        >
+          <span
+            aria-hidden
+            className="size-1.5 shrink-0 rounded-full bg-amber-500"
+          />
+          <span className="truncate">Unsaved changes</span>
+        </p>
+        <div className="flex shrink-0 gap-2">
+          <Button variant="ghost" onClick={onDiscard} disabled={isSaving}>
             Discard
           </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={!isDirty}
-            loading={isSaving}
-          >
-            {isSaving ? "Saving…" : "Save changes"}
+          <Button type="submit" variant="primary" loading={isSaving}>
+            Save changes
           </Button>
         </div>
       </div>
@@ -326,13 +197,67 @@ export const SaveBar = ({
 };
 
 /**
+ * A record's page before there is a record: keeps the title,
+ * with a skeleton while it loads or the error once it failed.
+ */
+export const RecordPageState = ({
+  title,
+  error,
+  onRetry,
+  className = "",
+}: {
+  title: string;
+  /** Why there is no record; without `onRetry` it is missing for good. */
+  error?: string;
+  onRetry?: () => void;
+  /** Width of the page it stands in for. */
+  className?: string;
+}) => (
+  <div className={className}>
+    <PageHeader title={title} />
+    {error ? (
+      <Panel>
+        {onRetry ? (
+          <ErrorState message={error} onRetry={onRetry} />
+        ) : (
+          <EmptyState title={error} />
+        )}
+      </Panel>
+    ) : (
+      <div
+        role="status"
+        aria-label="Loading"
+        className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]"
+      >
+        {[6, 4].map((rows) => (
+          <Panel key={rows} className="self-start">
+            <Skeleton className="mb-6 h-4 w-32" />
+            <div className="space-y-5">
+              {Array.from({ length: rows }, (_, index) => (
+                <div key={index}>
+                  <Skeleton className="mb-2 h-3 w-20" />
+                  <Skeleton className="h-8 w-full" />
+                </div>
+              ))}
+            </div>
+          </Panel>
+        ))}
+      </div>
+    )}
+  </div>
+);
+
+/** Width of a form page; the matching `RecordPageState` takes it too. */
+export const FORM_PAGE_CLASS = "mx-auto w-full max-w-6xl";
+
+/**
  * Sticky list of a page's sections. Highlights the section in view and
  * scrolls to one on click.
  */
 export const SectionNav = ({
   sections,
 }: {
-  sections: { id: string; label: string; icon: ReactNode }[];
+  sections: readonly { id: string; label: string; icon?: ReactNode }[];
 }) => {
   const [activeId, setActiveId] = useState(sections[0]?.id);
 
@@ -355,29 +280,30 @@ export const SectionNav = ({
   return (
     <nav
       aria-label="On this page"
-      className="sticky top-24 hidden self-start border-l border-line lg:block"
+      className="sticky top-0 hidden self-start lg:block"
     >
       {sections.map((section) => {
         const active = activeId === section.id;
         return (
-          <button
+          <a
             key={section.id}
-            type="button"
+            href={`#${section.id}`}
             aria-current={active ? "true" : undefined}
-            onClick={() => {
+            onClick={(event) => {
+              event.preventDefault();
               setActiveId(section.id);
               document
                 .getElementById(section.id)
                 ?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
-            className={`-ml-px block w-full border-l-2 px-3 py-1.5 text-left text-sm transition-colors ${
+            className={`flex min-h-8 w-full items-center rounded-md px-2.5 py-1.5 text-ui transition-colors duration-150 ${
               active
-                ? "border-brand-600 font-medium text-brand-600"
-                : "border-transparent text-gray-600 hover:text-gray-900"
+                ? "bg-brand-50 font-medium text-brand-700"
+                : "text-gray-600 hover:bg-gray-200/50 hover:text-gray-900"
             }`}
           >
             {section.label}
-          </button>
+          </a>
         );
       })}
     </nav>

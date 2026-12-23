@@ -1,19 +1,12 @@
 import NotificationBell from "@/Components/NotificationComponents/NotificationBell";
 import { NOTIFICATION_ROLES } from "@/Components/NotificationComponents/notificationUtils";
-import { IconButton, Motif } from "@/Components/ui";
+import { Avatar, IconButton, Menu, Motif, formatNumber } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { CLIENT_SIDE_URL } from "@/environment/environment";
 import { ROUTES } from "@/Routes";
 import { getAdminSmsDashboardApi } from "@/services/smsService";
 import { OverAllCountResponseType } from "@/Types/dashboardTypes";
 import { logoutAdmin } from "@/utils/adminAuth";
-import {
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuItems,
-  MenuSeparator,
-} from "@headlessui/react";
 import { useQuery } from "@tanstack/react-query";
 import { ReactNode, useContext, useEffect, useRef, useState } from "react";
 import {
@@ -31,7 +24,6 @@ import {
   FiUser,
 } from "react-icons/fi";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import Avatar from "./Avatar";
 import { getBreadcrumb } from "./breadcrumb";
 import HeaderSearch from "./HeaderSearch";
 
@@ -42,33 +34,16 @@ interface HeaderCountProps {
   value: number | string;
   icon: ReactNode;
   to: string;
-  /** `alert` is the only solid cell, reserved for incomplete orders. */
+  /** Colours the icon only, so the page's primary button stays the loudest. */
   tone?: "alert" | "warning" | "neutral";
   className?: string;
 }
 
-const COUNT_TONES: Record<
-  NonNullable<HeaderCountProps["tone"]>,
-  { wrap: string; icon: string; label: string; value: string }
-> = {
-  alert: {
-    wrap: "bg-white hover:bg-brand-50",
-    icon: "text-red-600",
-    label: "text-gray-600",
-    value: "text-red-700",
-  },
-  warning: {
-    wrap: "hover:bg-white/10",
-    icon: "text-amber-300",
-    label: "text-white/70",
-    value: "text-white",
-  },
-  neutral: {
-    wrap: "hover:bg-white/10",
-    icon: "text-white/55",
-    label: "text-white/70",
-    value: "text-white",
-  },
+/** The icon chip carries the state; the text stays white in every tone. */
+const COUNT_TONES: Record<NonNullable<HeaderCountProps["tone"]>, string> = {
+  alert: "bg-red-300/20 text-red-300",
+  warning: "bg-amber-300/20 text-amber-300",
+  neutral: "bg-white/12 text-white/85",
 };
 
 /** Live figure in the header that links to the list behind it. */
@@ -79,40 +54,35 @@ const HeaderCount = ({
   to,
   tone = "neutral",
   className = "",
-}: HeaderCountProps) => {
-  const style = COUNT_TONES[tone];
-  return (
-    <Link
-      to={to}
-      title={`${label}: ${value}`}
-      aria-label={`${label}: ${value}`}
-      className={`h-8 shrink-0 items-center gap-2 rounded-lg px-2 whitespace-nowrap transition-colors duration-150 lg:h-10 lg:px-3 ${style.wrap} ${
-        className || "inline-flex"
-      }`}
+}: HeaderCountProps) => (
+  <Link
+    to={to}
+    title={`${label}: ${value}`}
+    aria-label={`${label}: ${value}`}
+    className={`group h-8 shrink-0 items-center gap-2 rounded-md px-1.5 whitespace-nowrap transition-colors duration-150 hover:bg-white/10 lg:h-10 lg:gap-2.5 lg:pr-3.5 ${
+      className || "inline-flex"
+    }`}
+  >
+    <span
+      aria-hidden
+      className={`flex size-6 shrink-0 items-center justify-center rounded-sm lg:size-7 ${COUNT_TONES[tone]}`}
     >
-      <span aria-hidden className={style.icon}>
-        {icon}
+      {icon}
+    </span>
+    <span className="flex flex-col">
+      <span className="hidden text-xs leading-4 text-white/70 transition-colors duration-150 group-hover:text-white lg:block">
+        {label}
       </span>
-      <span className="flex flex-col">
-        <span className={`hidden text-xs leading-4 lg:block ${style.label}`}>
-          {label}
-        </span>
-        <span
-          className={`text-sm leading-4 font-semibold tabular-nums ${style.value}`}
-        >
-          {value}
-        </span>
+      <span className="text-sm leading-4 font-semibold text-white tabular-nums lg:text-heading lg:leading-5">
+        {value}
       </span>
-    </Link>
-  );
-};
+    </span>
+  </Link>
+);
 
 /** One tray for the figures, so they read as a group. */
 const COUNT_TRAY =
-  "flex shrink-0 items-center gap-0.5 rounded-xl bg-brand-900/35 p-0.5 ring-1 ring-white/12 ring-inset lg:p-1";
-
-const MENU_ITEM =
-  "flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-sm text-gray-700 data-focus:bg-gray-100 data-focus:text-gray-900";
+  "flex shrink-0 items-center gap-1 rounded-lg bg-brand-900/45 p-0.5 ring-1 ring-white/12 ring-inset lg:p-1";
 
 interface Props {
   isDesktop: boolean;
@@ -166,7 +136,7 @@ const Navbar = ({
 
   const smsBalance = Number(smsData?.result?.balance ?? 0);
   const isSmsBalanceLow = Boolean(smsData) && smsBalance < LOW_SMS_BALANCE;
-  const smsBalanceText = smsData ? smsBalance.toLocaleString() : "–";
+  const smsBalanceText = smsData ? formatNumber(smsBalance) : "–";
 
   const pendingCount = overAllCount?.result?.pendingOrderCount ?? 0;
   const incompleteCount = overAllCount?.result?.incompleteOrderCount ?? 0;
@@ -174,8 +144,13 @@ const Navbar = ({
   const logOut = () => {
     logoutAdmin(navigate);
   };
+  const roleName = (role ?? "admin").replace("-", " ");
 
-  const trail = getBreadcrumb(location.pathname, location.search);
+  // The page names itself in its h1; the bar only shows what is above it.
+  const parents = getBreadcrumb(location.pathname, location.search).slice(
+    0,
+    -1,
+  );
   const defaultScope =
     role === "biller" || role === "manager" ? "orders" : "products";
   const siteUrl = CLIENT_SIDE_URL || "/";
@@ -204,53 +179,48 @@ const Navbar = ({
         )}
       </IconButton>
 
-      <nav aria-label="Breadcrumb" className="relative min-w-0 flex-1">
-        <ol className="m-0 flex min-w-0 list-none items-center text-[13px]">
-          {trail.map((crumb, index) => {
-            const isLast = index === trail.length - 1;
-            return (
-              <li
-                key={`${crumb.label}-${index}`}
-                className={`m-0 items-center ${
-                  isLast ? "flex min-w-0" : "hidden shrink-0 lg:flex xl:hidden 2xl:flex"
-                }`}
-              >
-                {isLast ? (
-                  <span
-                    aria-current="page"
-                    className="truncate text-sm font-semibold text-white"
-                  >
-                    {crumb.label}
-                  </span>
-                ) : (
-                  <>
-                    {crumb.to ? (
-                      <Link
-                        to={crumb.to}
-                        className="rounded text-white/70 hover:text-white"
-                      >
-                        {crumb.label}
-                      </Link>
-                    ) : (
-                      <span className="text-white/70">{crumb.label}</span>
-                    )}
+      <div className="relative min-w-0 flex-1">
+        {parents.length ? (
+          <nav
+            aria-label="Breadcrumb"
+            className="hidden lg:block xl:max-2xl:hidden"
+          >
+            <ol className="m-0 flex min-w-0 list-none items-center text-ui whitespace-nowrap">
+              {parents.map((crumb, index) => (
+                <li
+                  key={`${crumb.label}-${index}`}
+                  className="m-0 flex min-w-0 items-center"
+                >
+                  {index ? (
                     <span aria-hidden className="mx-2 text-white/35">
                       /
                     </span>
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
+                  ) : null}
+                  {crumb.to ? (
+                    <Link
+                      to={crumb.to}
+                      className="truncate rounded-sm text-white/80 transition-colors duration-150 hover:text-white"
+                    >
+                      {crumb.label}
+                    </Link>
+                  ) : (
+                    <span className="truncate text-white/70">
+                      {crumb.label}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </nav>
+        ) : null}
+      </div>
 
       <HeaderSearch
         defaultScope={defaultScope}
         fieldRef={searchRef}
         className="relative hidden w-[300px] shrink xl:flex 2xl:w-[460px]"
       />
-      <div className="relative flex shrink-0 items-center justify-end gap-1 sm:gap-1.5 2xl:flex-1">
+      <div className="relative flex min-w-max shrink-0 items-center justify-end gap-1 sm:gap-1.5 2xl:flex-1">
         <IconButton
           label="Search products or orders"
           tone="inverse"
@@ -266,21 +236,21 @@ const Navbar = ({
             <HeaderCount
               label="Incomplete"
               value={incompleteCount}
-              icon={<FiAlertTriangle className="size-4" />}
+              icon={<FiAlertTriangle className="size-3.5 lg:size-4" />}
               tone={incompleteCount > 0 ? "alert" : "neutral"}
               to={ROUTES.ORDERS.INCOMPLETE({ status: "Pending" })}
             />
             <HeaderCount
               label="Pending"
               value={pendingCount}
-              icon={<FiClock className="size-4" />}
+              icon={<FiClock className="size-3.5 lg:size-4" />}
               tone={pendingCount > 0 ? "warning" : "neutral"}
               to={ROUTES.ORDERS.FILTER({ orderStatus: "Pending" })}
             />
             <HeaderCount
               label="SMS"
               value={smsBalanceText}
-              icon={<FiMessageSquare className="size-4" />}
+              icon={<FiMessageSquare className="size-3.5 lg:size-4" />}
               tone={isSmsBalanceLow ? "warning" : "neutral"}
               to={ROUTES.ELIT_BUZZ()}
               className="hidden lg:inline-flex"
@@ -291,13 +261,16 @@ const Navbar = ({
         {isContentManager && (
           <HeaderCount
             label="Products"
-            value={(overAllCount?.result?.totalProductCount ?? 0).toLocaleString()}
-            icon={<FiShoppingBag className="size-4" />}
+            value={formatNumber(overAllCount?.result?.totalProductCount)}
+            icon={<FiShoppingBag className="size-3.5 lg:size-4" />}
             to={ROUTES.PRODUCTS.FILTER({})}
           />
         )}
 
-        <span aria-hidden className="mx-1.5 hidden h-6 w-px bg-white/15 sm:block" />
+        <span
+          aria-hidden
+          className="mx-1.5 hidden h-6 w-px bg-white/15 sm:block"
+        />
 
         <a
           href={siteUrl}
@@ -305,7 +278,7 @@ const Navbar = ({
           rel="noreferrer"
           title="Visit site"
           aria-label="Visit site"
-          className="hidden size-8 shrink-0 items-center justify-center rounded-md text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white sm:inline-flex"
+          className="hidden size-(--control-sm) shrink-0 items-center justify-center rounded-md text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white sm:inline-flex"
         >
           <FiExternalLink aria-hidden className="size-4" />
         </a>
@@ -315,95 +288,95 @@ const Navbar = ({
           <NotificationBell />
         )}
 
-        <Menu>
-          <MenuButton
-            aria-label={`Account menu${userDetails?.name ? `, ${userDetails.name}` : ""}`}
-            className="ml-0.5 flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-1.5 text-left transition-colors duration-150 hover:bg-white/10 data-open:bg-white/15"
-          >
-            <Avatar
-              name={userDetails?.name}
-              picture={userDetails?.profilePicture}
-              className="size-8 text-xs ring-2 ring-white/25"
-            />
-            <span className="hidden max-w-32 min-w-0 flex-col 2xl:flex">
-              <span className="truncate text-[13px] leading-4 font-semibold text-white">
-                {userDetails?.name}
+        <Menu
+          gap={8}
+          width="w-60"
+          trigger={
+            <button
+              type="button"
+              aria-label={`Account menu${userDetails?.name ? `, ${userDetails.name}` : ""}`}
+              className="ml-0.5 flex h-10 shrink-0 items-center gap-2.5 rounded-lg px-1.5 text-left transition-colors duration-150 hover:bg-white/10 data-open:bg-white/15"
+            >
+              <Avatar
+                name={userDetails?.name}
+                picture={userDetails?.profilePicture}
+                className="ring-2 ring-white/25"
+              />
+              <span className="hidden max-w-32 min-w-0 flex-col 2xl:flex">
+                <span className="truncate text-ui leading-4 font-semibold text-white">
+                  {userDetails?.name}
+                </span>
+                <span className="text-xs leading-4 whitespace-nowrap text-white/70 first-letter:uppercase">
+                  {roleName}
+                </span>
               </span>
-              <span className="text-xs leading-4 text-white/70 first-letter:uppercase">
-                {(userDetails?.role ?? "admin").replace("-", " ")}
-              </span>
-            </span>
-            <FiChevronDown
-              aria-hidden
-              className="hidden size-3.5 text-white/70 sm:block"
-            />
-          </MenuButton>
-          <MenuItems
-            transition
-            anchor={{ to: "bottom end", gap: 8, padding: 8 }}
-            className="z-50 w-60 origin-top-right rounded-lg bg-white p-1 shadow-popover transition duration-150 outline-none data-closed:scale-98 data-closed:opacity-0"
-          >
-            <div className="px-2.5 py-2">
+              <FiChevronDown
+                aria-hidden
+                className="hidden size-3.5 text-white/70 sm:block"
+              />
+            </button>
+          }
+          header={
+            <>
               <p className="truncate text-sm font-semibold text-gray-900">
                 {userDetails?.name}
               </p>
               <p className="text-xs text-gray-500 first-letter:uppercase">
-                {(userDetails?.role ?? "admin").replace("-", " ")}
+                {roleName}
               </p>
-            </div>
-            <MenuSeparator className="my-1 h-px bg-line" />
-            <MenuItem>
-              <Link to={ROUTES.PROFILE} className={MENU_ITEM}>
-                <FiUser aria-hidden className="size-4 text-gray-400" /> Profile
-              </Link>
-            </MenuItem>
-            <MenuItem>
-              <Link to={ROUTES.CHANGE_PASSWORD} className={MENU_ITEM}>
-                <FiKey aria-hidden className="size-4 text-gray-400" /> Change
-                password
-              </Link>
-            </MenuItem>
-            {isOrderRole ? (
-              <MenuItem>
-                <Link
-                  to={ROUTES.ELIT_BUZZ()}
-                  className={`${MENU_ITEM} lg:hidden`}
-                >
-                  <FiMessageSquare aria-hidden className="size-4 text-gray-400" />
-                  SMS balance
+            </>
+          }
+          groups={[
+            [
+              {
+                key: "profile",
+                label: "Profile",
+                icon: <FiUser />,
+                to: ROUTES.PROFILE,
+              },
+              {
+                key: "password",
+                label: "Update password",
+                icon: <FiKey />,
+                to: ROUTES.CHANGE_PASSWORD,
+              },
+              {
+                key: "sms",
+                label: "SMS balance",
+                icon: <FiMessageSquare />,
+                to: ROUTES.ELIT_BUZZ(),
+                hidden: !isOrderRole,
+                className: "lg:hidden",
+                aside: (
                   <span
-                    className={`ml-auto tabular-nums ${
+                    className={
                       isSmsBalanceLow ? "font-semibold text-red-700" : ""
-                    }`}
+                    }
                   >
                     {smsBalanceText}
                   </span>
-                </Link>
-              </MenuItem>
-            ) : null}
-            <MenuItem>
-              <a
-                href={siteUrl}
-                target="_blank"
-                rel="noreferrer"
-                className={`${MENU_ITEM} sm:hidden`}
-              >
-                <FiExternalLink aria-hidden className="size-4 text-gray-400" />
-                Visit site
-              </a>
-            </MenuItem>
-            <MenuSeparator className="my-1 h-px bg-line" />
-            <MenuItem>
-              <button
-                type="button"
-                onClick={logOut}
-                className="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-red-700 data-focus:bg-red-50"
-              >
-                <FiLogOut aria-hidden className="size-4" /> Log out
-              </button>
-            </MenuItem>
-          </MenuItems>
-        </Menu>
+                ),
+              },
+              {
+                key: "site",
+                label: "Visit site",
+                icon: <FiExternalLink />,
+                to: siteUrl,
+                newTab: true,
+                className: "sm:hidden",
+              },
+            ],
+            [
+              {
+                key: "logout",
+                label: "Log out",
+                icon: <FiLogOut />,
+                danger: true,
+                onClick: logOut,
+              },
+            ],
+          ]}
+        />
       </div>
 
       {isSearchOpen ? (

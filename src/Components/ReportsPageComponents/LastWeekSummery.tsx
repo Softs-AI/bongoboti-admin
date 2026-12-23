@@ -1,4 +1,5 @@
 import { Button, ErrorState, Panel } from "@/Components/ui";
+import { ChartSkeleton } from "@/Components/ui/charts";
 import { getSevenDaysOrderSummeryApi } from "@/services/dashboardServices";
 import { SevenAndThirtyDaysResult } from "@/Types/dashboardTypes";
 import { useQuery } from "@tanstack/react-query";
@@ -92,6 +93,8 @@ const LastWeekSummery = ({ viewFrom }: { viewFrom: string }) => {
             message="The last seven days could not be loaded."
             onRetry={() => refetch()}
           />
+        ) : isLoading ? (
+          <ChartSkeleton height={300} />
         ) : (
           <div className={isFetching ? "opacity-60" : ""}>
             <ReportTrendChart
@@ -107,7 +110,7 @@ const LastWeekSummery = ({ viewFrom }: { viewFrom: string }) => {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <ReportSectionHeader
         title="Last seven days"
         description="Rolling window ending today"
@@ -115,14 +118,14 @@ const LastWeekSummery = ({ viewFrom }: { viewFrom: string }) => {
       />
 
       {isLoading ? (
-        <ReportSkeleton />
+        <ReportSkeleton figures={5} />
       ) : isError ? (
-        <div className="rounded-lg border border-line bg-surface">
+        <Panel flush>
           <ErrorState
             message="The last seven days could not be loaded."
             onRetry={() => refetch()}
           />
-        </div>
+        </Panel>
       ) : !report.length ? (
         <ReportEmptyState
           title="No data for the last seven days"

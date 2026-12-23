@@ -1,203 +1,133 @@
+import { FileField, FormDialog, SelectField, TextField } from "@/Components/ui";
 import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
-import { SingleCategory } from "@/services/adminBannerBrandAndXategoryServices";
+import {
+  SingleCategory,
+  SubCategory,
+} from "@/services/adminBannerBrandAndXategoryServices";
 import axios from "axios";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
-import AdminFormModal, {
-  FormActions,
-  FormField,
-} from "@/Components/ReusableComponents/AdminFormModal";
-import LocalFilePicker from "@/Components/ReusableComponents/LocalFilePicker";
-import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
+import { toNameSlug, uploadToFolder } from "../ReusableComponents/catalogueForm";
+import { RecordDialogProps } from "../ReusableComponents/useRecordDialog";
 import { handleDeleteImageFromAws } from "../utils/deleteImage";
-interface Props {
-  handleUpdateBanners: () => void;
-  handleClose: () => void;
+
+interface Props extends RecordDialogProps<SubCategory> {
   categories?: SingleCategory[];
-  type: string;
-  editData?: any;
 }
 
 const AddOrEditSubCategoryModal = ({
-  handleUpdateBanners,
-  handleClose,
-  categories,
+  open,
+  onClose,
+  onSaved,
   type,
-  editData,
+  record,
+  categories = [],
 }: Props) => {
-  const [currentFile, setCurrentFile] = useState<any>("");
-  const [isUploading, setIsUploading] = useState<boolean>(false);
-  const [name, setName] = useState("");
-  const [selectedType, setSelectedType] = useState<string>();
+  const isEdit = type === "edit";
+  const [name, setName] = useState(isEdit ? record?.name : "");
+  const [pickedCategory, setPickedCategory] = useState<string | undefined>(
+    isEdit ? record?.categorySlug : undefined,
+  );
+  const [image, setImage] = useState<File | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const handleUploadFilesOnAws = async () => {
-    if (currentFile) {
-      setIsUploading(true);
-      try {
-        const data = {
-          folderName: "subCategories",
-          filename: currentFile.name,
-          extension: "png",
-          contentType: currentFile.type,
-        };
-        const res = await axios.post(
-          `${BASE_URL_ADMIN}/aws/upload-others`,
-          data
+  // A new one starts under the first category, once they are loaded.
+  const categorySlug =
+    pickedCategory ?? (isEdit ? undefined : categories[0]?.slug);
+
+  const save = async (imageUrl: string | null) => {
+    const category = categories.find((item) => item.slug === categorySlug);
+    const payload = {
+      imageUrl,
+      name,
+      slug: toNameSlug(name),
+      category: category?.name,
+      categoryId: category?.id,
+      categorySlug,
+    };
+    try {
+      if (isEdit) {
+        if (imageUrl !== null && record?.imageUrl !== imageUrl)
+          await handleDeleteImageFromAws(record?.imageUrl);
+        await axios.patch(
+          `${BASE_URL_ADMIN}/sub-categories/update/${record?.id}`,
+          payload,
         );
-
-        await fetch(res.data.signed_url, {
-          method: "PUT",
-          headers: {
-            "Content-Type": currentFile.type,
-          },
-          body: currentFile,
-        });
-        type === "new"
-          ? handleSaveBannerOnDatabase(res.data?.key)
-          : handleUpdateBannerOnDatabase(res.data?.key);
-      } catch (error) {
-        toast.error("Error on file upload");
-        setIsUploading(false);
+        toast.success("Sub category uploaded successfully");
+      } else {
+        await axios.post(`${BASE_URL_ADMIN}/sub-categories/add-new`, payload);
+        toast.success("Image uploaded successfully");
       }
-    } else {
-      type === "new"
-        ? handleSaveBannerOnDatabase(null)
-        : handleUpdateBannerOnDatabase(editData?.imageUrl ?? null);
+      onSaved();
+      onClose();
+    } catch {
+      toast.error(
+        isEdit ? "Error on update sub category" : "Error on file banner",
+      );
     }
   };
 
-  const handleSaveBannerOnDatabase = async (imageUrl: string | null) => {
+  const handleSubmit = async () => {
+    setIsSaving(true);
     try {
-      const selectedTypeObj = categories?.find(
-        (single: SingleCategory) => single.slug === selectedType
+      await save(
+        image
+          ? await uploadToFolder(image, "subCategories")
+          : isEdit
+            ? (record?.imageUrl ?? null)
+            : null,
       );
-
-      const data = {
-        imageUrl,
-        name: name,
-        slug: name
-          ?.replace(/ /g, "-")
-          ?.replace(/[^a-zA-Z0-9-]/g, "")
-          ?.toLowerCase()
-          ?.replace("--", "-"),
-        category: selectedTypeObj?.name,
-        categoryId: selectedTypeObj?.id,
-        categorySlug: selectedType,
-      };
-
-      await axios.post(`${BASE_URL_ADMIN}/sub-categories/add-new`, data);
-      setIsUploading(false);
-      toast.success("Image uploaded successfully");
-      handleUpdateBanners();
-      handleClose();
-    } catch (error) {
-      toast.error("Error on file banner");
-      setIsUploading(false);
+    } catch {
+      toast.error("Error on file upload");
+    } finally {
+      setIsSaving(false);
     }
   };
-  const handleUpdateBannerOnDatabase = async (imageUrl: string | null) => {
-    try {
-      const selectedTypeObj = categories?.find(
-        (single: SingleCategory) => single.slug === selectedType
-      );
-      if (
-        type === "edit" &&
-        imageUrl !== null &&
-        editData?.imageUrl !== imageUrl
-      ) {
-        await handleDeleteImageFromAws(editData?.imageUrl);
-      }
-
-      const data = {
-        imageUrl,
-        name: name,
-        slug: name
-          ?.replace(/ /g, "-")
-          ?.replace(/[^a-zA-Z0-9-]/g, "")
-          ?.toLowerCase()
-          ?.replace("--", "-"),
-        category: selectedTypeObj?.name,
-        categoryId: selectedTypeObj?.id,
-        categorySlug: selectedType,
-      };
-
-      await axios.patch(
-        `${BASE_URL_ADMIN}/sub-categories/update/${editData?.id}`,
-        data
-      );
-      setIsUploading(false);
-      toast.success("Sub category uploaded successfully");
-      handleUpdateBanners();
-      handleClose();
-    } catch (error) {
-      toast.error("Error on update sub category");
-      setIsUploading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (type === "new" && categories?.length) {
-      setSelectedType(categories[0].slug);
-    }
-  }, [categories]);
-
-  useEffect(() => {
-    if (type === "edit" && editData) {
-      setName(editData?.name);
-      setSelectedType(editData?.categorySlug);
-    }
-  }, [type, editData]);
 
   return (
-    <AdminFormModal
-      title={type === "new" ? "Add sub category" : "Update sub category"}
-      subtitle={type === "edit" ? editData?.name : undefined}
-      maxWidth="max-w-lg"
-      onClose={handleClose}
-      footer={
-        <FormActions
-          onCancel={handleClose}
-          onSave={handleUploadFilesOnAws}
-          isSaving={isUploading}
-          disabled={name.length === 0 || selectedType?.length === 0}
-          saveLabel={type === "new" ? "Save sub category" : "Update sub category"}
-        />
-      }
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      title={isEdit ? "Edit sub category" : "Add sub category"}
+      description={isEdit ? record?.name : undefined}
+      submitLabel="Save sub category"
+      onSubmit={handleSubmit}
+      saving={isSaving}
+      submitDisabled={name?.length === 0 || categorySlug?.length === 0}
     >
-      <FormField label="Parent category" required>
-        <select
-          className={getFieldClass(false, "cursor-pointer px-2.5")}
-          onChange={(e) => setSelectedType(e.target.value)}
-          value={selectedType}
-        >
-          <option value="" disabled label="Select category" />
-          {categories?.map((option: SingleCategory) => (
-            <option key={option.id} value={option.slug} label={option.name} />
-          ))}
-        </select>
-      </FormField>
-      <FormField label="Sub category name" required>
-        <input
-          type="text"
-          value={name}
-          className={getFieldClass(false, "px-3")}
-          placeholder="Enter sub category name"
-          onChange={(e) => setName(e.target.value)}
+      <div className="grid gap-5">
+        <SelectField
+          label="Parent category"
+          required
+          placeholder="Select category"
+          value={categorySlug ?? ""}
+          options={categories.map((category) => ({
+            value: category.slug,
+            label: category.name,
+          }))}
+          onChange={(event) => setPickedCategory(event.target.value)}
         />
-      </FormField>
-      <LocalFilePicker
-        label="Image"
-        file={currentFile}
-        existingUrl={
-          type === "edit" && editData?.imageUrl
-            ? `${AWS_IMAGE_URL}/${editData.imageUrl}`
-            : undefined
-        }
-        onChange={setCurrentFile}
-        disabled={isUploading}
-        previewClass="h-40 w-full"
-      />
-    </AdminFormModal>
+        <TextField
+          label="Sub category name"
+          required
+          value={name ?? ""}
+          placeholder="Enter sub category name"
+          onChange={(event) => setName(event.target.value)}
+        />
+        <FileField
+          label="Image"
+          value={image}
+          savedUrl={
+            isEdit && record?.imageUrl
+              ? `${AWS_IMAGE_URL}/${record.imageUrl}`
+              : undefined
+          }
+          onChange={setImage}
+          disabled={isSaving}
+          previewClass="h-40"
+        />
+      </div>
+    </FormDialog>
   );
 };
 

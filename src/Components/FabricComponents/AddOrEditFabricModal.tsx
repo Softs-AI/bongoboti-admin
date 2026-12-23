@@ -1,21 +1,14 @@
-import { FiLayers } from "react-icons/fi";
+import { SingleBrand } from "@/services/adminBannerBrandAndXategoryServices";
 import TaxonomyFormModal from "../ReusableComponents/TaxonomyFormModal";
+import { RecordDialogProps } from "../ReusableComponents/useRecordDialog";
 
-interface Props {
-  type: string;
-  handleUpdateBanners: () => void;
-  handleClose: () => void;
-  editBrandData?: any;
-}
-
-const AddOrEditFabricModal = (props: Props) => (
+const AddOrEditFabricModal = (props: RecordDialogProps<SingleBrand>) => (
   <TaxonomyFormModal
     {...props}
     config={{
       singular: "Fabric",
       apiPath: "fabrics",
       folderName: "fabrics",
-      icon: <FiLayers className="size-3.5" />,
       namePlaceholder: "e.g. Silk, Cotton, Katan, Muslin",
       briefPlaceholder: "Describe this fabric in a sentence or two",
     }}

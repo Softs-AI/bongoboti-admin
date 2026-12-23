@@ -9,15 +9,16 @@ import {
   TYPE_LABELS,
   useNotificationSocketRefresh,
 } from "@/Components/NotificationComponents/notificationUtils";
-import { AdminListFooter } from "@/Components/ReusableComponents/AdminTable/AdminTable";
-import { SelectField } from "@/Components/ReusableComponents/FilterControls/FilterControls";
-import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
 import {
   Button,
   EmptyState,
   ErrorState,
+  FilterSelect,
   IconButton,
   PageHeader,
+  Pagination,
+  Panel,
+  SearchField,
   TableSkeleton,
   Tabs,
   Toolbar,
@@ -34,7 +35,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiCheck, FiMail, FiSearch } from "react-icons/fi";
+import { FiCheck, FiMail } from "react-icons/fi";
 import { Link, useSearchParams } from "react-router-dom";
 
 const PAGE_SIZE = 20;
@@ -79,7 +80,8 @@ const NotificationsPage = () => {
   const setParam = (updates: Record<string, string | number | undefined>) => {
     const next = new URLSearchParams(params);
     Object.entries(updates).forEach(([key, value]) => {
-      if (value === undefined || value === "" || value === "all") next.delete(key);
+      if (value === undefined || value === "" || value === "all")
+        next.delete(key);
       else next.set(key, String(value));
     });
     if (!("page" in updates)) next.delete("page");
@@ -103,10 +105,14 @@ const NotificationsPage = () => {
     severity,
     search,
   });
-  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
-    enabled: allowed,
-    keepPreviousData: true,
-  });
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(
+    getKey(),
+    api,
+    {
+      enabled: allowed,
+      keepPreviousData: true,
+    },
+  );
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: [NOTIFICATIONS_KEY] });
@@ -135,7 +141,18 @@ const NotificationsPage = () => {
   const items = data?.results ?? [];
   const total = data?.count ?? 0;
   const unread = data?.unreadCount ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const isFiltered = Boolean(
+    search || status !== "all" || type !== "all" || severity !== "all",
+  );
+  const clearFilters = () => {
+    setSearchInput("");
+    setParam({
+      search: undefined,
+      status: undefined,
+      type: undefined,
+      severity: undefined,
+    });
+  };
 
   return (
     <div>
@@ -163,39 +180,37 @@ const NotificationsPage = () => {
           label: tab.label,
           count: tab.value === "unread" && unread ? unread : undefined,
         }))}
-        className="mb-3 overflow-y-hidden"
+        className="mb-3"
       />
 
       <Toolbar>
-        <div className="relative w-full sm:w-72">
-          <FiSearch
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-gray-400"
-          />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Search order id, product, admin"
-            aria-label="Search order id, product, admin"
-            className={getFieldClass(false, "not-[textarea]:h-8 pr-3 pl-8")}
-          />
-        </div>
-        <SelectField
+        <SearchField
+          live
+          value={searchInput}
+          onSubmit={setSearchInput}
+          placeholder="Search order id, product, admin"
+          className="w-full sm:w-72"
+        />
+        <FilterSelect
           allLabel="All types"
           value={type === "all" ? "" : type}
           options={TYPE_OPTIONS}
           onChange={(value) => setParam({ type: value })}
         />
-        <SelectField
+        <FilterSelect
           allLabel="All severities"
           value={severity === "all" ? "" : severity}
           options={SEVERITY_OPTIONS}
           onChange={(value) => setParam({ severity: value })}
         />
+        {isFiltered ? (
+          <Button variant="ghost" size="sm" onClick={clearFilters}>
+            Clear all
+          </Button>
+        ) : null}
       </Toolbar>
 
-      <div className="overflow-hidden rounded-lg border border-line bg-surface">
+      <Panel flush className="overflow-hidden">
         {isLoading ? (
           <TableSkeleton rows={6} />
         ) : isError ? (
@@ -205,8 +220,14 @@ const NotificationsPage = () => {
           />
         ) : items.length === 0 ? (
           <EmptyState
-            title="No notifications found"
-            message="Try a different filter."
+            title={
+              isFiltered ? "No notifications match" : "No notifications yet"
+            }
+            message={
+              isFiltered
+                ? "Change or clear the filters to see more."
+                : "Cancelled or edited orders and product changes appear here."
+            }
           />
         ) : (
           <ul
@@ -215,11 +236,11 @@ const NotificationsPage = () => {
             {items.map((item) => (
               <li
                 key={item._id}
-                className="group m-0 flex items-start transition-colors hover:bg-gray-50"
+                className="m-0 flex items-start transition-colors hover:bg-gray-50"
               >
                 <Link
                   to={ROUTES.NOTIFICATIONS.VIEW(item._id)}
-                  className="flex min-w-0 flex-1 items-start gap-3 py-3 pr-2 pl-4 focus-visible:-outline-offset-2"
+                  className="flex min-w-0 flex-1 items-start gap-3 py-3 pr-2 pl-5 focus-visible:-outline-offset-2"
                 >
                   <span
                     className={`mt-1.5 size-1.5 shrink-0 rounded-full ${item.isRead ? "" : "bg-brand-600"}`}
@@ -243,7 +264,7 @@ const NotificationsPage = () => {
                         <SeverityBadge severity={item.severity} />
                       ) : null}
                     </span>
-                    <span className="mt-0.5 block text-[13px] text-gray-600">
+                    <span className="mt-0.5 block text-ui break-words text-gray-600">
                       {item.message}
                     </span>
                     <span className="mt-1 block text-xs text-gray-500">
@@ -264,7 +285,7 @@ const NotificationsPage = () => {
                   </span>
                   <span
                     title={formatDateTime(item.createdAt)}
-                    className="hidden shrink-0 pt-0.5 text-xs whitespace-nowrap sm:block text-gray-500"
+                    className="hidden shrink-0 pt-0.5 text-xs whitespace-nowrap text-gray-500 sm:block"
                   >
                     {timeAgo(item.createdAt)}
                   </span>
@@ -276,7 +297,7 @@ const NotificationsPage = () => {
                       ? markUnread.mutate(item._id)
                       : markRead.mutate(item._id)
                   }
-                  className="mt-1.5 mr-2"
+                  className="mt-2 mr-3"
                 >
                   {item.isRead ? (
                     <FiMail aria-hidden className="size-4" />
@@ -288,17 +309,16 @@ const NotificationsPage = () => {
             ))}
           </ul>
         )}
-      </div>
-
-      {total > PAGE_SIZE && (
-        <AdminListFooter
-          totalCount={total}
-          page={page}
-          pageSize={PAGE_SIZE}
-          totalPages={totalPages}
-          onPageChange={(next) => setParam({ page: next })}
-        />
-      )}
+        {total > PAGE_SIZE && !isError ? (
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            onPageChange={(next) => setParam({ page: next })}
+            className="min-h-12 border-t border-line py-2 pr-3 pl-5"
+          />
+        ) : null}
+      </Panel>
     </div>
   );
 };

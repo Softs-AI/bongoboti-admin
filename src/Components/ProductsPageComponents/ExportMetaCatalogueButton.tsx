@@ -33,7 +33,7 @@ const ExportMetaCatalogueButton = ({ className }: { className?: string }) => {
           : `Exported ${exported} products`,
       );
     } catch {
-      toast.error("Could not export the catalogue");
+      toast.error("The catalogue could not be exported");
     } finally {
       setIsExporting(false);
     }
@@ -48,7 +48,7 @@ const ExportMetaCatalogueButton = ({ className }: { className?: string }) => {
       className={className}
     >
       <span className="max-sm:sr-only">
-        {isExporting ? "Exporting..." : "Meta catalogue"}
+        Meta catalogue
       </span>
     </Button>
   );

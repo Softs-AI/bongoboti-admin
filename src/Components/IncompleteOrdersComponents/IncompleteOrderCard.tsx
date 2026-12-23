@@ -16,8 +16,7 @@ import {
 import OrderNotesViewer from "../Orders/SingleOrderRowComponents/OrderNotesViewer";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
 import RowActionMenu from "../ReusableComponents/RowActionMenu/RowActionMenu";
-import StatusViewer from "../ReusableComponents/StatusViewer";
-import { Button, IconButton } from "../ui";
+import { Button, IconButton, StatusBadge } from "../ui";
 import {
   estimateIncompleteTotal,
   formatDateTimeFull,
@@ -78,7 +77,7 @@ const IncompleteOrderCard = ({
   };
 
   return (
-    <article className="grid grid-cols-1 gap-x-8 gap-y-4 px-4 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]">
+    <article className="grid grid-cols-1 gap-x-8 gap-y-4 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]">
       {/* Customer */}
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -86,12 +85,12 @@ const IncompleteOrderCard = ({
           <h2 className="min-w-0 truncate text-sm font-semibold text-gray-900">
             {order.name || "Unnamed customer"}
           </h2>
-          <StatusViewer status={order.status} />
+          <StatusBadge status={order.status} />
         </div>
         <div className="mt-1 flex items-center">
           <a
             href={`tel:${order.phoneNumber}`}
-            className="mr-1 inline-flex items-center gap-1.5 text-sm font-medium text-gray-900 tabular-nums hover:text-brand-600"
+            className="mr-1 inline-flex items-center gap-1.5 text-ui font-medium text-gray-900 tabular-nums hover:text-brand-600"
           >
             <FiPhone aria-hidden className="size-3.5 text-gray-400" />
             {order.phoneNumber}
@@ -103,7 +102,7 @@ const IncompleteOrderCard = ({
             <FiCopy className="size-3.5" />
           </IconButton>
         </div>
-        <p className="text-sm break-words text-gray-700">
+        <p className="text-ui break-words text-gray-700">
           {order.deliveryAddress || (
             <span className="text-gray-500">No address</span>
           )}
@@ -126,7 +125,7 @@ const IncompleteOrderCard = ({
 
       {/* Cart */}
       <div className="min-w-0">
-        <p className="mb-2 flex items-baseline justify-between gap-3 text-sm">
+        <p className="mb-2 flex items-baseline justify-between gap-3 text-ui">
           <span className="text-gray-500 tabular-nums">
             {itemCount} item{itemCount === 1 ? "" : "s"}
           </span>
@@ -137,11 +136,11 @@ const IncompleteOrderCard = ({
             </span>
           </span>
         </p>
-        <ul className="m-0 list-none space-y-2">
+        <ul className="space-y-2">
           {visibleItems?.map((product: IncompleteOrderProduct) => (
             <li
               key={product.productDetails?._id}
-              className="mb-0 flex items-center gap-3"
+              className="flex items-center gap-3"
             >
               <ImageViewer
                 imageUrl={product.productDetails?.mainImageUrl}
@@ -150,7 +149,7 @@ const IncompleteOrderCard = ({
               />
               <div className="min-w-0 flex-1">
                 <p
-                  className="truncate text-sm text-gray-900"
+                  className="truncate text-ui text-gray-900"
                   title={product.productDetails?.name}
                 >
                   {product.productDetails?.name}
@@ -161,7 +160,7 @@ const IncompleteOrderCard = ({
                     .join(", ")}
                 </p>
               </div>
-              <p className="shrink-0 text-right text-sm text-gray-900 tabular-nums">
+              <p className="shrink-0 text-right text-ui text-gray-900 tabular-nums">
                 {product.quantity} × {money(product.productDetails?.discountPrice)}
               </p>
             </li>
@@ -187,7 +186,6 @@ const IncompleteOrderCard = ({
         <div className="flex items-center gap-2 lg:justify-end">
           {isPending ? (
             <Button
-              variant="primary"
               size="sm"
               icon={<FiShoppingBag aria-hidden />}
               onClick={onProcess}
@@ -197,12 +195,13 @@ const IncompleteOrderCard = ({
           ) : null}
           <Button
             size="sm"
+            variant="ghost"
             icon={<FiClock aria-hidden />}
             onClick={onCheckHistory}
             loading={isCheckingHistory}
             title="Check this customer's previous orders"
           >
-            {isCheckingHistory ? "Checking..." : "Order history"}
+            Order history
           </Button>
           <RowActionMenu
             label="More actions"

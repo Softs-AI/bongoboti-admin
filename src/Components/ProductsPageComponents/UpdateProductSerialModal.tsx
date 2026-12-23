@@ -1,39 +1,40 @@
 import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import { useFormik } from "formik";
-import toast from "react-hot-toast";
 import * as Yup from "yup";
-import {
-  fieldHelperClass,
-  fieldLabelClass,
-  getFieldClass,
-} from "../ReusableComponents/formFieldStyles";
+import { NumberField } from "../ui";
 import ProductQuickEditModal from "./ProductQuickEditModal";
+
+export interface ProductSerials {
+  productWiseSerial: number;
+  brandWiseSerial: number;
+  categoryWiseSerial: number;
+}
 
 interface Props {
   onClose: () => void;
   product: AdminSingleProductType;
-  handleUpdate: (values: {
-    productWiseSerial: number;
-    brandWiseSerial: number;
-    categoryWiseSerial: number;
-  }) => Promise<void>;
+  handleUpdate: (values: ProductSerials) => Promise<void>;
 }
 
-const SERIAL_FIELDS = [
+const SERIAL_FIELDS: {
+  name: keyof ProductSerials;
+  label: string;
+  helper: string;
+}[] = [
   {
-    name: "productWiseSerial" as const,
+    name: "productWiseSerial",
     label: "Product serial",
-    description: "Position in the all-products listing",
+    helper: "Position in the list of all products.",
   },
   {
-    name: "brandWiseSerial" as const,
+    name: "brandWiseSerial",
     label: "Brand serial",
-    description: "Position within its brand",
+    helper: "Position within its brand.",
   },
   {
-    name: "categoryWiseSerial" as const,
+    name: "categoryWiseSerial",
     label: "Category serial",
-    description: "Position within its category",
+    helper: "Position within its category.",
   },
 ];
 
@@ -42,12 +43,12 @@ const serialSchema = Yup.number()
   .integer("Must be a whole number")
   .required("Required");
 
-export default function UpdateProductSerialModal({
+const UpdateProductSerialModal = ({
   onClose,
   product,
   handleUpdate,
-}: Props) {
-  const formik = useFormik({
+}: Props) => {
+  const formik = useFormik<ProductSerials>({
     initialValues: {
       productWiseSerial: Number(product.productWiseSerial ?? 0),
       brandWiseSerial: Number(product.brandWiseSerial ?? 0),
@@ -67,14 +68,14 @@ export default function UpdateProductSerialModal({
         });
         onClose();
       } catch {
-        toast.error("Failed to update serials");
+        // The caller has shown the error; the dialog stays open for a retry.
       }
     },
   });
 
   return (
     <ProductQuickEditModal
-      title="Sorting serials"
+      title="Sort order"
       product={product}
       onClose={onClose}
       onSubmit={formik.handleSubmit}
@@ -83,43 +84,23 @@ export default function UpdateProductSerialModal({
       saveLabel="Save serials"
     >
       <p className="text-sm text-gray-500">
-        Lower serial numbers appear first in their listing.
+        Lower serial numbers appear first in their list.
       </p>
-      {SERIAL_FIELDS.map((field) => {
-        const error = formik.touched[field.name]
-          ? formik.errors[field.name]
-          : "";
-        return (
-          <div key={field.name}>
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <label htmlFor={field.name} className={fieldLabelClass}>
-                  {field.label}
-                </label>
-                <p className={fieldHelperClass}>{field.description}</p>
-              </div>
-              <div className="w-28 shrink-0">
-                <input
-                  id={field.name}
-                  type="number"
-                  name={field.name}
-                  value={formik.values[field.name]}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  aria-invalid={Boolean(error)}
-                  className={getFieldClass(
-                    Boolean(error),
-                    "text-right tabular-nums",
-                  )}
-                />
-              </div>
-            </div>
-            {error ? (
-              <p className="mt-1 text-right text-xs text-red-700">{error}</p>
-            ) : null}
-          </div>
-        );
-      })}
+      {SERIAL_FIELDS.map((field) => (
+        <NumberField
+          key={field.name}
+          label={field.label}
+          helper={field.helper}
+          name={field.name}
+          inputMode="numeric"
+          value={formik.values[field.name]}
+          onChange={formik.handleChange}
+          onBlur={formik.handleBlur}
+          error={formik.touched[field.name] && formik.errors[field.name]}
+        />
+      ))}
     </ProductQuickEditModal>
   );
-}
+};
+
+export default UpdateProductSerialModal;

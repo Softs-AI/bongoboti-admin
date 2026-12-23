@@ -1,26 +1,26 @@
-import { showBlankImage } from "@/utils/imageFallback";
-import { AWS_IMAGE_URL } from "@/environment/environment";
 import { getAdminProductListApi } from "@/services/adminProductsServices";
 import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { FiPlus, FiSearch, FiX } from "react-icons/fi";
-import AdminFormModal from "../ReusableComponents/AdminFormModal";
-import {
-  SearchField,
-  SelectField,
-} from "../ReusableComponents/FilterControls/FilterControls";
-import Modal from "../ReusableComponents/Modal/Modal";
-import CustomPagination from "../ReusableComponents/PaginationComponent/CustomPagination";
-import { Button, EmptyState, IconButton, TableSkeleton } from "../ui";
 import toast from "react-hot-toast";
+import { FiPlus, FiSearch, FiX } from "react-icons/fi";
+import {
+  Button,
+  Combobox,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  FilterBar,
+  formatTaka,
+  IconButton,
+  Pagination,
+  SearchField,
+  SelectOption,
+  TableSkeleton,
+  Thumb,
+} from "../ui";
 
 const PAGE_SIZE = 12;
-
-interface FilterOption {
-  label: string;
-  value: string;
-}
 
 interface SelectProductsFieldProps {
   selectedProducts: AdminSingleProductType[];
@@ -36,8 +36,8 @@ interface SelectProductsFieldProps {
   modalDescription: string;
   maxItems?: number;
   // Supplied by the parent, which already loads these lists.
-  brandOptions: FilterOption[];
-  categoryOptions: FilterOption[];
+  brandOptions: SelectOption[];
+  categoryOptions: SelectOption[];
   // Slugs of the product being edited — the filters start here.
   defaultBrandSlug?: string;
   defaultCategorySlug?: string;
@@ -45,8 +45,10 @@ interface SelectProductsFieldProps {
   currentProductId?: string;
 }
 
-const productImage = (product: AdminSingleProductType) =>
-  `${AWS_IMAGE_URL}/${product.mainImageUrl}`;
+const productMeta = (product: AdminSingleProductType) =>
+  `${formatTaka(product.discountPrice || product.price, 2)}${
+    product.size ? `, ${product.size}` : ""
+  }`;
 
 const SelectProductsField = ({
   selectedProducts,
@@ -65,8 +67,7 @@ const SelectProductsField = ({
   defaultCategorySlug,
   currentProductId,
 }: SelectProductsFieldProps) => {
-  const [isSelectProductsModalOpen, setIsSelectProductsModalOpen] =
-    useState(false);
+  const [isOpen, setIsOpen] = useState(false);
 
   const [productName, setProductName] = useState<string>("");
   const [productId, setProductId] = useState<string>("");
@@ -108,6 +109,8 @@ const SelectProductsField = ({
     data: products,
     isLoading,
     isFetching,
+    isError,
+    refetch,
   } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
     keepPreviousData: true,
@@ -132,19 +135,19 @@ const SelectProductsField = ({
       return;
     }
 
-    setSelectedProducts((prevSelected) => {
-      const current = prevSelected ?? [];
-      if (current.some((p) => p._id === product._id)) {
-        toast.success(`Product removed from ${title.toLowerCase()}`);
-        return current.filter((p) => p._id !== product._id);
-      }
-      if (maxItems && current.length >= maxItems) {
-        toast.error(`You can select maximum ${maxItems} products`);
-        return current;
-      }
-      toast.success(`Product added to ${title.toLowerCase()}`);
-      return [...current, product];
-    });
+    if (isSelected(product)) {
+      setSelectedProducts((previous) =>
+        previous.filter((single) => single._id !== product._id),
+      );
+      toast.success(`Product removed from ${title.toLowerCase()}`);
+      return;
+    }
+    if (isLimitReached) {
+      toast.error(`You can select at most ${maxItems} products`);
+      return;
+    }
+    setSelectedProducts((previous) => [...(previous ?? []), product]);
+    toast.success(`Product added to ${title.toLowerCase()}`);
   };
 
   const removeProduct = (id: string) => {
@@ -161,7 +164,7 @@ const SelectProductsField = ({
   };
 
   return (
-    <div className="w-full">
+    <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-medium text-gray-900">
@@ -178,26 +181,20 @@ const SelectProductsField = ({
         <Button
           size="sm"
           icon={<FiPlus aria-hidden />}
-          onClick={() => setIsSelectProductsModalOpen(true)}
+          onClick={() => setIsOpen(true)}
         >
           {buttonLabel}
         </Button>
       </div>
 
-      {/* Selected products */}
       {selectedCount > 0 ? (
         <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-x-6 sm:grid-cols-2">
-          {selectedProducts?.map((product) => (
+          {selectedProducts.map((product) => (
             <li
               key={product._id}
-              className="mb-0 flex items-center gap-3 border-b border-line py-2"
+              className="m-0 flex items-center gap-3 border-b border-line py-2"
             >
-              <img
-                src={productImage(product)}
-                alt=""
-                onError={showBlankImage}
-                className="size-10 shrink-0 rounded-md border border-line bg-gray-50 object-cover"
-              />
+              <Thumb src={product.mainImageUrl} className="size-10" />
               <div className="min-w-0 flex-1">
                 <p
                   className="truncate text-sm text-gray-900"
@@ -206,15 +203,14 @@ const SelectProductsField = ({
                   {product.name}
                 </p>
                 <p className="text-xs text-gray-500 tabular-nums">
-                  ৳{product.discountPrice || product.price || "N/A"}
-                  {product.size ? `, ${product.size}` : ""}
+                  {productMeta(product)}
                 </p>
               </div>
               <IconButton
                 label={`Remove ${product.name}`}
                 onClick={() => removeProduct(product._id)}
               >
-                <FiX className="size-4" />
+                <FiX aria-hidden className="size-4" />
               </IconButton>
             </li>
           ))}
@@ -225,137 +221,126 @@ const SelectProductsField = ({
         </p>
       )}
 
-      {/* Selection modal */}
-      <Modal
-        setShowModal={setIsSelectProductsModalOpen}
-        showModal={isSelectProductsModalOpen}
-      >
-        <AdminFormModal
-          title={modalTitle}
-          subtitle={modalDescription}
-          maxWidth="max-w-3xl"
-          onClose={() => setIsSelectProductsModalOpen(false)}
-          footer={
-            <div className="flex w-full flex-wrap items-center justify-between gap-3">
-              <div>
-                {(products?.totalPage ?? 0) > 1 ? (
-                  <CustomPagination
-                    currentPage={page}
-                    totalPages={products?.totalPage ?? 1}
-                    handlePageChange={(value: number) => setPage(value)}
-                  />
-                ) : null}
-              </div>
-              <Button
-                variant="primary"
-                onClick={() => setIsSelectProductsModalOpen(false)}
-              >
-                Done
-              </Button>
-            </div>
-          }
-        >
-          {/* Filters */}
-          <div className="sticky -top-5 z-10 -mx-5 -mt-5 border-b border-line bg-white px-5 py-3">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4">
-              <SearchField
-                placeholder="Product name"
-                value={productName}
-                onSubmit={(value) => applyFilter(() => setProductName(value))}
-              />
-              <SearchField
-                placeholder="Product ID"
-                value={productId}
-                onSubmit={(value) => applyFilter(() => setProductId(value))}
-              />
-              <SelectField
-                allLabel="All brands"
-                options={brandOptions}
-                value={brandSlug}
-                onChange={(value) =>
-                  applyFilter(() => setBrandSlugOverride(value))
-                }
-              />
-              <SelectField
-                allLabel="All categories"
-                options={categoryOptions}
-                value={categorySlug}
-                onChange={(value) =>
-                  applyFilter(() => setCategorySlugOverride(value))
-                }
-              />
-            </div>
-
-            <div className="mt-2 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-              <span className="font-medium text-gray-900">
-                {selectedCount} selected
-                {maxItems ? ` (max ${maxItems})` : ""}
+      <Dialog
+        open={isOpen}
+        flush
+        onClose={() => setIsOpen(false)}
+        size="lg"
+        title={modalTitle}
+        description={modalDescription}
+        footer={
+          <>
+            <p role="status" className="mr-auto text-xs text-gray-500">
+              <span className="font-medium text-gray-900 tabular-nums">
+                {selectedCount} selected{maxItems ? ` (max ${maxItems})` : ""}
               </span>
-              {typeof products?.totalCount === "number" && (
-                <span>{products.totalCount} products found</span>
-              )}
-              {isLimitReached && (
-                <span className="text-amber-700">
-                  Limit reached, remove one to add another
+              {isLimitReached ? (
+                <span className="ml-2 text-amber-700">
+                  Remove one to add another
                 </span>
-              )}
-              {isFetching && !isLoading && <span>Updating...</span>}
-              {hasFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="ml-auto"
-                  onClick={clearFilters}
-                >
-                  Clear filters
-                </Button>
-              )}
-            </div>
-          </div>
+              ) : null}
+            </p>
+            <Button variant="primary" onClick={() => setIsOpen(false)}>
+              Done
+            </Button>
+          </>
+        }
+      >
+        <div className="sticky top-0 z-10 border-b border-line bg-surface px-5 pt-4 pb-1">
+          <FilterBar
+            search={{
+              placeholder: "Product name",
+              value: productName,
+              onSubmit: (value) => applyFilter(() => setProductName(value)),
+              className: "w-full sm:w-44",
+            }}
+            onClear={hasFilters ? clearFilters : undefined}
+          >
+            <SearchField
+              placeholder="Product ID"
+              value={productId}
+              onSubmit={(value) => applyFilter(() => setProductId(value))}
+              className="max-sm:w-full sm:w-32"
+            />
+            <Combobox
+              filter
+              clearable
+              size="sm"
+              aria-label="Brand"
+              placeholder="All brands"
+              value={brandSlug}
+              valueLabel={brandSlug}
+              options={brandOptions}
+              onChange={(value) =>
+                applyFilter(() => setBrandSlugOverride(value))
+              }
+              className="max-sm:w-[calc(50%-0.25rem)] sm:w-36"
+            />
+            <Combobox
+              filter
+              clearable
+              size="sm"
+              aria-label="Category"
+              placeholder="All categories"
+              value={categorySlug}
+              valueLabel={categorySlug}
+              options={categoryOptions}
+              onChange={(value) =>
+                applyFilter(() => setCategorySlugOverride(value))
+              }
+              className="max-sm:w-[calc(50%-0.25rem)] sm:w-40"
+            />
+          </FilterBar>
+        </div>
 
-          {/* Results */}
-          {isLoading ? (
-            <TableSkeleton />
-          ) : products?.results?.length ? (
-            <ul className="m-0 -my-5 list-none divide-y divide-line">
+        {isLoading ? (
+          <TableSkeleton />
+        ) : isError ? (
+          <ErrorState
+            message="Products could not be loaded."
+            onRetry={() => refetch()}
+          />
+        ) : products?.results?.length ? (
+          <>
+            <ul
+              aria-busy={isFetching}
+              className={`m-0 list-none divide-y divide-line px-5 transition-opacity ${
+                isFetching ? "opacity-60" : ""
+              }`}
+            >
               {products.results.map((product: AdminSingleProductType) => {
                 const selected = isSelected(product);
                 const isSelf = isCurrentProduct(product);
-                const blockedByLimit = !selected && !isSelf && isLimitReached;
-                const disabled = isSelf || blockedByLimit;
-
+                const isBlocked = !selected && !isSelf && isLimitReached;
                 return (
                   <li
                     key={product._id}
-                    className={`mb-0 flex items-center gap-3 py-2.5 ${
-                      isSelf ? "opacity-60" : ""
-                    }`}
+                    className="m-0 flex items-center gap-3 py-2.5"
                   >
-                    <img
-                      src={productImage(product)}
-                      alt=""
-                      onError={showBlankImage}
-                      className="size-12 shrink-0 rounded-md border border-line bg-gray-50 object-cover"
-                    />
+                    <Thumb src={product.mainImageUrl} className="size-12" />
                     <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-sm font-medium text-gray-900">
+                      <p className="line-clamp-2 text-sm font-medium break-words text-gray-900">
                         {product.name}
                       </p>
                       <p className="text-xs text-gray-500 tabular-nums">
-                        ৳{product.discountPrice || product.price || "N/A"}
-                        {product.size ? `, ${product.size}` : ""}
+                        {productMeta(product)}
                       </p>
                     </div>
                     <Button
                       size="sm"
                       variant={selected ? "danger-soft" : "secondary"}
+                      aria-label={
+                        isSelf
+                          ? undefined
+                          : `${selected ? "Remove" : "Add"} ${product.name}`
+                      }
                       onClick={() => toggleProduct(product)}
-                      disabled={disabled}
+                      disabled={isSelf || isBlocked}
                       title={
                         isSelf
                           ? "This is the product you are editing"
-                          : blockedByLimit
-                            ? `Maximum ${maxItems} products`
+                          : isBlocked
+                            ? `At most ${maxItems} products`
                             : undefined
                       }
                     >
@@ -365,15 +350,23 @@ const SelectProductsField = ({
                 );
               })}
             </ul>
-          ) : (
-            <EmptyState
-              icon={<FiSearch />}
-              title="No products found"
-              message="Try fewer or different filters."
+            <Pagination
+              className="border-t border-line px-5 py-2"
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={products.totalCount}
+              totalPages={products.totalPage ?? 1}
+              onPageChange={setPage}
             />
-          )}
-        </AdminFormModal>
-      </Modal>
+          </>
+        ) : (
+          <EmptyState
+            icon={<FiSearch />}
+            title="No products found"
+            message="Try fewer or different filters."
+          />
+        )}
+      </Dialog>
     </div>
   );
 };

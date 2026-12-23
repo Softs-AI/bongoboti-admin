@@ -1,15 +1,12 @@
 import { Panel, Segmented } from "@/Components/ui";
+import { BarChart, Change, ChartEmpty } from "@/Components/ui/charts";
 import { DailyOrderSummeryData } from "@/Types/dashboardTypes";
 import { ReactNode, useState } from "react";
-import { axisChartOptions } from "../ReusableComponents/Graphs/chartOptions";
-import ChartFigure from "../ReusableComponents/Graphs/ChartFigure";
 import {
-  formatCompact,
   formatDayLabel,
   formatNumber,
   formatTaka,
 } from "../ReusableComponents/ReportsUI/reportFormatters";
-import ChangeLine from "../ReusableComponents/SellSummeryComponents/ChangeLine";
 
 const HourlySalesBreakdown = ({
   dailyOrderSummeryData,
@@ -44,12 +41,6 @@ const HourlySalesBreakdown = ({
   // Always show graph from 12AM → 11PM
   const hours = Array.from({ length: 24 }, (_, i) => i);
 
-  /*
-  =========================================
-  ORDER COUNT MAP
-  =========================================
-  */
-
   const todayMap = new Map(
     (dailyOrderSummeryData?.selectedDate?.hourlyBreakdown ?? []).map((h) => [
       h.hour,
@@ -63,12 +54,6 @@ const HourlySalesBreakdown = ({
       h.totalOrders,
     ])
   );
-
-  /*
-  =========================================
-  ORDER AMOUNT MAP
-  =========================================
-  */
 
   const todayAmountMap = new Map(
     (dailyOrderSummeryData?.selectedDate?.hourlyBreakdown ?? []).map((h) => [
@@ -88,12 +73,6 @@ const HourlySalesBreakdown = ({
     ])
   );
 
-  /*
-  =========================================
-  SERIES DATA
-  =========================================
-  */
-
   const todaySeriesData = hours.map((hour) => todayMap.get(hour) ?? 0);
 
   const yesterdaySeriesData = hours.map((hour) => yesterdayMap.get(hour) ?? 0);
@@ -105,12 +84,6 @@ const HourlySalesBreakdown = ({
   const yesterdayAmountSeriesData = hours.map(
     (hour) => yesterdayAmountMap.get(hour) ?? 0
   );
-
-  /*
-  =========================================
-  CURRENT HOUR COMPARISON
-  =========================================
-  */
 
   // Dhaka time, as the API buckets hours in Asia/Dhaka.
   const dhakaNow = new Date(
@@ -143,12 +116,6 @@ const HourlySalesBreakdown = ({
     .slice(0, currentHour + 1)
     .reduce((sum, value) => sum + value, 0);
 
-  /*
-  =========================================
-  CHART SERIES
-  =========================================
-  */
-
   /* Orders or Sales drives which pair of maps the chart reads. */
   const [metric, setMetric] = useState<"orders" | "sales">("orders");
   const isSales = metric === "sales";
@@ -177,21 +144,6 @@ const HourlySalesBreakdown = ({
   const formatValue = isSales ? formatTaka : formatNumber;
   const hasOrders = todayTotal > 0 || previousTotal > 0;
 
-  const options = axisChartOptions({
-    categories: hours.map((hour) => formatHour(hour)),
-    tickAmount: 8,
-    formatAxis: (value) =>
-      isSales
-        ? `৳${formatCompact(value)}`
-        : Number.isInteger(value)
-          ? formatNumber(value)
-          : "",
-    formatValue: (value) =>
-      isSales
-        ? formatTaka(value)
-        : `${formatNumber(value)} ${value === 1 ? "order" : "orders"}`,
-  });
-
   return (
     <Panel
       title="Hour by hour"
@@ -207,88 +159,92 @@ const HourlySalesBreakdown = ({
           ]}
         />
       }
-      flush
     >
       {hasOrders ? (
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 pt-4">
-          <p className="text-xl font-semibold text-gray-900 tabular-nums">
-            {formatValue(
-              isSales ? todayAmountTillCurrentHour : todayTillCurrentHour,
-            )}
-          </p>
-          <ChangeLine
-            current={isSales ? todayAmountTillCurrentHour : todayTillCurrentHour}
-            previous={
+        <>
+          <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p className="text-figure font-semibold text-gray-900 tabular-nums">
+              {formatValue(
+                isSales ? todayAmountTillCurrentHour : todayTillCurrentHour,
+              )}
+            </p>
+            <Change
+              current={
+                isSales ? todayAmountTillCurrentHour : todayTillCurrentHour
+              }
+              previous={
+                isSales
+                  ? yesterdayAmountTillCurrentHour
+                  : yesterdayTillCurrentHour
+              }
+              format={formatValue}
+              versus={
+                isViewingToday
+                  ? `vs ${previousDateLabel} up to the same hour`
+                  : `vs ${previousDateLabel}`
+              }
+            />
+          </div>
+
+          <BarChart
+            label={`${isSales ? "Sales" : "Orders"} per hour, ${selectedDateLabel} against ${previousDateLabel}`}
+            height={245}
+            categories={hours.map((hour) => formatHour(hour))}
+            tooltipTitle={(index) => formatHourRange(index)}
+            series={[
+              { name: selectedDateLabel, data: todayValues },
+              { name: previousDateLabel, data: previousValues, comparison: true },
+            ]}
+            format={
               isSales
-                ? yesterdayAmountTillCurrentHour
-                : yesterdayTillCurrentHour
-            }
-            format={formatValue}
-            suffix={
-              isViewingToday
-                ? `vs ${previousDateLabel} up to the same hour`
-                : `vs ${previousDateLabel}`
+                ? "taka"
+                : (value) =>
+                    `${formatNumber(value)} ${value === 1 ? "order" : "orders"}`
             }
           />
-        </div>
-      ) : null}
 
-      <div className={hasOrders ? "px-2 pt-2" : "py-12"}>
-        <ChartFigure
-          label={`${isSales ? "Sales" : "Orders"} per hour, ${selectedDateLabel} against ${previousDateLabel}`}
-          type="line"
-          height={280}
-          series={[
-            { name: selectedDateLabel, type: "column", data: todayValues },
-            { name: previousDateLabel, type: "line", data: previousValues },
-          ]}
-          options={{
-            ...options,
-            plotOptions: { bar: { columnWidth: "55%", borderRadius: 2 } },
-            stroke: { width: [0, 2], curve: "straight" },
-            markers: { size: 0, hover: { size: 4 } },
-            yaxis: { ...options.yaxis, min: 0, forceNiceScale: true },
-          }}
-          emptyMessage={`No orders on ${selectedDateLabel} or ${previousDateLabel}.`}
+          <dl className="mt-1 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line pt-4 lg:grid-cols-4">
+            <HourStat label="Peak hour">
+              {peakValue ? formatHourRange(peakHour) : "–"}
+            </HourStat>
+            <HourStat label="In the peak hour">
+              {formatValue(peakValue)}
+            </HourStat>
+            <HourStat label="By the end of it">
+              {formatValue(
+                todayValues
+                  .slice(0, peakHour + 1)
+                  .reduce((sum, value) => sum + value, 0),
+              )}
+              <span className="ml-1 font-normal text-gray-500">
+                of {formatValue(todayTotal)}
+              </span>
+            </HourStat>
+            <HourStat label="Whole day">
+              {formatValue(todayTotal)}
+              <span className="ml-1 font-normal text-gray-500">
+                vs {formatValue(previousTotal)}
+              </span>
+              {isViewingToday ? (
+                <Change
+                  current={todayTotal}
+                  previous={previousTotal}
+                  format={formatValue}
+                />
+              ) : null}
+              {isSales && todayCancelled > 0 ? (
+                <p className="text-xs font-normal text-gray-500">
+                  Includes {formatValue(todayCancelled)} cancelled
+                </p>
+              ) : null}
+            </HourStat>
+          </dl>
+        </>
+      ) : (
+        <ChartEmpty
+          message={`No orders on ${selectedDateLabel} or ${previousDateLabel}.`}
         />
-      </div>
-
-      {hasOrders ? (
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line px-4 py-3 lg:grid-cols-4">
-          <HourStat label="Peak hour">
-            {peakValue ? formatHourRange(peakHour) : "–"}
-          </HourStat>
-          <HourStat label="In the peak hour">{formatValue(peakValue)}</HourStat>
-          <HourStat label="By the end of it">
-            {formatValue(
-              todayValues
-                .slice(0, peakHour + 1)
-                .reduce((sum, value) => sum + value, 0),
-            )}
-            <span className="ml-1 font-normal text-gray-500">
-              of {formatValue(todayTotal)}
-            </span>
-          </HourStat>
-          <HourStat label="Whole day">
-            {formatValue(todayTotal)}
-            <span className="ml-1 font-normal text-gray-500">
-              vs {formatValue(previousTotal)}
-            </span>
-            {isViewingToday ? (
-              <ChangeLine
-                current={todayTotal}
-                previous={previousTotal}
-                format={formatValue}
-              />
-            ) : null}
-            {isSales && todayCancelled > 0 ? (
-              <p className="text-xs font-normal text-gray-500">
-                Includes {formatValue(todayCancelled)} cancelled
-              </p>
-            ) : null}
-          </HourStat>
-        </dl>
-      ) : null}
+      )}
     </Panel>
   );
 };
@@ -302,7 +258,7 @@ const HourStat = ({
 }) => (
   <div className="min-w-0">
     <dt className="text-xs text-gray-500">{label}</dt>
-    <dd className="mt-0.5 text-sm font-medium text-gray-900 tabular-nums">
+    <dd className="mt-0.5 text-ui font-medium text-gray-900 tabular-nums">
       {children}
     </dd>
   </div>

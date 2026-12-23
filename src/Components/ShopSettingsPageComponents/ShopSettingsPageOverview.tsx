@@ -1,20 +1,27 @@
 import MetaCatalogSyncPanel from "@/Components/MetaCatalog/MetaCatalogSyncPanel";
 import AdminImageSelector from "@/Components/ReusableComponents/AdminImageSelector";
-import AdminToggleField from "@/Components/ReusableComponents/AdminToggleField";
 import SeoFieldMeter from "@/Components/ReusableComponents/SeoFieldMeter";
 import {
   AddButton,
-  Field,
   RemoveButton,
   SaveBar,
   SectionNav,
   SettingsCard,
-  TagInput,
-  TextArea,
-  TextInput,
+  TagField,
 } from "@/Components/SettingsUI/SettingsUI";
-import { ErrorState, Skeleton } from "@/Components/ui";
-import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
+import {
+  CurrencyField,
+  ErrorState,
+  Field,
+  NumberField,
+  Panel,
+  PasswordField,
+  RadioGroup,
+  Skeleton,
+  Switch,
+  TextAreaField,
+  TextField,
+} from "@/Components/ui";
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import {
   adminUpdateShopSettingsApi,
@@ -23,7 +30,7 @@ import {
 } from "@/services/shopSettingsApis";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-import { useState } from "react";
+import { FormEvent, useState } from "react";
 import toast from "react-hot-toast";
 import {
   FaFacebookF,
@@ -35,33 +42,19 @@ import {
   FaXTwitter,
   FaYoutube,
 } from "react-icons/fa6";
-import {
-  FiActivity,
-  FiGift,
-  FiShoppingBag,
-  FiImage,
-  FiMail,
-  FiMapPin,
-  FiPhone,
-  FiPlus,
-  FiSearch,
-  FiShare2,
-  FiSun,
-  FiTruck,
-  FiType,
-} from "react-icons/fi";
+import { FiMail, FiMapPin, FiPhone } from "react-icons/fi";
 
 const SECTIONS = [
-  { id: "branding", label: "Branding", icon: <FiImage /> },
-  { id: "contact", label: "Contact", icon: <FiPhone /> },
-  { id: "social", label: "Social links", icon: <FiShare2 /> },
-  { id: "announcement", label: "Announcement bar", icon: <FiType /> },
-  { id: "theme", label: "Seasonal theme", icon: <FiSun /> },
-  { id: "delivery", label: "Delivery", icon: <FiTruck /> },
-  { id: "rewards", label: "Rewards & points", icon: <FiGift /> },
-  { id: "meta-catalog", label: "Meta Catalog", icon: <FiShoppingBag /> },
-  { id: "tracking", label: "Tracking & verification", icon: <FiActivity /> },
-  { id: "seo", label: "SEO & sharing", icon: <FiSearch /> },
+  { id: "branding", label: "Branding" },
+  { id: "contact", label: "Contact" },
+  { id: "social", label: "Social links" },
+  { id: "announcement", label: "Announcement bar" },
+  { id: "theme", label: "Seasonal theme" },
+  { id: "delivery", label: "Delivery" },
+  { id: "rewards", label: "Rewards and points" },
+  { id: "meta-catalog", label: "Meta catalogue" },
+  { id: "tracking", label: "Tracking and verification" },
+  { id: "seo", label: "SEO and sharing" },
 ];
 
 const SEASONAL_THEME_OPTIONS = [
@@ -152,10 +145,9 @@ export default function ShopSettingsPageOverview() {
   /** AdminImageSelector passes a File to upload, or null once deleted. */
   const handleImage =
     (onUploaded: (key: string) => void, onRemoved: () => void) =>
-    (file: File | null) =>
-      file ? uploadImage(file, onUploaded) : onRemoved();
+    (file: File | null) => (file ? uploadImage(file, onUploaded) : onRemoved());
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!settings) return;
     setSaving(true);
@@ -163,7 +155,7 @@ export default function ShopSettingsPageOverview() {
       await toast.promise(mutateAsync(settings), {
         loading: "Saving settings...",
         success: "Settings saved",
-        error: (err: any) =>
+        error: (err: { response?: { data?: { message?: string } } }) =>
           err?.response?.data?.message || "Failed to save settings",
       });
     } catch {
@@ -176,10 +168,9 @@ export default function ShopSettingsPageOverview() {
   if (isLoading) return <SettingsSkeleton />;
   if (!settings) {
     return (
-      <ErrorState
-        message="Shop settings could not be loaded."
-        onRetry={() => refetch()}
-      />
+      <Panel flush>
+        <ErrorState message="Shop settings could not be loaded." onRetry={() => refetch()} />
+      </Panel>
     );
   }
 
@@ -187,37 +178,30 @@ export default function ShopSettingsPageOverview() {
   const deliveryCharges = settings.deliveryCharges ?? [];
   const ogImages = settings.openGraphImages ?? [];
 
+  const text = <K extends keyof ShopSettings>(key: K) => ({
+    value: (settings[key] as string | undefined) ?? "",
+    onChange: (event: { target: { value: string } }) =>
+      set(key, event.target.value as ShopSettings[K]),
+  });
+
   return (
     <form onSubmit={handleSubmit}>
-      <SaveBar
-        title="Store settings"
-        description="Branding, contact details, delivery and SEO for the storefront."
-        isDirty={isDirty}
-        isSaving={saving}
-        onDiscard={() => {
-          setSettings(savedSettings);
-          setNewOgSlots(0);
-        }}
-      />
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[180px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[11rem_minmax(0,1fr)]">
         {/* The wrapper fills the row, which gives the sticky nav room to move. */}
-        <div>
+        <div className="hidden lg:block">
           <SectionNav sections={SECTIONS} />
         </div>
 
-        <div className="max-w-4xl min-w-0 space-y-4">
-          {/* ===== Branding ===== */}
+        <div className="max-w-4xl min-w-0 space-y-5">
           <SettingsCard
             id="branding"
-            icon={<FiImage />}
             title="Branding"
             description="Logos and the line of text shown in the footer."
           >
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+              <div className="space-y-4">
                 <AdminImageSelector
-                  label="Navbar logo · 120×80 px"
+                  label="Navbar logo, 120×80 px"
                   newImage={settings.logoUrl}
                   previousImage={settings.logoUrl ?? ""}
                   setNewImage={handleImage(
@@ -225,17 +209,15 @@ export default function ShopSettingsPageOverview() {
                     () => set("logoUrl", ""),
                   )}
                 />
-                <Field label="Logo alt text">
-                  <TextInput
-                    value={settings.logoAltText ?? ""}
-                    onChange={(v) => set("logoAltText", v)}
-                    placeholder="e.g. Bongoboti logo"
-                  />
-                </Field>
+                <TextField
+                  label="Navbar logo alt text"
+                  placeholder="e.g. Bongoboti logo"
+                  {...text("logoAltText")}
+                />
               </div>
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <AdminImageSelector
-                  label="Footer logo · 300×300 px"
+                  label="Footer logo, 300×300 px"
                   newImage={settings.footerLogoUrl}
                   previousImage={settings.footerLogoUrl ?? ""}
                   setNewImage={handleImage(
@@ -243,258 +225,225 @@ export default function ShopSettingsPageOverview() {
                     () => set("footerLogoUrl", ""),
                   )}
                 />
-                <Field label="Footer logo alt text">
-                  <TextInput
-                    value={settings.footerLogoAltText ?? ""}
-                    onChange={(v) => set("footerLogoAltText", v)}
-                  />
-                </Field>
+                <TextField
+                  label="Footer logo alt text"
+                  {...text("footerLogoAltText")}
+                />
               </div>
             </div>
-            <Field label="Footer slogan">
-              <TextArea
-                rows={2}
-                value={settings.footerSloganText ?? ""}
-                onChange={(v) => set("footerSloganText", v)}
-                placeholder="A short line about your store"
-              />
-            </Field>
+            <TextAreaField
+              label="Footer slogan"
+              rows={2}
+              placeholder="A short line about your store"
+              {...text("footerSloganText")}
+            />
           </SettingsCard>
 
-          {/* ===== Contact ===== */}
           <SettingsCard
             id="contact"
-            icon={<FiPhone />}
             title="Contact"
             description="Shown in the footer and on the contact page."
           >
-            <Field label="Address">
-              <TextInput
-                prefix={<FiMapPin />}
-                value={settings.address ?? ""}
-                onChange={(v) => set("address", v)}
+            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+              <TextField
+                label="Address"
+                className="sm:col-span-2"
+                leading={<FiMapPin aria-hidden />}
+                {...text("address")}
               />
-            </Field>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="Phone number">
-                <TextInput
-                  type="tel"
-                  prefix={<FiPhone />}
-                  value={settings.phoneNumber ?? ""}
-                  onChange={(v) => set("phoneNumber", v)}
-                />
-              </Field>
-              <Field label="Email">
-                <TextInput
-                  type="email"
-                  prefix={<FiMail />}
-                  value={settings.email ?? ""}
-                  onChange={(v) => set("email", v)}
-                />
-              </Field>
-              <Field label="WhatsApp number">
-                <TextInput
-                  type="tel"
-                  prefix={<FaWhatsapp />}
-                  value={settings.whatsAppNumber ?? ""}
-                  onChange={(v) => set("whatsAppNumber", v)}
-                />
-              </Field>
-              <Field label="Messenger link">
-                <TextInput
-                  prefix={<FaFacebookMessenger />}
-                  value={settings.messenger ?? ""}
-                  onChange={(v) => set("messenger", v)}
-                  placeholder="https://m.me/…"
-                />
-              </Field>
+              <TextField
+                label="Phone number"
+                type="tel"
+                leading={<FiPhone aria-hidden />}
+                {...text("phoneNumber")}
+              />
+              <TextField
+                label="Email"
+                type="email"
+                leading={<FiMail aria-hidden />}
+                {...text("email")}
+              />
+              <TextField
+                label="WhatsApp number"
+                type="tel"
+                leading={<FaWhatsapp aria-hidden />}
+                {...text("whatsAppNumber")}
+              />
+              <TextField
+                label="Messenger link"
+                leading={<FaFacebookMessenger aria-hidden />}
+                placeholder="https://m.me/…"
+                {...text("messenger")}
+              />
             </div>
           </SettingsCard>
 
-          {/* ===== Social ===== */}
           <SettingsCard
             id="social"
-            icon={<FiShare2 />}
             title="Social links"
             description="Leave a field empty to hide that icon on the storefront."
           >
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
               {SOCIAL_FIELDS.map((social) => (
-                <Field key={social.key} label={social.label}>
-                  <TextInput
-                    type="url"
-                    prefix={social.icon}
-                    value={settings[social.key] ?? ""}
-                    onChange={(v) => set(social.key, v)}
-                    placeholder="https://"
-                  />
-                </Field>
+                <TextField
+                  key={social.key}
+                  label={social.label}
+                  type="url"
+                  leading={social.icon}
+                  placeholder="https://"
+                  {...text(social.key)}
+                />
               ))}
             </div>
           </SettingsCard>
 
-          {/* ===== Announcement bar ===== */}
           <SettingsCard
             id="announcement"
-            icon={<FiType />}
             title="Announcement bar"
             description="Messages that scroll across the top of every page."
           >
-            {scrollTexts.length > 0 && (
-              <div className="overflow-hidden rounded-md bg-brand-600 px-3 py-2 text-xs text-white">
-                <p className="truncate">
+            {scrollTexts.length > 0 ? (
+              <>
+                <p
+                  aria-label="Preview"
+                  className="truncate rounded-md bg-brand-600 px-3 py-2 text-xs text-white"
+                >
                   {scrollTexts.filter(Boolean).join("   •   ") ||
                     "Preview appears here"}
                 </p>
-              </div>
+                <ol className="m-0 grid list-none grid-cols-1 gap-2">
+                  {scrollTexts.map((message, i) => (
+                    <li key={i} className="m-0 flex items-center gap-2">
+                      <span
+                        aria-hidden
+                        className="w-5 shrink-0 text-center text-xs text-gray-500 tabular-nums"
+                      >
+                        {i + 1}
+                      </span>
+                      <TextField
+                        className="flex-1"
+                        aria-label={`Message ${i + 1}`}
+                        value={message}
+                        onChange={(event) =>
+                          set(
+                            "upperNavbarScrollText",
+                            scrollTexts.map((t, j) =>
+                              j === i ? event.target.value : t,
+                            ),
+                          )
+                        }
+                        placeholder="e.g. Free delivery on orders over ৳2000"
+                      />
+                      <RemoveButton
+                        label={`Remove message ${i + 1}`}
+                        onClick={() =>
+                          set(
+                            "upperNavbarScrollText",
+                            scrollTexts.filter((_, j) => j !== i),
+                          )
+                        }
+                      />
+                    </li>
+                  ))}
+                </ol>
+              </>
+            ) : (
+              <p className="text-ui text-gray-500">
+                No messages, so the bar stays hidden.
+              </p>
             )}
-            <div className="space-y-2">
-              {scrollTexts.map((text, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <span className="w-5 shrink-0 text-center text-xs text-gray-500 tabular-nums">
-                    {i + 1}
-                  </span>
-                  <div className="flex-1">
-                    <TextInput
-                      value={text}
-                      onChange={(v) =>
-                        set(
-                          "upperNavbarScrollText",
-                          scrollTexts.map((t, j) => (j === i ? v : t)),
-                        )
-                      }
-                      placeholder="e.g. Free delivery on orders over ৳2000"
-                    />
-                  </div>
-                  <RemoveButton
-                    label="Remove message"
-                    onClick={() =>
-                      set(
-                        "upperNavbarScrollText",
-                        scrollTexts.filter((_, j) => j !== i),
-                      )
-                    }
-                  />
-                </div>
-              ))}
-            </div>
             <AddButton
-              onClick={() =>
-                set("upperNavbarScrollText", [...scrollTexts, ""])
-              }
+              onClick={() => set("upperNavbarScrollText", [...scrollTexts, ""])}
             >
-              <FiPlus aria-hidden /> Add message
+              Add message
             </AddButton>
           </SettingsCard>
 
-          {/* ===== Seasonal theme ===== */}
           <SettingsCard
             id="theme"
-            icon={<FiSun />}
             title="Seasonal theme"
             description="A light, decorative effect over the whole storefront. It never blocks clicks, and visitors who prefer reduced motion see no animation."
           >
-            <div
-              role="radiogroup"
+            <RadioGroup
               aria-label="Seasonal theme"
-              className="divide-y divide-line rounded-md border border-line"
-            >
-              {SEASONAL_THEME_OPTIONS.map((option) => (
-                <label
-                  key={option.value}
-                  className="flex cursor-pointer items-start gap-3 px-3 py-2.5 transition-colors hover:bg-gray-50 has-checked:bg-brand-50"
-                >
-                  <input
-                    type="radio"
-                    name="seasonal-theme"
-                    value={option.value}
-                    checked={
-                      (settings.seasonalTheme ?? "none") === option.value
-                    }
-                    onChange={() => set("seasonalTheme", option.value)}
-                    className="mt-0.5 size-4 shrink-0 accent-brand-600"
-                  />
-                  <span>
-                    <span className="block text-sm font-medium text-gray-900">
-                      {option.label}
-                    </span>
-                    <span className="block text-xs text-gray-500">
-                      {option.description}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-            <p className="text-xs text-gray-500">
-              Changes appear on the storefront within about 5 minutes of saving.
-            </p>
+              name="seasonal-theme"
+              variant="card"
+              value={settings.seasonalTheme ?? "none"}
+              options={SEASONAL_THEME_OPTIONS}
+              onChange={(value) => set("seasonalTheme", value)}
+              helper="Changes appear on the storefront within about 5 minutes of saving."
+            />
           </SettingsCard>
 
-          {/* ===== Delivery ===== */}
           <SettingsCard
             id="delivery"
-            icon={<FiTruck />}
             title="Delivery"
-            description="Charges listed in the cart. For free delivery above a cart amount, use Offer Settings."
+            description="Charges listed in the cart. For free delivery above a cart amount, use the Offers tab."
           >
-            <AdminToggleField
+            <Switch
               label="Free delivery on every order"
               description="Shows delivery as free across the storefront"
-              icon={<FiTruck />}
               checked={!!settings.isFreeDeliveryOn}
               onChange={(checked) => set("isFreeDeliveryOn", checked)}
             />
-            <div className="space-y-2">
-              {deliveryCharges.length > 0 && (
-                <div className="hidden grid-cols-[minmax(0,1fr)_160px_36px] gap-2 text-xs font-medium text-gray-700 sm:grid">
+            {deliveryCharges.length > 0 ? (
+              <div className="space-y-2">
+                <div
+                  aria-hidden
+                  className="grid grid-cols-[minmax(0,1fr)_7.5rem_2.25rem] gap-2 text-xs font-medium text-gray-700 sm:grid-cols-[minmax(0,1fr)_10rem_2.25rem]"
+                >
                   <span>Zone</span>
                   <span>Charge</span>
-                  <span />
                 </div>
-              )}
-              {deliveryCharges.map((charge, i) => (
-                <div
-                  key={i}
-                  className="grid grid-cols-[minmax(0,1fr)_120px_36px] gap-2 sm:grid-cols-[minmax(0,1fr)_160px_36px]"
-                >
-                  <TextInput
-                    value={charge.label}
-                    placeholder="e.g. Inside Dhaka"
-                    onChange={(v) =>
-                      set(
-                        "deliveryCharges",
-                        deliveryCharges.map((c, j) =>
-                          j === i ? { ...c, label: v } : c,
-                        ),
-                      )
-                    }
-                  />
-                  <TextInput
-                    type="number"
-                    min={0}
-                    prefix="৳"
-                    value={charge.amount}
-                    onChange={(v) =>
-                      set(
-                        "deliveryCharges",
-                        deliveryCharges.map((c, j) =>
-                          j === i ? { ...c, amount: Number(v) || 0 } : c,
-                        ),
-                      )
-                    }
-                  />
-                  <RemoveButton
-                    label="Remove delivery charge"
-                    onClick={() =>
-                      set(
-                        "deliveryCharges",
-                        deliveryCharges.filter((_, j) => j !== i),
-                      )
-                    }
-                  />
-                </div>
-              ))}
-            </div>
+                {deliveryCharges.map((charge, i) => (
+                  <div
+                    key={i}
+                    className="grid grid-cols-[minmax(0,1fr)_7.5rem_2.25rem] gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_2.25rem]"
+                  >
+                    <TextField
+                      aria-label={`Zone ${i + 1}`}
+                      value={charge.label}
+                      placeholder="e.g. Inside Dhaka"
+                      onChange={(event) =>
+                        set(
+                          "deliveryCharges",
+                          deliveryCharges.map((c, j) =>
+                            j === i ? { ...c, label: event.target.value } : c,
+                          ),
+                        )
+                      }
+                    />
+                    <CurrencyField
+                      aria-label={`Charge for ${charge.label || `zone ${i + 1}`}`}
+                      min={0}
+                      value={charge.amount}
+                      onChange={(event) =>
+                        set(
+                          "deliveryCharges",
+                          deliveryCharges.map((c, j) =>
+                            j === i
+                              ? {
+                                  ...c,
+                                  amount: Number(event.target.value) || 0,
+                                }
+                              : c,
+                          ),
+                        )
+                      }
+                    />
+                    <RemoveButton
+                      label={`Remove ${charge.label || "delivery charge"}`}
+                      onClick={() =>
+                        set(
+                          "deliveryCharges",
+                          deliveryCharges.filter((_, j) => j !== i),
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : null}
             <AddButton
               onClick={() =>
                 set("deliveryCharges", [
@@ -503,81 +452,71 @@ export default function ShopSettingsPageOverview() {
                 ])
               }
             >
-              <FiPlus aria-hidden /> Add delivery zone
+              Add delivery zone
             </AddButton>
           </SettingsCard>
 
-          {/* ===== Rewards ===== */}
           <SettingsCard
             id="rewards"
-            icon={<FiGift />}
-            title="Rewards & points"
-            description="Wallet points customers earn from purchases and referrals (1 point = ৳1)."
+            title="Rewards and points"
+            description="Wallet points customers earn from purchases and referrals. 1 point is ৳1."
           >
-            <Field
+            <NumberField
               label="Minimum points to redeem"
-              hint="Customers can use their points at checkout once their wallet holds at least this many. Applies to the website, checkout and the Refer & Earn page."
-            >
-              <TextInput
-                type="number"
-                min={1}
-                value={settings.minRedeemPoints ?? 100}
-                onChange={(v) =>
-                  set("minRedeemPoints", Math.max(1, Math.floor(Number(v) || 0)))
-                }
-              />
-            </Field>
+              helper="Customers can use their points at checkout once their wallet holds at least this many. Applies to the website, checkout and the Refer & Earn page."
+              className="sm:max-w-80"
+              trailing="points"
+              min={1}
+              value={settings.minRedeemPoints ?? 100}
+              onChange={(event) =>
+                set(
+                  "minRedeemPoints",
+                  Math.max(1, Math.floor(Number(event.target.value) || 0)),
+                )
+              }
+            />
           </SettingsCard>
 
-          {/* ===== Meta Catalog ===== */}
           <SettingsCard
             id="meta-catalog"
-            icon={<FiShoppingBag />}
-            title="Meta Catalog"
-            description="Send your products to a Meta catalog for Facebook & Instagram shops and catalog ads."
+            title="Meta catalogue"
+            description="Send your products to a Meta catalogue for Facebook and Instagram shops and catalogue ads."
           >
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field
-                label="Meta Catalog ID"
-                hint="Commerce Manager → your catalog → Settings."
-              >
-                <TextInput
-                  value={settings.metaCatalogId ?? ""}
-                  placeholder="e.g. 1234567890123456"
-                  onChange={(v) => set("metaCatalogId", v.replace(/\s/g, ""))}
-                />
-              </Field>
-              <Field
-                label="Catalog access token"
-                hint={
+            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+              <TextField
+                label="Catalogue ID"
+                helper="Commerce Manager → your catalogue → Settings."
+                value={settings.metaCatalogId ?? ""}
+                placeholder="e.g. 1234567890123456"
+                onChange={(event) =>
+                  set("metaCatalogId", event.target.value.replace(/\s/g, ""))
+                }
+              />
+              <PasswordField
+                label="Access token"
+                autoComplete="off"
+                helper={
                   <>
                     {settings.hasMetaCatalogToken ? "A token is saved. " : ""}
                     Business Settings → System users → Generate token, with the{" "}
-                    <b>catalog_management</b> permission. Stored on the server
-                    only.
+                    <b className="font-medium">catalog_management</b>{" "}
+                    permission. Stored on the server only.
                   </>
                 }
-              >
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={settings.metaCatalogAccessToken ?? ""}
-                  placeholder={
-                    settings.hasMetaCatalogToken
-                      ? "Saved. Leave empty to keep it"
-                      : "System-user token with catalog_management"
-                  }
-                  onChange={(e) =>
-                    set("metaCatalogAccessToken", e.target.value.trim())
-                  }
-                  className={getFieldClass(false, "px-3")}
-                />
-              </Field>
+                value={settings.metaCatalogAccessToken ?? ""}
+                placeholder={
+                  settings.hasMetaCatalogToken
+                    ? "Saved. Leave empty to keep it"
+                    : "System-user token"
+                }
+                onChange={(event) =>
+                  set("metaCatalogAccessToken", event.target.value.trim())
+                }
+              />
             </div>
-            <AdminToggleField
+            <Switch
               label="Update automatically"
               description="Send a product to Meta whenever it is added, edited or deleted"
-              icon={<FiShoppingBag />}
               checked={settings.metaCatalogAutoSync !== false}
               onChange={(checked) => set("metaCatalogAutoSync", checked)}
             />
@@ -586,47 +525,39 @@ export default function ShopSettingsPageOverview() {
             />
           </SettingsCard>
 
-          {/* ===== Tracking ===== */}
           <SettingsCard
             id="tracking"
-            icon={<FiActivity />}
-            title="Tracking & verification"
+            title="Tracking and verification"
             description="Analytics containers and site ownership codes."
           >
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="Facebook domain verification">
-                <TextInput
-                  value={settings.facebookDomainVerification ?? ""}
-                  onChange={(v) => set("facebookDomainVerification", v)}
-                />
-              </Field>
-              <Field label="Google site verification">
-                <TextInput
-                  value={settings.googleSiteVerification ?? ""}
-                  onChange={(v) => set("googleSiteVerification", v)}
-                />
-              </Field>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+              <TextField
+                label="Facebook domain verification"
+                {...text("facebookDomainVerification")}
+              />
+              <TextField
+                label="Google site verification"
+                {...text("googleSiteVerification")}
+              />
             </div>
-            <Field label="GTM IDs" hint="Press Enter after each ID, e.g. GTM-XXXXXXX">
-              <TagInput
-                values={settings.gtmIds ?? []}
-                onChange={(values) => set("gtmIds", values)}
-                placeholder="GTM-XXXXXXX"
-              />
-            </Field>
-            <Field label="Google Tag Manager IDs" hint="Press Enter after each ID">
-              <TagInput
-                values={settings.googleTagManagerIds ?? []}
-                onChange={(values) => set("googleTagManagerIds", values)}
-              />
-            </Field>
+            <TagField
+              label="GTM IDs"
+              helper="Press Enter after each ID, e.g. GTM-XXXXXXX"
+              values={settings.gtmIds ?? []}
+              onChange={(values) => set("gtmIds", values)}
+              placeholder="GTM-XXXXXXX"
+            />
+            <TagField
+              label="Google Tag Manager IDs"
+              helper="Press Enter after each ID"
+              values={settings.googleTagManagerIds ?? []}
+              onChange={(values) => set("googleTagManagerIds", values)}
+            />
           </SettingsCard>
 
-          {/* ===== SEO ===== */}
           <SettingsCard
             id="seo"
-            icon={<FiSearch />}
-            title="SEO & sharing"
+            title="SEO and sharing"
             description="How the homepage looks in Google and when shared on social media."
           >
             <div className="rounded-md bg-gray-50 px-4 py-3">
@@ -639,142 +570,136 @@ export default function ShopSettingsPageOverview() {
               <p className="truncate text-lg leading-snug text-blue-700">
                 {settings.metaTitle || "Your store title"}
               </p>
-              <p className="line-clamp-2 text-sm text-gray-600">
+              <p className="line-clamp-2 text-sm break-words text-gray-600">
                 {settings.metaDescription ||
                   "Your meta description appears here."}
               </p>
             </div>
 
-            <Field
+            <TextField
               label="Meta title"
-              hint={<SeoFieldMeter kind="title" value={settings.metaTitle} />}
-            >
-              <TextInput
-                value={settings.metaTitle ?? ""}
-                onChange={(v) => set("metaTitle", v)}
-              />
-            </Field>
-            <Field
+              helper={<SeoFieldMeter kind="title" value={settings.metaTitle} />}
+              {...text("metaTitle")}
+            />
+            <TextAreaField
               label="Meta description"
-              hint={
+              rows={3}
+              helper={
                 <SeoFieldMeter
                   kind="description"
                   value={settings.metaDescription}
                 />
               }
-            >
-              <TextArea
-                value={settings.metaDescription ?? ""}
-                onChange={(v) => set("metaDescription", v)}
-              />
-            </Field>
-            <Field label="Meta keywords" hint="Press Enter or comma after each keyword">
-              <TagInput
-                values={settings.metaKeywords ?? []}
-                onChange={(values) => set("metaKeywords", values)}
-              />
-            </Field>
+              {...text("metaDescription")}
+            />
+            <TagField
+              label="Meta keywords"
+              helper="Press Enter or comma after each keyword"
+              values={settings.metaKeywords ?? []}
+              onChange={(values) => set("metaKeywords", values)}
+            />
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="Open Graph URL">
-                <TextInput
-                  type="url"
-                  value={settings.openGraphUrl ?? ""}
-                  onChange={(v) => set("openGraphUrl", v)}
-                  placeholder="https://"
-                />
-              </Field>
-              <Field label="Open Graph site name">
-                <TextInput
-                  value={settings.openGraphSiteName ?? ""}
-                  onChange={(v) => set("openGraphSiteName", v)}
-                />
-              </Field>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+              <TextField
+                label="Open Graph URL"
+                type="url"
+                placeholder="https://"
+                {...text("openGraphUrl")}
+              />
+              <TextField
+                label="Open Graph site name"
+                {...text("openGraphSiteName")}
+              />
             </div>
 
             <Field
+              group
               label="Open Graph images"
-              hint="Shown when the site is shared. 1200×630 px works best."
+              helper="Shown when the site is shared. 1200×630 px works best."
             >
-              <div className="flex flex-wrap gap-4 *:w-40">
-                {ogImages.map((image, i) => (
-                  <div
-                    key={image || i}
-                    className="min-w-0"
-                  >
-                    <AdminImageSelector
-                      label={`Image ${i + 1}`}
-                      newImage={image}
-                      previousImage={image}
-                      setNewImage={handleImage(
-                        (key) =>
-                          set(
-                            "openGraphImages",
-                            ogImages.map((img, j) => (j === i ? key : img)),
-                          ),
-                        () =>
-                          set(
-                            "openGraphImages",
-                            ogImages.filter((_, j) => j !== i),
-                          ),
-                      )}
-                    />
-                  </div>
-                ))}
-                {Array.from({ length: newOgSlots }, (_, i) => (
-                  <div
-                    key={`new-${i}`}
-                    className="min-w-0"
-                  >
-                    <AdminImageSelector
-                      label="New image"
-                      newImage=""
-                      previousImage=""
-                      setNewImage={(file: File | null) => {
-                        setNewOgSlots((count) => Math.max(0, count - 1));
-                        if (file) {
-                          uploadImage(file, (key) =>
-                            setSettings((prev) =>
-                              prev
-                                ? {
-                                    ...prev,
-                                    openGraphImages: [
-                                      ...(prev.openGraphImages ?? []),
-                                      key,
-                                    ],
-                                  }
-                                : prev,
+              {ogImages.length + newOgSlots > 0 ? (
+                <div className="flex flex-wrap gap-4 *:w-40">
+                  {ogImages.map((image, i) => (
+                    <div key={image || i} className="min-w-0">
+                      <AdminImageSelector
+                        label={`Image ${i + 1}`}
+                        newImage={image}
+                        previousImage={image}
+                        setNewImage={handleImage(
+                          (key) =>
+                            set(
+                              "openGraphImages",
+                              ogImages.map((img, j) => (j === i ? key : img)),
                             ),
-                          );
-                        }
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
+                          () =>
+                            set(
+                              "openGraphImages",
+                              ogImages.filter((_, j) => j !== i),
+                            ),
+                        )}
+                      />
+                    </div>
+                  ))}
+                  {Array.from({ length: newOgSlots }, (_, i) => (
+                    <div key={`new-${i}`} className="min-w-0">
+                      <AdminImageSelector
+                        label="New image"
+                        newImage=""
+                        previousImage=""
+                        setNewImage={(file: File | null) => {
+                          setNewOgSlots((count) => Math.max(0, count - 1));
+                          if (file) {
+                            uploadImage(file, (key) =>
+                              setSettings((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      openGraphImages: [
+                                        ...(prev.openGraphImages ?? []),
+                                        key,
+                                      ],
+                                    }
+                                  : prev,
+                              ),
+                            );
+                          }
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </Field>
             <AddButton onClick={() => setNewOgSlots((count) => count + 1)}>
-              <FiPlus aria-hidden /> Add image
+              Add image
             </AddButton>
           </SettingsCard>
+
+          <SaveBar
+            isDirty={isDirty}
+            isSaving={saving}
+            onDiscard={() => {
+              setSettings(savedSettings);
+              setNewOgSlots(0);
+            }}
+          />
         </div>
       </div>
     </form>
   );
 }
 
-
-
 const SettingsSkeleton = () => (
-  <div role="status" aria-label="Loading" className="space-y-4 pt-4">
-    <Skeleton className="h-12 w-full" />
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[180px_minmax(0,1fr)]">
-      <Skeleton className="hidden h-72 w-full lg:block" />
-      <div className="max-w-4xl space-y-4">
-        {Array.from({ length: 3 }, (_, i) => (
-          <Skeleton key={i} className="h-56 w-full" />
-        ))}
-      </div>
+  <div
+    role="status"
+    aria-label="Loading"
+    className="grid grid-cols-1 gap-6 lg:grid-cols-[11rem_minmax(0,1fr)]"
+  >
+    <Skeleton className="hidden h-72 w-full lg:block" />
+    <div className="max-w-4xl space-y-5">
+      {Array.from({ length: 3 }, (_, i) => (
+        <Skeleton key={i} className="h-56 w-full" />
+      ))}
     </div>
   </div>
 );

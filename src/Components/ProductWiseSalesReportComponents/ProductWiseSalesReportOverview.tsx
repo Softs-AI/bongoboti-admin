@@ -1,12 +1,14 @@
 import {
   Button,
-  buttonClass,
+  Column,
+  DataTable,
   EmptyState,
   ErrorState,
+  FilterBar,
   PageHeader,
+  Panel,
   Segmented,
   StatStrip,
-  Toolbar,
 } from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import { getProductWiseSalesSummeryApi } from "@/services/dashboardServices";
@@ -16,7 +18,7 @@ import {
 } from "@/Types/dashboardTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { FiChevronRight, FiSearch } from "react-icons/fi";
+import { FiChevronRight } from "react-icons/fi";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
 import {
@@ -25,12 +27,6 @@ import {
   parseInputValue,
 } from "../ReusableComponents/ReportsUI/reportFormatters";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
-import {
-  reportControlClass,
-  reportRowClass,
-  reportTdClass,
-  reportThClass,
-} from "../ReusableComponents/ReportsUI/reportStyles";
 import ReportFilterBar from "./ReportFilterBar";
 import {
   buildDefaultFilters,
@@ -41,6 +37,11 @@ import {
   SORT_OPTIONS,
   stripSkuPrefix,
 } from "./productSalesReportHelpers";
+
+/** Categories and their products share one table, so the columns line up. */
+type ReportRow =
+  | { kind: "category"; category: CategoryWiseSalesSummary }
+  | { kind: "product"; product: ProductWiseSalesSummary; position: number };
 
 const ProductWiseSalesReportOverview = () => {
   const navigate = useNavigate();
@@ -193,8 +194,148 @@ const ProductWiseSalesReportOverview = () => {
         : ""
     }`;
 
+  const allCollapsed =
+    categories.length > 0 &&
+    categories.every((category) => collapsedCategories[category.category]);
+
+  const rows = categories.flatMap<ReportRow>((category) => [
+    { kind: "category", category },
+    ...(collapsedCategories[category.category]
+      ? []
+      : category.products.map((product, index) => ({
+          kind: "product" as const,
+          product,
+          position: index + 1,
+        }))),
+  ]);
+
+  const columns: Column<ReportRow>[] = [
+    {
+      key: "product",
+      header: "Product",
+      sticky: "left",
+      cell: (row) => {
+        if (row.kind === "category") {
+          const { category, products } = row.category;
+          const isCollapsed = collapsedCategories[category];
+          return (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-expanded={!isCollapsed}
+              onClick={() => toggleCategory(category)}
+              className="-ml-2.5"
+            >
+              <FiChevronRight
+                aria-hidden
+                className={`size-4 text-gray-500 transition-transform duration-150 ${
+                  isCollapsed ? "" : "rotate-90"
+                }`}
+              />
+              {category || "Uncategorised"}
+              <span className="text-xs font-normal text-gray-500">
+                {formatNumber(products.length)}{" "}
+                {products.length === 1 ? "product" : "products"}
+              </span>
+            </Button>
+          );
+        }
+        const { product, position } = row;
+        return (
+          <div className="flex items-center gap-3">
+            <span className="w-6 shrink-0 text-right text-xs text-gray-500 tabular-nums">
+              {position}
+            </span>
+            <ImageViewer
+              imageUrl={product.image}
+              alt={product.name}
+              size="size-9"
+            />
+            <div className="max-w-80 min-w-0">
+              <Link
+                to={productReportUrl(product.productId)}
+                title={product.name}
+                className="block truncate rounded-sm font-medium text-gray-900 underline-offset-2 hover:text-brand-600 hover:underline"
+              >
+                {product.name}
+              </Link>
+              {product.size ? (
+                <p className="text-xs text-gray-500">{product.size}</p>
+              ) : null}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "sku",
+      header: "SKU",
+      cell: (row) =>
+        row.kind === "product" ? stripSkuPrefix(row.product.productId) : <></>,
+    },
+    {
+      key: "units",
+      header: "Units",
+      align: "right",
+      cell: (row) =>
+        row.kind === "category" ? (
+          formatNumber(row.category.totalQuantity)
+        ) : (
+          <>
+            <span className="font-medium text-gray-900">
+              {formatNumber(row.product.totalQuantity)}
+            </span>
+            <div
+              aria-hidden
+              className="mt-1 ml-auto h-1 w-16 rounded-full bg-gray-100"
+            >
+              <div
+                className="ml-auto h-full rounded-full bg-brand-600"
+                style={{
+                  width: `${
+                    topQuantity
+                      ? Math.min(
+                          (row.product.totalQuantity / topQuantity) * 100,
+                          100,
+                        )
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+          </>
+        ),
+    },
+    {
+      key: "price",
+      header: "Price",
+      align: "right",
+      cell: (row) =>
+        row.kind === "product" ? formatTaka(row.product.price) : <></>,
+    },
+    {
+      key: "revenue",
+      header: "Revenue",
+      align: "right",
+      cell: (row) =>
+        formatTaka(
+          (row.kind === "category" ? row.category : row.product)
+            .totalDiscountedRevenue,
+        ),
+    },
+    {
+      key: "profit",
+      header: "Profit",
+      align: "right",
+      cell: (row) =>
+        formatTaka(
+          (row.kind === "category" ? row.category : row.product).totalProfit,
+        ),
+    },
+  ];
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader
         title="Product sales"
         description={`${formatRangeLabel(
@@ -214,19 +355,19 @@ const ProductWiseSalesReportOverview = () => {
       {isLoading ? (
         <ReportSkeleton />
       ) : isError ? (
-        <div className="rounded-lg border border-line bg-surface">
+        <Panel flush>
           <ErrorState
             message="Product sales could not be loaded."
             onRetry={() => refetch()}
           />
-        </div>
+        </Panel>
       ) : (
         <div
           aria-busy={isFetching}
           className={`transition-opacity duration-150 ${isFetching ? "opacity-60" : ""}`}
         >
           <StatStrip
-            className="mb-4"
+            className="mb-5"
             items={[
               {
                 key: "units",
@@ -255,188 +396,61 @@ const ProductWiseSalesReportOverview = () => {
             ]}
           />
 
-          <Toolbar>
-            <div className="relative w-full sm:w-72">
-              <FiSearch
-                aria-hidden
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                type="search"
-                aria-label="Search by product name or SKU"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Product name or SKU"
-                className={`${reportControlClass} w-full pl-9 placeholder:text-gray-500`}
-              />
-            </div>
-            <div className="flex items-center gap-2 sm:ml-auto">
-              <span className="text-xs text-gray-500">Sort by</span>
-              <Segmented
-                label="Sort by"
-                value={sortKey}
-                onChange={setSortKey}
-                options={SORT_OPTIONS}
-              />
-            </div>
-            <Button size="sm" variant="ghost" onClick={() => setAllCollapsed(false)}>
-              Expand all
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setAllCollapsed(true)}>
-              Collapse all
-            </Button>
-          </Toolbar>
+          <FilterBar
+            search={{
+              value: searchTerm,
+              onSubmit: setSearchTerm,
+              live: true,
+              placeholder: "Product name or SKU",
+              "aria-label": "Search by product name or SKU",
+              className: "w-full sm:w-72",
+            }}
+            actions={
+              <>
+                <span className="text-xs text-gray-500">Sort by</span>
+                <Segmented
+                  label="Sort by"
+                  value={sortKey}
+                  onChange={setSortKey}
+                  options={SORT_OPTIONS}
+                />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setAllCollapsed(!allCollapsed)}
+                >
+                  {allCollapsed ? "Expand all" : "Collapse all"}
+                </Button>
+              </>
+            }
+          />
 
-          <div className="overflow-hidden rounded-lg border border-line bg-surface">
-            {!categories.length ? (
+          <DataTable
+            label="Product sales by category"
+            rows={rows}
+            rowKey={(row, index) =>
+              row.kind === "category"
+                ? `category-${row.category.category}`
+                : `${row.product.productId}-${row.product.size}-${index}`
+            }
+            rowClassName={(row) =>
+              row.kind === "category" ? "bg-gray-50! font-medium" : ""
+            }
+            columns={columns}
+            minWidth={880}
+            empty={
               <EmptyState
-                title={searchTerm ? "No matching products" : "No sales in this range"}
+                title={
+                  searchTerm ? "No matching products" : "No sales in this range"
+                }
                 message={
                   searchTerm
                     ? "No product matches your search in this range."
                     : "Try a wider date range or a different order status."
                 }
               />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[880px] text-left text-sm">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className={`${reportThClass} w-12`}>#</th>
-                      <th className={reportThClass}>Product</th>
-                      <th className={reportThClass}>SKU</th>
-                      <th className={`${reportThClass} text-right`}>Units</th>
-                      <th className={`${reportThClass} text-right`}>Price</th>
-                      <th className={`${reportThClass} text-right`}>Revenue</th>
-                      <th className={`${reportThClass} text-right`}>Profit</th>
-                      <th className={reportThClass}>
-                        <span className="sr-only">Report</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  {categories.map((category) => {
-                    const isCollapsed = collapsedCategories[category.category];
-
-                    return (
-                      <tbody key={category.category}>
-                        <tr className="border-t border-line bg-gray-50/70 font-medium text-gray-900 tabular-nums">
-                          <td colSpan={3} className="px-4 py-2">
-                            <button
-                              type="button"
-                              aria-expanded={!isCollapsed}
-                              onClick={() => toggleCategory(category.category)}
-                              className="flex items-center gap-2 rounded hover:text-brand-600"
-                            >
-                              <FiChevronRight
-                                aria-hidden
-                                className={`size-4 text-gray-400 transition-transform duration-150 ${
-                                  isCollapsed ? "" : "rotate-90"
-                                }`}
-                              />
-                              {category.category || "Uncategorised"}
-                              <span className="text-xs font-normal text-gray-500">
-                                {formatNumber(category.products.length)} products
-                              </span>
-                            </button>
-                          </td>
-                          <td className="px-4 py-2 text-right">
-                            {formatNumber(category.totalQuantity)}
-                          </td>
-                          <td />
-                          <td className="px-4 py-2 text-right">
-                            {formatTaka(category.totalDiscountedRevenue)}
-                          </td>
-                          <td className="px-4 py-2 text-right">
-                            {formatTaka(category.totalProfit)}
-                          </td>
-                          <td />
-                        </tr>
-                        {isCollapsed
-                          ? null
-                          : category.products.map(
-                              (product: ProductWiseSalesSummary, index) => (
-                                <tr
-                                  key={`${product.productId}-${product.size}`}
-                                  className={reportRowClass}
-                                >
-                                  <td className="px-4 py-2 text-xs text-gray-500 tabular-nums">
-                                    {index + 1}
-                                  </td>
-                                  <td className="px-4 py-2">
-                                    <div className="flex items-center gap-3">
-                                      <ImageViewer
-                                        imageUrl={product.image}
-                                        alt={product.name}
-                                        size="size-10"
-                                      />
-                                      <div className="min-w-0">
-                                        <p className="text-gray-900">
-                                          {product.name}
-                                        </p>
-                                        {product.size ? (
-                                          <p className="text-xs text-gray-500">
-                                            {product.size}
-                                          </p>
-                                        ) : null}
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td className={reportTdClass}>
-                                    {stripSkuPrefix(product.productId)}
-                                  </td>
-                                  <td className={`${reportTdClass} text-right`}>
-                                    <span className="font-medium text-gray-900">
-                                      {formatNumber(product.totalQuantity)}
-                                    </span>
-                                    <div
-                                      aria-hidden
-                                      className="mt-1 ml-auto h-1 w-16 rounded-full bg-gray-100"
-                                    >
-                                      <div
-                                        className="ml-auto h-full rounded-full bg-brand-600"
-                                        style={{
-                                          width: `${
-                                            topQuantity
-                                              ? Math.min(
-                                                  (product.totalQuantity /
-                                                    topQuantity) *
-                                                    100,
-                                                  100,
-                                                )
-                                              : 0
-                                          }%`,
-                                        }}
-                                      />
-                                    </div>
-                                  </td>
-                                  <td className={`${reportTdClass} text-right`}>
-                                    {formatTaka(product.price)}
-                                  </td>
-                                  <td className={`${reportTdClass} text-right`}>
-                                    {formatTaka(product.totalDiscountedRevenue)}
-                                  </td>
-                                  <td className={`${reportTdClass} text-right`}>
-                                    {formatTaka(product.totalProfit)}
-                                  </td>
-                                  <td className="px-4 py-2 text-right">
-                                    <Link
-                                      to={productReportUrl(product.productId)}
-                                      aria-label={`Report for ${product.name}`}
-                                      className={buttonClass("ghost", "sm")}
-                                    >
-                                      Report
-                                    </Link>
-                                  </td>
-                                </tr>
-                              ),
-                            )}
-                      </tbody>
-                    );
-                  })}
-                </table>
-              </div>
-            )}
-          </div>
+            }
+          />
         </div>
       )}
     </div>

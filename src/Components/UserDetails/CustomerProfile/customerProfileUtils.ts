@@ -1,31 +1,12 @@
-import { Tone } from "@/Components/ui";
+import { Tone, formatDay, formatDayTime } from "@/Components/ui";
 import { AWS_IMAGE_URL } from "@/environment/environment";
 
 export const imageUrl = (key?: string) =>
   !key ? "" : key.startsWith("http") ? key : `${AWS_IMAGE_URL}/${key.replace(/^\/+/, "")}`;
 
-export const taka = (value?: number) =>
-  `৳${Math.round(Number(value) || 0).toLocaleString("en-US")}`;
+export const formatDate = (value?: string | null) => formatDay(value);
 
-export const formatDate = (value?: string | null) =>
-  value
-    ? new Intl.DateTimeFormat("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      }).format(new Date(value))
-    : "–";
-
-export const formatDateTime = (value?: string | null) =>
-  value
-    ? new Intl.DateTimeFormat("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(new Date(value))
-    : "–";
+export const formatDateTime = (value?: string | null) => formatDayTime(value);
 
 export const timeAgo = (value?: string | null) => {
   if (!value) return "–";
@@ -39,14 +20,6 @@ export const timeAgo = (value?: string | null) => {
   if (days < 365) return `${Math.floor(days / 30)}mo ago`;
   return `${(days / 365).toFixed(1)}y ago`;
 };
-
-export const initials = (name?: string) =>
-  String(name ?? "?")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "?";
 
 export const whatsappNumber = (phone?: string) => {
   const digits = (phone ?? "").replace(/\D/g, "");

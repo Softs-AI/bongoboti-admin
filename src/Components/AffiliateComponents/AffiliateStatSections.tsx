@@ -1,4 +1,4 @@
-import { ErrorState, Panel, Skeleton, StatStrip } from "@/Components/ui";
+import { ErrorState, Panel, SectionHeader, Skeleton, StatStrip } from "@/Components/ui";
 import { SingleStatusWiseDataOfAffiliate } from "@/services/affiliateServices";
 import { earningStats, orderStats } from "./affiliateFigures";
 
@@ -16,7 +16,7 @@ const AffiliateStatSections = ({
 }) => {
   if (isLoading) {
     return (
-      <div role="status" aria-label="Loading" className="flex flex-col gap-6">
+      <div role="status" aria-label="Loading" className="flex flex-col gap-5">
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-24 w-full" />
       </div>
@@ -24,22 +24,20 @@ const AffiliateStatSections = ({
   }
   if (isError) {
     return (
-      <Panel>
+      <Panel flush>
         <ErrorState onRetry={onRetry} />
       </Panel>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <section>
-        <h2 className="mb-2 text-sm font-semibold text-gray-900">Earnings</h2>
+        <SectionHeader title="Earnings" />
         <StatStrip items={earningStats(data)} />
       </section>
       <section>
-        <h2 className="mb-2 text-sm font-semibold text-gray-900">
-          Coupon orders
-        </h2>
+        <SectionHeader title="Coupon orders" />
         <StatStrip items={orderStats(data)} />
       </section>
     </div>

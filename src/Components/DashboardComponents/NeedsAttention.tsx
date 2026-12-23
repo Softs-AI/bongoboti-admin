@@ -35,27 +35,34 @@ const NeedsAttention = () => {
   ];
 
   return (
-    <Panel title="Needs action" description="Open right now, any date" flush>
+    <Panel title="Needs action" description={
+        !data && !isLoading
+          ? "Counts could not be loaded"
+          : "Open right now, any date"
+      } flush>
       <ul className="m-0 list-none divide-y divide-line p-0">
         {rows.map(({ label, count, to }) => (
           <li key={label} className="m-0">
             <Link
               to={to}
-              className="flex items-center gap-3 px-4 py-3 text-sm text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:-outline-offset-2"
+              className="group flex min-h-11 items-center gap-3 px-5 py-2.5 text-ui text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:-outline-offset-2"
             >
               <span className="min-w-0 flex-1 truncate">{label}</span>
               {isLoading ? (
-                <Skeleton className="h-4 w-8" />
+                <Skeleton className="h-5 w-8" />
               ) : (
                 <span
-                  className={`tabular-nums ${
+                  className={`text-base tabular-nums ${
                     count ? "font-semibold text-gray-900" : "text-gray-500"
                   }`}
                 >
                   {count === undefined ? "–" : formatNumber(count)}
                 </span>
               )}
-              <FiChevronRight aria-hidden className="size-4 text-gray-400" />
+              <FiChevronRight
+                aria-hidden
+                className="size-4 text-gray-400 transition-colors group-hover:text-gray-900"
+              />
             </Link>
           </li>
         ))}

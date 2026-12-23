@@ -8,16 +8,25 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { FiEdit2, FiFilm, FiMove, FiPlus, FiTrash2 } from "react-icons/fi";
-import { Button, EmptyState, ErrorState, IconButton, PageHeader } from "../ui";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  PageHeader,
+  Panel,
+  Skeleton,
+} from "../ui";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
-import Modal from "../ReusableComponents/Modal/Modal";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import RowActionMenu from "../ReusableComponents/RowActionMenu/RowActionMenu";
+import { useRecordDialog } from "../ReusableComponents/useRecordDialog";
 import { deleteModal } from "../utils/commonModal";
 import { handleDeleteImageFromAws } from "../utils/deleteImage";
 import AddOrEditReelsModal from "./AddOrEditReelsModal";
 
 import {
   DndContext,
+  DragEndEvent,
   KeyboardSensor,
   PointerSensor,
   closestCenter,
@@ -32,6 +41,9 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+
+const GRID =
+  "m-0 grid list-none grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6";
 
 /** One 9:16 card; the saved thumbnail is the video's poster. */
 const SortableReel = ({
@@ -60,7 +72,9 @@ const SortableReel = ({
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={`m-0 flex min-w-0 flex-col overflow-hidden rounded-lg border bg-surface ${
-        isDragging ? "relative z-10 border-brand-600" : "border-line"
+        isDragging
+          ? "relative z-10 border-brand-600 shadow-popover"
+          : "border-line shadow-panel"
       }`}
     >
       <video
@@ -84,7 +98,7 @@ const SortableReel = ({
         />
         <div className="min-w-0 flex-1">
           <p
-            className="line-clamp-2 text-xs leading-4 font-medium text-gray-900"
+            className="line-clamp-2 text-xs font-medium text-gray-900"
             title={name}
           >
             {name}
@@ -96,35 +110,43 @@ const SortableReel = ({
       </div>
 
       <div className="flex items-center border-t border-line px-1 py-1">
-        <button
-          type="button"
+        <IconButton
           {...attributes}
           {...listeners}
-          aria-label={`Reorder reel ${position}`}
-          title="Drag to reorder"
-          className="mr-auto flex size-8 cursor-grab touch-none items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 active:cursor-grabbing"
+          label={`Reorder reel ${position}`}
+          className="mr-auto cursor-grab touch-none active:cursor-grabbing"
         >
-          <FiMove aria-hidden className="size-3.5" />
-        </button>
-        <IconButton label={`Edit reel ${position}`} onClick={onEdit}>
-          <FiEdit2 className="size-3.5" />
+          <FiMove aria-hidden className="size-4" />
         </IconButton>
-        <IconButton
-          label={`Delete reel ${position}`}
-          tone="danger"
-          onClick={onDelete}
-        >
-          <FiTrash2 className="size-3.5" />
-        </IconButton>
+        <RowActionMenu
+          label={`Actions for reel ${position}`}
+          groups={[
+            [
+              {
+                key: "edit",
+                label: "Edit reel",
+                icon: <FiEdit2 />,
+                onClick: onEdit,
+              },
+            ],
+            [
+              {
+                key: "delete",
+                label: "Delete reel",
+                icon: <FiTrash2 />,
+                danger: true,
+                onClick: onDelete,
+              },
+            ],
+          ]}
+        />
       </div>
     </li>
   );
 };
 
 const ReelsPageOverview = () => {
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [editReelData, setEditReelData] = useState<SingleReelDetails>();
+  const dialog = useRecordDialog<SingleReelDetails>();
   const [reels, setReels] = useState<SingleReelDetails[]>([]);
   const [hasChanged, setHasChanged] = useState(false);
 
@@ -147,7 +169,7 @@ const ReelsPageOverview = () => {
 
   useEffect(() => {
     if (data?.results) {
-      setReels(data.results.sort((a, b) => a.order - b.order));
+      setReels([...data.results].sort((a, b) => a.order - b.order));
       setHasChanged(false);
     }
   }, [data]);
@@ -159,7 +181,7 @@ const ReelsPageOverview = () => {
     }),
   );
 
-  const handleDragEnd = (event: any) => {
+  const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over) return;
     if (active.id !== over.id) {
@@ -179,7 +201,7 @@ const ReelsPageOverview = () => {
   const handleDeleteReel = async (id: string, videoUrl: string) => {
     try {
       await axios.delete(`${BASE_URL_ADMIN}/reels/delete/${id}`);
-      videoUrl && (await handleDeleteImageFromAws(videoUrl));
+      if (videoUrl) await handleDeleteImageFromAws(videoUrl);
       toast.success("Reel deleted successfully");
       refetch();
     } catch {
@@ -194,7 +216,7 @@ const ReelsPageOverview = () => {
         count={
           isLoading || isError
             ? undefined
-            : `${reels.length} ${reels.length === 1 ? "reel" : "reels"}`
+            : reels.length
         }
         description={
           reels.length > 1
@@ -215,7 +237,7 @@ const ReelsPageOverview = () => {
             <Button
               variant={hasChanged ? "secondary" : "primary"}
               icon={<FiPlus />}
-              onClick={() => setIsAddModalOpen(true)}
+              onClick={dialog.openNew}
             >
               Add reel
             </Button>
@@ -224,9 +246,18 @@ const ReelsPageOverview = () => {
       />
 
       {isLoading ? (
-        <SpinnerLoader />
+        <div role="status" aria-label="Loading" className={GRID}>
+          {Array.from({ length: 6 }, (_, index) => (
+            <Skeleton key={index} className="h-80 w-full rounded-lg" />
+          ))}
+        </div>
       ) : isError ? (
-        <ErrorState onRetry={refetch} />
+        <Panel>
+          <ErrorState
+            message="The reels could not be loaded."
+            onRetry={refetch}
+          />
+        </Panel>
       ) : reels.length ? (
         <DndContext
           sensors={sensors}
@@ -237,16 +268,13 @@ const ReelsPageOverview = () => {
             items={reels.map((r) => r._id)}
             strategy={rectSortingStrategy}
           >
-            <ul className="m-0 grid list-none grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+            <ul className={GRID}>
               {reels.map((reel, index) => (
                 <SortableReel
                   key={reel._id}
                   reel={reel}
                   position={index + 1}
-                  onEdit={() => {
-                    setEditReelData(reel);
-                    setIsEditModalOpen(true);
-                  }}
+                  onEdit={() => dialog.openEdit(reel)}
                   onDelete={() =>
                     deleteModal("Reel", () =>
                       handleDeleteReel(reel._id, reel.videoUrl),
@@ -258,31 +286,30 @@ const ReelsPageOverview = () => {
           </SortableContext>
         </DndContext>
       ) : (
-        <div className="rounded-lg border border-line bg-surface">
+        <Panel>
           <EmptyState
             icon={<FiFilm />}
             title="No reels yet"
             message="Upload a vertical video and link it to a product."
+            action={
+              <Button size="sm" onClick={dialog.openNew}>
+                Add reel
+              </Button>
+            }
           />
-        </div>
+        </Panel>
       )}
 
-      {/* Modals */}
-      <Modal setShowModal={setIsAddModalOpen} showModal={isAddModalOpen}>
+      {dialog.wasOpened ? (
         <AddOrEditReelsModal
-          handleUpdateBanners={refetch}
-          handleClose={() => setIsAddModalOpen(false)}
-          type="new"
+          key={dialog.key}
+          open={dialog.open}
+          onClose={dialog.close}
+          onSaved={refetch}
+          type={dialog.type}
+          record={dialog.record}
         />
-      </Modal>
-      <Modal setShowModal={setIsEditModalOpen} showModal={isEditModalOpen}>
-        <AddOrEditReelsModal
-          handleUpdateBanners={refetch}
-          handleClose={() => setIsEditModalOpen(false)}
-          type="edit"
-          editData={editReelData}
-        />
-      </Modal>
+      ) : null}
     </div>
   );
 };

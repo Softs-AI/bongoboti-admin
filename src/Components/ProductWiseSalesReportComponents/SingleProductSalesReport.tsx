@@ -1,6 +1,13 @@
-import { ErrorState, PageHeader, Panel, StatStrip } from "@/Components/ui";
-import { ROUTES } from "@/Routes";
+import {
+  Column,
+  DataTable,
+  ErrorState,
+  PageHeader,
+  Panel,
+  StatStrip,
+} from "@/Components/ui";
 import { getSingleProductSalesSummeryApi } from "@/services/dashboardServices";
+import { GetProductWiseSalesSummaryResponse } from "@/Types/dashboardTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -12,11 +19,6 @@ import {
   parseInputValue,
 } from "../ReusableComponents/ReportsUI/reportFormatters";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
-import {
-  reportRowClass,
-  reportTdClass,
-  reportThClass,
-} from "../ReusableComponents/ReportsUI/reportStyles";
 import SalesSummaryGraphPieOnly from "../ReusableComponents/SellSummeryComponents/SalesSummaryGraphPieOnly";
 import ReportFilterBar from "./ReportFilterBar";
 import {
@@ -27,9 +29,42 @@ import {
   stripSkuPrefix,
 } from "./productSalesReportHelpers";
 
+type Variant = NonNullable<
+  GetProductWiseSalesSummaryResponse["variants"]
+>[number];
+
 interface Props {
   productId: string;
 }
+
+const variantColumns: Column<Variant>[] = [
+  { key: "size", header: "Size", cell: (variant) => variant.size },
+  {
+    key: "units",
+    header: "Units",
+    align: "right",
+    sortable: true,
+    sortValue: (variant) => variant.totalQuantity,
+    className: "font-medium text-gray-900!",
+    cell: (variant) => formatNumber(variant.totalQuantity),
+  },
+  {
+    key: "revenue",
+    header: "Revenue",
+    align: "right",
+    sortable: true,
+    sortValue: (variant) => variant.totalDiscountedRevenue,
+    cell: (variant) => formatTaka(variant.totalDiscountedRevenue),
+  },
+  {
+    key: "profit",
+    header: "Profit",
+    align: "right",
+    sortable: true,
+    sortValue: (variant) => variant.totalProfit,
+    cell: (variant) => formatTaka(variant.totalProfit),
+  },
+];
 
 const SingleProductSalesReport = ({ productId }: Props) => {
   const navigate = useNavigate();
@@ -111,12 +146,8 @@ const SingleProductSalesReport = ({ productId }: Props) => {
   const discountGiven = totals.totalRevenue - totals.totalDiscountedRevenue;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader
-        back={{
-          to: `${ROUTES.PRODUCT_WISE_SALES}${search}`,
-          label: "Product report",
-        }}
         title={product?.name ?? `SKU ${stripSkuPrefix(productId)}`}
         description={`${formatRangeLabel(
           appliedFilters.startDate,
@@ -135,12 +166,12 @@ const SingleProductSalesReport = ({ productId }: Props) => {
       {isLoading ? (
         <ReportSkeleton />
       ) : isError ? (
-        <div className="rounded-lg border border-line bg-surface">
+        <Panel flush>
           <ErrorState
             message="This product's sales could not be loaded."
             onRetry={() => refetch()}
           />
-        </div>
+        </Panel>
       ) : !product ? (
         <ReportEmptyState
           title="No sales for this product"
@@ -149,7 +180,7 @@ const SingleProductSalesReport = ({ productId }: Props) => {
       ) : (
         <div
           aria-busy={isFetching}
-          className={`space-y-4 transition-opacity duration-150 ${isFetching ? "opacity-60" : ""}`}
+          className={`space-y-5 transition-opacity duration-150 ${isFetching ? "opacity-60" : ""}`}
         >
           <div className="flex items-center gap-4">
             <ImageViewer
@@ -157,7 +188,7 @@ const SingleProductSalesReport = ({ productId }: Props) => {
               alt={product.name}
               size="size-16"
             />
-            <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+            <dl className="flex flex-wrap gap-x-8 gap-y-2 text-ui">
               <div>
                 <dt className="text-xs text-gray-500">SKU</dt>
                 <dd className="font-medium text-gray-900">
@@ -213,37 +244,15 @@ const SingleProductSalesReport = ({ productId }: Props) => {
           />
 
           {variants.length > 1 ? (
-            <Panel title="By size" flush>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-left text-sm">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className={reportThClass}>Size</th>
-                      <th className={`${reportThClass} text-right`}>Units</th>
-                      <th className={`${reportThClass} text-right`}>
-                        Revenue
-                      </th>
-                      <th className={`${reportThClass} text-right`}>Profit</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {variants.map((variant) => (
-                      <tr key={variant.size} className={reportRowClass}>
-                        <td className={reportTdClass}>{variant.size || "–"}</td>
-                        <td className={`${reportTdClass} text-right`}>
-                          {formatNumber(variant.totalQuantity)}
-                        </td>
-                        <td className={`${reportTdClass} text-right`}>
-                          {formatTaka(variant.totalDiscountedRevenue)}
-                        </td>
-                        <td className={`${reportTdClass} text-right`}>
-                          {formatTaka(variant.totalProfit)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <Panel title="By size" flush className="overflow-hidden">
+              <DataTable
+                bare
+                label="Sales by size"
+                rows={variants}
+                rowKey={(variant, index) => variant.size || index}
+                columns={variantColumns}
+                minWidth={480}
+              />
             </Panel>
           ) : null}
 

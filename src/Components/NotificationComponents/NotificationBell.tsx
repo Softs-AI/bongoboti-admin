@@ -1,7 +1,9 @@
 import {
+  Button,
   EmptyState,
   ErrorState,
   IconButton,
+  Popover,
   Skeleton,
   Tabs,
 } from "@/Components/ui";
@@ -14,154 +16,84 @@ import {
   NOTIFICATIONS_KEY,
 } from "@/services/notificationServices";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 import toast from "react-hot-toast";
 import { FiBell, FiCheck } from "react-icons/fi";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { NotificationIcon } from "./notificationUi";
 import { timeAgo, useNotificationSocketRefresh } from "./notificationUtils";
 
-const PANEL_WIDTH = 400;
+type ReadFilter = "all" | "unread";
 
-/**
- * Navbar bell: unread badge plus the latest notifications. The panel is
- * portalled to <body> with fixed positioning so page content (sticky table
- * headers etc.) can never paint over it.
- */
-const NotificationBell = () => {
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"all" | "unread">("all");
-  const [pos, setPos] = useState({ top: 0, right: 0 });
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
+/** Latest notifications. Mounted only while the panel is open. */
+const NotificationPanel = ({
+  unread,
+  tab,
+  onTabChange,
+  onClose,
+}: {
+  unread: number;
+  tab: ReadFilter;
+  onTabChange: (tab: ReadFilter) => void;
+  onClose: () => void;
+}) => {
   const queryClient = useQueryClient();
-
-  useNotificationSocketRefresh(true);
-
-  const countApi = getUnreadNotificationCountApi();
-  const { data: countData } = useQuery(countApi.getKey(), countApi.api, {
-    refetchInterval: 60_000,
-    refetchOnWindowFocus: true,
+  const { api, getKey } = getNotificationsApi({
+    page: 1,
+    size: 8,
+    status: tab,
   });
-  const unread = countData?.unreadCount ?? 0;
-
-  const listApi = getNotificationsApi({ page: 1, size: 8, status: tab });
-  const { data: listData, isLoading, isError, refetch } = useQuery(
-    listApi.getKey(),
-    listApi.api,
-    { enabled: open },
-  );
-
-  const place = useCallback(() => {
-    const rect = buttonRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const width = Math.min(window.innerWidth - 16, PANEL_WIDTH);
-    setPos({
-      top: rect.bottom + 10,
-      // Under the bell, but never past either edge of the screen.
-      right: Math.min(
-        Math.max(8, window.innerWidth - rect.right),
-        window.innerWidth - width - 8,
-      ),
-    });
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-    };
-  }, [open, place]);
-
-  useEffect(() => {
-    if (open) panelRef.current?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onClick = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (
-        !buttonRef.current?.contains(target) &&
-        !panelRef.current?.contains(target)
-      )
-        setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      buttonRef.current?.focus();
-    };
-    document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api);
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: [NOTIFICATIONS_KEY] });
 
   const markAll = useMutation(markAllNotificationsReadApi, {
-    onSuccess: (data) => {
-      toast.success(data?.message ?? "All marked as read");
+    onSuccess: (response) => {
+      toast.success(response?.message ?? "All marked as read");
       refresh();
     },
     onError: () => toast.error("Could not mark all as read"),
   });
-
   const markOne = useMutation(markNotificationReadApi, { onSuccess: refresh });
 
-  const items = listData?.results ?? [];
+  const items = data?.results ?? [];
 
-  const panel = (
-    <div
-      ref={panelRef}
-      role="dialog"
-      tabIndex={-1}
-      aria-label="Notifications"
-      style={{
-        top: pos.top,
-        right: pos.right,
-        width: `min(calc(100vw - 16px), ${PANEL_WIDTH}px)`,
-      }}
-      className="fixed z-[1000] flex max-h-[min(560px,calc(100dvh-80px))] flex-col overflow-hidden rounded-lg bg-white text-gray-900 shadow-popover outline-none"
-    >
-      <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-1">
-        <h2 className="text-sm font-semibold">Notifications</h2>
-        <button
-          type="button"
-          disabled={!unread || markAll.isLoading}
+  return (
+    <>
+      <div className="flex shrink-0 items-center justify-between gap-3 pt-2 pr-2 pl-4">
+        <h2 className="text-sm font-semibold text-gray-900">Notifications</h2>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!unread}
+          loading={markAll.isLoading}
           onClick={() => markAll.mutate()}
-          className="rounded text-xs font-medium text-brand-600 hover:text-brand-700 disabled:text-gray-400"
         >
           Mark all read
-        </button>
+        </Button>
       </div>
 
       <Tabs
         label="Filter notifications"
         value={tab}
-        onChange={setTab}
+        onChange={onTabChange}
         options={[
           { value: "all", label: "All" },
           { value: "unread", label: "Unread", count: unread },
         ]}
-        className="overflow-y-hidden px-4"
+        className="px-4"
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {isLoading ? (
-          <div role="status" aria-label="Loading" className="divide-y divide-line">
+          <div
+            role="status"
+            aria-label="Loading"
+            className="divide-y divide-line"
+          >
             {[0, 1, 2].map((key) => (
-              <div key={key} className="space-y-2 px-4 py-3.5 pl-9">
+              <div key={key} className="space-y-2 py-3.5 pr-4 pl-11">
                 <Skeleton className="h-3.5 w-1/2" />
                 <Skeleton className="h-3 w-5/6" />
               </div>
@@ -186,15 +118,12 @@ const NotificationBell = () => {
             {items.map((item) => (
               <li
                 key={item._id}
-                className="group relative m-0 flex items-start transition-colors hover:bg-gray-50"
+                className="m-0 flex items-start transition-colors duration-150 hover:bg-gray-50"
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpen(false);
-                    navigate(ROUTES.NOTIFICATIONS.VIEW(item._id));
-                  }}
-                  className="flex min-w-0 flex-1 gap-3 py-3 pr-4 pl-4 text-left focus-visible:-outline-offset-2"
+                <Link
+                  to={ROUTES.NOTIFICATIONS.VIEW(item._id)}
+                  onClick={onClose}
+                  className="flex min-w-0 flex-1 gap-3 px-4 py-3 focus-visible:-outline-offset-2"
                 >
                   <NotificationIcon
                     type={item.type}
@@ -204,7 +133,7 @@ const NotificationBell = () => {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-3">
                       <span
-                        className={`truncate text-[13px] ${
+                        className={`truncate text-ui ${
                           item.isRead
                             ? "text-gray-700"
                             : "font-semibold text-gray-900"
@@ -223,7 +152,7 @@ const NotificationBell = () => {
                         ) : null}
                       </span>
                     </span>
-                    <span className="mt-0.5 line-clamp-2 text-xs text-gray-600">
+                    <span className="mt-0.5 line-clamp-2 text-xs break-words text-gray-600">
                       {item.message}
                     </span>
                     {item.entityLabel ? (
@@ -232,7 +161,7 @@ const NotificationBell = () => {
                       </span>
                     ) : null}
                   </span>
-                </button>
+                </Link>
                 {!item.isRead ? (
                   <IconButton
                     label="Mark as read"
@@ -250,36 +179,59 @@ const NotificationBell = () => {
 
       <Link
         to={ROUTES.NOTIFICATIONS.HOME}
-        onClick={() => setOpen(false)}
-        className="border-t border-line py-2.5 text-center text-xs font-medium text-brand-600 transition-colors hover:bg-gray-50 focus-visible:-outline-offset-2"
+        onClick={onClose}
+        className="shrink-0 border-t border-line py-2.5 text-center text-xs font-medium text-brand-600 transition-colors duration-150 hover:bg-gray-50 focus-visible:-outline-offset-2"
       >
         View all notifications
       </Link>
-    </div>
+    </>
   );
+};
+
+/** Header bell: unread badge, with the latest notifications behind it. */
+const NotificationBell = () => {
+  const [tab, setTab] = useState<ReadFilter>("all");
+
+  useNotificationSocketRefresh(true);
+
+  const { api, getKey } = getUnreadNotificationCountApi();
+  const { data } = useQuery(getKey(), api, {
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+  const unread = data?.unreadCount ?? 0;
 
   return (
-    <>
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        title="Notifications"
-        aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
-        aria-expanded={open}
-        className={`relative inline-flex size-8 shrink-0 items-center justify-center rounded-md transition-colors duration-150 hover:bg-white/10 hover:text-white ${
-          open ? "bg-white/15 text-white" : "text-white/80"
-        }`}
-      >
-        <FiBell aria-hidden className="size-4" />
-        {unread > 0 && (
-          <span className="absolute -top-0.5 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-2xs font-semibold text-brand-700 tabular-nums ring-2 ring-brand-700">
-            {unread > 99 ? "99+" : unread}
-          </span>
-        )}
-      </button>
-      {open && createPortal(panel, document.body)}
-    </>
+    <Popover
+      label="Notifications"
+      align="end"
+      gap={10}
+      className="flex max-h-[min(35rem,calc(100dvh-5rem))]! w-100 flex-col overflow-hidden!"
+      trigger={
+        <button
+          type="button"
+          title="Notifications"
+          aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
+          className="relative inline-flex size-(--control-sm) shrink-0 items-center justify-center rounded-md text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white data-open:bg-white/15 data-open:text-white"
+        >
+          <FiBell aria-hidden className="size-4" />
+          {unread > 0 ? (
+            <span className="absolute -top-0.5 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-2xs font-semibold text-brand-700 tabular-nums ring-2 ring-brand-700">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          ) : null}
+        </button>
+      }
+    >
+      {(close) => (
+        <NotificationPanel
+          unread={unread}
+          tab={tab}
+          onTabChange={setTab}
+          onClose={close}
+        />
+      )}
+    </Popover>
   );
 };
 

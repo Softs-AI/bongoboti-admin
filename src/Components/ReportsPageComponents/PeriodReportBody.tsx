@@ -1,4 +1,5 @@
-import { Panel, Segmented, StatItem, StatStrip } from "@/Components/ui";
+import { Panel, Segmented } from "@/Components/ui";
+import { ChartDownload, Kpi, KpiRow } from "@/Components/ui/charts";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { OrderSummeryType } from "@/Types/dashboardTypes";
 import { ReactNode, useContext } from "react";
@@ -55,73 +56,72 @@ const PeriodReportBody = ({
 }: Props) => {
   const { userDetails }: ContextDataType = useContext(DataContext);
   const isSuperAdmin = userDetails?.role === "super-admin";
-  const units = `${formatNumber(totals?.totalDeliveredProducts)}`;
-
-  const items: StatItem[] = [
-    {
-      key: "sales",
-      label: "Total sales",
-      value: formatTaka(totals?.totalOrderAmount),
-      hint: `${formatNumber(totals?.totalOrderCount)} orders`,
-    },
-    {
-      key: "delivered",
-      label: "Delivered",
-      value: formatTaka(totals?.deliveredOrderAmount),
-      hint: `${percentOf(
-        totals?.deliveredOrderCount,
-        totals?.totalOrderCount,
-      )}% of orders delivered`,
-    },
-    isSuperAdmin
-      ? {
-          key: "profit",
-          label: "Profit on delivered",
-          value: formatTaka(totals?.totalProfitOnDeliveredProducts),
-          hint: `${units} units delivered`,
-        }
-      : {
-          key: "units",
-          label: "Units delivered",
-          value: units,
-        },
-    {
-      key: "average",
-      label: average.label,
-      value: formatTaka(average.amount),
-      hint: average.hint,
-    },
-    {
-      key: "best",
-      label: best.label,
-      value: formatTaka(best.amount),
-      hint: best.amount ? best.hint : "No sales yet",
-    },
-  ];
+  const units = formatNumber(totals?.totalDeliveredProducts);
 
   return (
     <div
       aria-busy={isFetching}
-      className={`space-y-4 transition-opacity duration-150 ${isFetching ? "opacity-60" : ""}`}
+      className={`space-y-5 transition-opacity duration-150 ${isFetching ? "opacity-60" : ""}`}
     >
-      <StatStrip items={items} />
+      <KpiRow label="Period figures">
+        <Kpi
+          emphasis
+          label="Total sales"
+          value={formatTaka(totals?.totalOrderAmount)}
+          hint={`${formatNumber(totals?.totalOrderCount)} orders`}
+        />
+        <Kpi
+          label="Delivered"
+          value={formatTaka(totals?.deliveredOrderAmount)}
+          hint={`${percentOf(
+            totals?.deliveredOrderCount,
+            totals?.totalOrderCount,
+          )}% of orders delivered`}
+        />
+        {isSuperAdmin ? (
+          <Kpi
+            label="Profit on delivered"
+            value={formatTaka(totals?.totalProfitOnDeliveredProducts)}
+            hint={`${units} units delivered`}
+          />
+        ) : (
+          <Kpi label="Units delivered" value={units} />
+        )}
+        <Kpi
+          label={average.label}
+          value={formatTaka(average.amount)}
+          hint={average.hint}
+        />
+        <Kpi
+          label={best.label}
+          value={formatTaka(best.amount)}
+          hint={best.amount ? best.hint : "No sales yet"}
+        />
+      </KpiRow>
       {summery ? <SalesSummery summery={summery} /> : null}
 
       <Panel
         title={chartTitle}
         description={chartDescription}
         actions={
-          onChartTypeChange ? (
-            <Segmented
-              label="Chart type"
-              value={chartType}
-              onChange={onChartTypeChange}
-              options={[
-                { value: "area", label: "Line" },
-                { value: "bar", label: "Bar" },
-              ]}
+          <>
+            {onChartTypeChange ? (
+              <Segmented
+                label="Chart type"
+                value={chartType}
+                onChange={onChartTypeChange}
+                options={[
+                  { value: "area", label: "Line" },
+                  { value: "bar", label: "Bar" },
+                ]}
+              />
+            ) : null}
+            <ChartDownload
+              name={chartTitle}
+              categories={chart.categories}
+              series={chart.series}
             />
-          ) : undefined
+          </>
         }
       >
         <ReportTrendChart
@@ -132,7 +132,7 @@ const PeriodReportBody = ({
         />
       </Panel>
 
-      <Panel title={tableTitle} flush>
+      <Panel title={tableTitle} flush className="overflow-hidden">
         {table}
       </Panel>
     </div>

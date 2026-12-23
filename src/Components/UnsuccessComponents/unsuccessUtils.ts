@@ -1,3 +1,4 @@
+import { formatDay } from "@/Components/ui";
 import {
   UnsuccessUserDetails,
   unsuccessProductDetails,
@@ -5,15 +6,7 @@ import {
 import { SingleIncompleteOrderDetails } from "@/Types/adminOrdersTypes";
 import { useLocation, useNavigate } from "react-router-dom";
 
-export const formatAmount = (amount: number) =>
-  `৳${new Intl.NumberFormat("en-IN").format(Math.round(amount))}`;
-
-export const formatDate = (date: string) =>
-  new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(date));
+export const formatDate = (date: string) => formatDay(date);
 
 /** `page`/`size` from the URL; changing pages keeps the size. */
 export const usePageParams = () => {

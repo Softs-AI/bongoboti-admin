@@ -1,6 +1,5 @@
 import { TrafficPoint } from "@/Types/systemHealthTypes";
 import { useMemo } from "react";
-import { CHART_COLORS } from "../ReusableComponents/Graphs/chartOptions";
 
 /**
  * Inline SVG area chart for the per-minute page-view timeline. Kept dependency
@@ -27,7 +26,7 @@ const TrafficSparkline = ({
     const line = coords
       .map(
         (coord, index) =>
-          `${index === 0 ? "M" : "L"}${coord.x.toFixed(2)},${coord.y.toFixed(2)}`
+          `${index === 0 ? "M" : "L"}${coord.x.toFixed(2)},${coord.y.toFixed(2)}`,
       )
       .join(" ");
 
@@ -41,7 +40,7 @@ const TrafficSparkline = ({
   if (!points.length) {
     return (
       <div
-        className="flex items-center justify-center text-sm text-gray-500"
+        className="flex items-center justify-center text-ui text-gray-500"
         style={{ height }}
       >
         No traffic data yet
@@ -65,26 +64,25 @@ const TrafficSparkline = ({
             x2="100"
             y1={line}
             y2={line}
-            stroke="#f3f4f6"
-            strokeWidth="0.5"
+            className="stroke-line"
+            strokeWidth="1"
             vectorEffect="non-scaling-stroke"
           />
         ))}
 
-        <path d={areaPath} fill={CHART_COLORS.current} fillOpacity="0.07" />
+        <path d={areaPath} className="fill-chart-1/8" />
         <path
           d={linePath}
           fill="none"
-          stroke={CHART_COLORS.current}
+          className="stroke-chart-1"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
         />
-
       </svg>
 
-      <span className="absolute top-0 right-0 bg-white/80 px-1 text-xs text-gray-500 tabular-nums">
+      <span className="absolute top-0 right-0 bg-surface/80 px-1 text-xs text-gray-500 tabular-nums">
         Peak {peak}/min
       </span>
     </div>

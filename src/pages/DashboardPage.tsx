@@ -3,7 +3,7 @@ import LastWeekSummery from "@/Components/ReportsPageComponents/LastWeekSummery"
 
 const DashboardPage = () => {
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <TodaysSummery hideSummery={true} showSmsPanelBalance />
       <LastWeekSummery viewFrom="dashboard" />
     </div>

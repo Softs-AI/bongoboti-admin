@@ -1,26 +1,30 @@
 import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
-import {
-  getAdminBrandsListApi,
-  getAdminCategoryListApi,
-} from "@/services/adminBannerBrandAndXategoryServices";
-import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { FiImage, FiPlus, FiTrash2 } from "react-icons/fi";
-import { Button, EmptyState, IconButton, PageHeader, Tabs } from "../ui";
-import Modal from "../ReusableComponents/Modal/Modal";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  PageHeader,
+  Panel,
+  Skeleton,
+  Tabs,
+  Thumb,
+} from "../ui";
+import { useRecordDialog } from "../ReusableComponents/useRecordDialog";
 import { deleteModal } from "../utils/commonModal";
 import AddBannerModal from "./AddBannerModal";
 
-export interface GetBannersResponse {
+interface GetBannersResponse {
   message: string;
   results: SingleBanner[];
   status: boolean;
 }
 
-export interface SingleBanner {
+interface SingleBanner {
   _id: string;
   imageUrl: string;
   redirectSlug: string;
@@ -33,78 +37,62 @@ export interface SingleBanner {
 
 const TABS = [
   { key: "main", label: "Main banners", max: Infinity },
-  // { key: "small", label: "Small Banners", max: Infinity },
   { key: "popup", label: "Pop-up banner", max: 1 },
-  // { key: "right", label: "Deals Banners", max: 4 },
-  // { key: "bottom", label: "Brand Offer Banners", max: 6 },
 ] as const;
 
 type TabType = (typeof TABS)[number]["key"];
 
 const BannersPageOverview = () => {
-  const [isLoading, setIsLoading] = useState(true);
+  const [status, setStatus] = useState<"loading" | "error" | "ready">(
+    "loading",
+  );
   const [banners, setBanners] = useState<SingleBanner[]>([]);
   const [activeTab, setActiveTab] = useState<TabType>("main");
+  const dialog = useRecordDialog<never>();
 
-  const [openModal, setOpenModal] = useState<TabType | null>(null);
-
-  const { api: getBrandsApi, getKey: getBrandsKey } = getAdminBrandsListApi();
-  const { data: brands } = useQuery({
-    queryKey: getBrandsKey(),
-    queryFn: getBrandsApi,
-    refetchOnWindowFocus: false,
-  });
-
-  const { api: getCategoriesApi, getKey: getCategoriesKey } =
-    getAdminCategoryListApi({ categoryType: "product" });
-
-  const { data: categories } = useQuery({
-    queryKey: getCategoriesKey(),
-    queryFn: getCategoriesApi,
-    refetchOnWindowFocus: false,
-  });
-
-  const handleGetAllBanners = async () => {
+  const loadBanners = async () => {
     try {
       const res = await axios.get<GetBannersResponse>(
-        `${BASE_URL_ADMIN}/banners/get-all`
+        `${BASE_URL_ADMIN}/banners/get-all`,
       );
       setBanners(res.data.results || []);
-      setIsLoading(false);
+      setStatus("ready");
     } catch (error) {
       console.error(error);
-      setIsLoading(false);
+      // A failed refresh keeps the banners that are already on screen.
+      setStatus((current) => (current === "ready" ? current : "error"));
     }
   };
 
-  const handleDeleteBanner = async (imageUrl: string) => {
+  const handleDelete = async (imageUrl: string) => {
     try {
       await axios.post(`${BASE_URL_ADMIN}/aws/delete`, { key: imageUrl });
       await axios.post(`${BASE_URL_ADMIN}/banners/delete`, { imageUrl });
       toast.success("Banner deleted successfully");
-      handleGetAllBanners();
+      loadBanners();
     } catch {
       toast.error("Error deleting banner");
     }
   };
 
   useEffect(() => {
-    handleGetAllBanners();
+    loadBanners();
   }, []);
 
-  const filteredBanners = banners.filter((b) => b.bannerType === activeTab);
-
-  const tabConfig = TABS.find((t) => t.key === activeTab)!;
-  const isAddDisabled = filteredBanners.length >= tabConfig.max;
-
-  if (isLoading) return <SpinnerLoader />;
+  const isPopup = activeTab === "popup";
+  const visible = banners.filter((banner) => banner.bannerType === activeTab);
+  const max = TABS.find((tab) => tab.key === activeTab)?.max ?? Infinity;
+  const addLabel = isPopup ? "Add pop-up banner" : "Add banner";
+  const gridClass = `m-0 grid list-none gap-4 ${
+    isPopup ? "max-w-md grid-cols-1" : "grid-cols-1 md:grid-cols-2 2xl:grid-cols-3"
+  }`;
 
   return (
     <div>
       <PageHeader
         title="Banners"
         description={
-          activeTab === "popup"
+          isPopup
             ? "One pop-up can be active. Delete it to add another."
             : "Shown in the homepage slider."
         }
@@ -112,10 +100,10 @@ const BannersPageOverview = () => {
           <Button
             variant="primary"
             icon={<FiPlus />}
-            disabled={isAddDisabled}
-            onClick={() => setOpenModal(activeTab)}
+            disabled={status !== "ready" || visible.length >= max}
+            onClick={dialog.openNew}
           >
-            {activeTab === "popup" ? "Add pop-up banner" : "Add banner"}
+            {addLabel}
           </Button>
         }
       />
@@ -128,99 +116,105 @@ const BannersPageOverview = () => {
         options={TABS.map((tab) => ({
           value: tab.key,
           label: tab.label,
-          count: banners.filter((banner) => banner.bannerType === tab.key)
-            .length,
+          count:
+            status === "ready"
+              ? banners.filter((banner) => banner.bannerType === tab.key).length
+              : undefined,
         }))}
       />
 
-      {filteredBanners.length ? (
-        <ul
-          className={`m-0 grid list-none gap-4 ${
-            activeTab === "popup"
-              ? "max-w-md grid-cols-1"
-              : "grid-cols-1 md:grid-cols-2 2xl:grid-cols-3"
-          }`}
-        >
-          {filteredBanners.map((banner, index) => (
-            <SingleBannerViewer
+      {status === "loading" ? (
+        <div role="status" aria-label="Loading" className={gridClass}>
+          {Array.from({ length: isPopup ? 1 : 3 }, (_, index) => (
+            <Skeleton key={index} className="h-56 w-full rounded-lg" />
+          ))}
+        </div>
+      ) : status === "error" ? (
+        <Panel>
+          <ErrorState
+            message="The banners could not be loaded."
+            onRetry={() => {
+              setStatus("loading");
+              loadBanners();
+            }}
+          />
+        </Panel>
+      ) : visible.length ? (
+        <ul className={gridClass}>
+          {visible.map((banner, index) => (
+            <BannerCard
               key={banner._id}
               banner={banner}
               position={index + 1}
-              handleDeleteBanner={handleDeleteBanner}
+              onDelete={() =>
+                deleteModal("Banner", () => handleDelete(banner.imageUrl))
+              }
             />
           ))}
         </ul>
       ) : (
-        <div className="rounded-lg border border-line bg-surface">
+        <Panel>
           <EmptyState
             icon={<FiImage />}
-            title={
-              activeTab === "popup" ? "No pop-up banner" : "No banners yet"
-            }
+            title={isPopup ? "No pop-up banner" : "No banners yet"}
             message="Upload an image and set the page it opens."
+            action={
+              <Button size="sm" onClick={dialog.openNew}>
+                {addLabel}
+              </Button>
+            }
           />
-        </div>
+        </Panel>
       )}
 
-      {/* ---------- Modal ---------- */}
-      {openModal && (
-        <Modal showModal={true} setShowModal={() => setOpenModal(null)}>
-          <AddBannerModal
-            handleUpdateBanners={() => {
-              handleGetAllBanners();
-              setOpenModal(null);
-            }}
-            handleClose={() => setOpenModal(null)}
-            brands={brands?.results}
-            categories={categories?.results}
-            type={openModal}
-          />
-        </Modal>
-      )}
+      {dialog.wasOpened ? (
+        <AddBannerModal
+          key={dialog.key}
+          open={dialog.open}
+          onClose={dialog.close}
+          onSaved={loadBanners}
+          type={activeTab}
+        />
+      ) : null}
     </div>
   );
 };
 
 export default BannersPageOverview;
 
-/* -------------------------------------------------------------------------- */
-/*                                Banner Card                                 */
-/* -------------------------------------------------------------------------- */
-
-const SingleBannerViewer = ({
+const BannerCard = ({
   banner,
   position,
-  handleDeleteBanner,
+  onDelete,
 }: {
   banner: SingleBanner;
   position: number;
-  handleDeleteBanner: (url: string) => void;
+  onDelete: () => void;
 }) => (
-  <li className="m-0 overflow-hidden rounded-lg border border-line bg-surface">
+  <li className="m-0 overflow-hidden rounded-lg border border-line bg-surface shadow-panel">
     <a
       href={`${AWS_IMAGE_URL}/${banner.imageUrl}`}
       target="_blank"
       rel="noreferrer"
       title="Open full size"
-      className="block bg-gray-50 focus-visible:-outline-offset-2"
+      aria-label={`Open banner ${position} in full size`}
+      className="block focus-visible:-outline-offset-2"
     >
-      <img
-        src={`${AWS_IMAGE_URL}/${banner.imageUrl}`}
-        alt={`Banner ${position}`}
-        loading="lazy"
-        className={
+      <Thumb
+        src={banner.imageUrl}
+        className={`w-full rounded-none! border-0! ${
           banner.bannerType === "popup"
-            ? "max-h-[480px] w-full object-contain"
-            : "aspect-[5/2] w-full object-cover"
-        }
+            ? "aspect-square max-h-120 [&>img]:object-contain"
+            : "aspect-[5/2]"
+        }`}
       />
     </a>
     <div className="flex items-center justify-between gap-3 border-t border-line py-1.5 pr-1.5 pl-3">
       <p className="min-w-0 truncate text-xs text-gray-500">
         <span className="font-medium text-gray-900">Banner {position}</span>
         {banner.createdAt
-          ? `, added ${new Date(banner.createdAt).toLocaleDateString("en-US", {
-              day: "2-digit",
+          ? `, added ${new Date(banner.createdAt).toLocaleDateString("en-GB", {
+              day: "numeric",
               month: "short",
               year: "numeric",
             })}`
@@ -229,11 +223,9 @@ const SingleBannerViewer = ({
       <IconButton
         label={`Delete banner ${position}`}
         tone="danger"
-        onClick={() =>
-          deleteModal("Banner", () => handleDeleteBanner(banner.imageUrl))
-        }
+        onClick={onDelete}
       >
-        <FiTrash2 className="size-3.5" />
+        <FiTrash2 aria-hidden className="size-4" />
       </IconButton>
     </div>
   </li>

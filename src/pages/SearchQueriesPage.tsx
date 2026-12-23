@@ -1,11 +1,7 @@
 import SearchQueriesOverview from "@/Components/SearchQueriesComponents/SearchQueriesOverview";
 
 const SearchQueriesPage = () => {
-  return (
-    <div>
-      <SearchQueriesOverview />
-    </div>
-  );
+  return <SearchQueriesOverview />;
 };
 
 export default SearchQueriesPage;

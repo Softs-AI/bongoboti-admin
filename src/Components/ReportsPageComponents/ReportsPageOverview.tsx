@@ -12,10 +12,10 @@ const ReportsPageOverview = () => {
   const type = new URLSearchParams(search).get("type") ?? "daily";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader
         title="Sales reports"
-        description="Orders, sales and profit for any period."
+        description="Orders, sales and profit for any period"
       />
       <ReportTabs active={type} />
 

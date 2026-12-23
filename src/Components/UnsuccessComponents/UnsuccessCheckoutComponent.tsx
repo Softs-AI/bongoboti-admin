@@ -1,26 +1,37 @@
-import { getAdminUnsuccessCheckoutListApi } from "@/services/unsuccessItemsServices";
-import { useQuery } from "@tanstack/react-query";
+import { CellFigure, Column,
+  formatTaka,
+} from "@/Components/ui";
 import {
-  AdminTable,
-  adminRowClass,
-  adminTd,
-  adminTdRight,
-  adminTh,
-  adminThRight,
-} from "../ReusableComponents/AdminTable/AdminTable";
+  getAdminUnsuccessCheckoutListApi,
+  UnsuccessCheckoutItemsResponse,
+} from "@/services/unsuccessItemsServices";
+import { useQuery } from "@tanstack/react-query";
 import {
   CustomerCell,
   OrderSummaryCell,
   ProductLine,
+  ProductLines,
   RowActions,
   UnsuccessPageLayout,
 } from "./UnsuccessShared";
 import {
-  formatAmount,
   formatDate,
   toOrderDraft,
   usePageParams,
 } from "./unsuccessUtils";
+
+const toItems = (row: UnsuccessCheckoutItemsResponse) =>
+  row.products.map((prod) => ({
+    quantity: prod.quantity,
+    product: prod.productDetails,
+  }));
+
+const totalValue = (row: UnsuccessCheckoutItemsResponse) =>
+  toItems(row).reduce(
+    (sum, { product, quantity }) =>
+      sum + Number(product?.discountPrice ?? 0) * (quantity || 1),
+    0,
+  );
 
 const UnsuccessCheckoutComponent = () => {
   const { page, size } = usePageParams();
@@ -30,89 +41,86 @@ const UnsuccessCheckoutComponent = () => {
     refetchOnWindowFocus: true,
   });
 
+  const columns: Column<UnsuccessCheckoutItemsResponse>[] = [
+    {
+      key: "customer",
+      header: "Customer",
+      cell: (row) => (
+        <CustomerCell
+          user={row.userId}
+          phoneSummary={`${row.products.length} item${row.products.length === 1 ? "" : "s"}, ${formatTaka(totalValue(row))}`}
+        />
+      ),
+    },
+    {
+      key: "products",
+      header: "Products",
+      cell: (row) => (
+        <ProductLines>
+          {row.products.map((prod) => (
+            <ProductLine
+              key={prod._id}
+              product={prod.productDetails}
+              quantity={prod.quantity}
+            />
+          ))}
+        </ProductLines>
+      ),
+    },
+    {
+      key: "value",
+      header: "Value",
+      align: "right",
+      cell: (row) => <CellFigure strong value={formatTaka(totalValue(row))} />,
+    },
+    {
+      key: "date",
+      header: "Date",
+      className: "whitespace-nowrap",
+      cell: (row) => formatDate(row.createdAt),
+    },
+    {
+      key: "orders",
+      header: "Past orders",
+      cell: (row) => <OrderSummaryCell summary={row.orderSummary} />,
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      sticky: "right",
+      cell: ({ userId: user, ...row }) =>
+        user ? (
+          <RowActions
+            user={user}
+            source="checkout"
+            buildDraft={() =>
+              toOrderDraft(
+                user,
+                row.createdAt,
+                toItems({ ...row, userId: user }),
+              )
+            }
+            onOrderCreated={refetch}
+          />
+        ) : (
+          <></>
+        ),
+    },
+  ];
+
   return (
     <UnsuccessPageLayout
       title="Abandoned checkouts"
-      summary="Customers who reached checkout but did not place the order."
+      summary="Customers who reached checkout but did not place the order"
       isLoading={isLoading}
       isError={isError}
       onRetry={refetch}
       totalCount={data?.totalCount ?? 0}
-    >
-      <AdminTable minWidth="min-w-[1040px]">
-        <thead>
-          <tr>
-            <th className={`${adminTh} w-10`}>#</th>
-            <th className={adminTh}>Customer</th>
-            <th className={adminTh}>Products</th>
-            <th className={adminThRight}>Value</th>
-            <th className={adminTh}>Date</th>
-            <th className={adminTh}>Past orders</th>
-            <th className={adminThRight}>
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data?.result?.map((item, idx) => {
-            const items = item.products.map((prod) => ({
-              quantity: prod.quantity,
-              product: prod.productDetails,
-            }));
-            const totalValue = items.reduce(
-              (sum, { product, quantity }) =>
-                sum + Number(product?.discountPrice ?? 0) * (quantity || 1),
-              0,
-            );
-            return (
-              <tr
-                key={item._id}
-                className={`${adminRowClass()} *:align-top`}
-              >
-                <td className={`${adminTd} text-xs text-gray-500`}>
-                  {(page - 1) * size + idx + 1}
-                </td>
-                <td className={adminTd}>
-                  <CustomerCell user={item.userId} />
-                </td>
-                <td className={adminTd}>
-                  <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                    {item.products.map((prod) => (
-                      <ProductLine
-                        key={prod._id}
-                        product={prod.productDetails}
-                        quantity={prod.quantity}
-                      />
-                    ))}
-                  </ul>
-                </td>
-                <td className={`${adminTdRight} font-medium text-gray-900`}>
-                  {formatAmount(totalValue)}
-                </td>
-                <td className={`${adminTd} whitespace-nowrap`}>
-                  {formatDate(item.createdAt)}
-                </td>
-                <td className={adminTd}>
-                  <OrderSummaryCell summary={item.orderSummary} />
-                </td>
-                <td className={adminTdRight}>
-                  {item.userId ? (
-                    <RowActions
-                      user={item.userId}
-                      source="checkout"
-                      buildDraft={() =>
-                        toOrderDraft(item.userId!, item.createdAt, items)
-                      }
-                      onOrderCreated={refetch}
-                    />
-                  ) : null}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </AdminTable>
-    </UnsuccessPageLayout>
+      rows={data?.result ?? []}
+      rowKey={(row) => row._id}
+      columns={columns}
+    />
   );
 };
 

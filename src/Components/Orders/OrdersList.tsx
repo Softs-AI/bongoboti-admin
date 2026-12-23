@@ -1,15 +1,13 @@
 import {
-  AdminListFooter,
-  adminTableWrapClass,
-} from "@/Components/ReusableComponents/AdminTable/AdminTable";
-import {
   Button,
   buttonClass,
+  Column,
+  DataTable,
   EmptyState,
-  ErrorState,
-  TableSkeleton,
+  PageHeader,
 } from "@/Components/ui";
-import { orderStatusList } from "@/Components/utils/filterOptionData";
+import { copyToClipboard } from "@/Components/utils/PriceCalculator";
+import { useMediaQuery } from "@/Layouts/useMediaQuery";
 import { ROUTES } from "@/Routes";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import {
@@ -18,35 +16,35 @@ import {
 } from "@/services/adminOrdersServices";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { FiInbox, FiPlus } from "react-icons/fi";
+import { FiCopy, FiFileText, FiInbox, FiPlus } from "react-icons/fi";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import Modal from "../ReusableComponents/Modal/Modal";
 import OrdersFilterBar from "./OrdersFilterBar";
 import OrderSummaryStrip from "./OrderSummaryStrip";
-import SingleOrderRow from "./SingleOrderRowComponents/SingleOrderRow";
+import {
+  OrderAddressCell,
+  OrderCourierCell,
+  OrderCustomerCell,
+  OrderIdCell,
+  OrderItemsCell,
+  OrderPhoneCell,
+  OrderStatusCell,
+  OrderTotalCell,
+} from "./SingleOrderRowComponents/OrderCells";
+import OrderDialogs, {
+  OrderDialogKind,
+} from "./SingleOrderRowComponents/OrderDialogs";
+import OrderRowActions from "./SingleOrderRowComponents/OrderRowActions";
+import OrderRowDetails from "./SingleOrderRowComponents/OrderRowDetails";
+import { useOrderActions } from "./SingleOrderRowComponents/useOrderActions";
 
-const BusyNotice = ({ text }: { text: string }) => (
-  <div
-    role="status"
-    className="flex items-center gap-3 rounded-2xl bg-surface p-6 text-sm text-gray-700 shadow-dialog"
-  >
-    <span
-      aria-hidden
-      className="size-5 animate-spin rounded-full border-2 border-brand-600 border-t-transparent"
-    />
-    {text}
-  </div>
-);
-
-const headCell =
-  "sticky top-0 z-10 border-b border-line bg-gray-50 px-3 py-2 text-left text-xs font-medium whitespace-nowrap text-gray-500";
+const PAGE_SIZE = 20;
 
 const OrdersList = () => {
-  // const { userDetails }: ContextDataType = useContext(DataContext);
-  const [selectedOrders, setSelectedOrders] =
-    useState<AdminSingleOrderDetails[]>();
   const searchParams = new URLSearchParams(useLocation().search);
   const navigate = useNavigate();
+  const isPhone = useMediaQuery("(max-width: 39.99rem)");
+  // Beside the menu a tablet has no room for the columns either.
+  const isCompact = useMediaQuery("(max-width: 63.99rem)");
 
   const phoneNumber = searchParams.get("phoneNumber") || "";
   const name = searchParams.get("name") || "";
@@ -54,11 +52,18 @@ const OrdersList = () => {
   const orderId = searchParams.get("orderId") || "";
   const createdFrom = searchParams.get("createdFrom") || "";
   const customerSource = searchParams.get("customerSource") || "";
-  const page = searchParams.get("page") || 1;
+  const page = Number(searchParams.get("page") || 1);
+
+  // Whole orders, because a selection can span pages that are no longer loaded.
+  const [selectedOrders, setSelectedOrders] = useState<
+    AdminSingleOrderDetails[]
+  >([]);
   const [recentClick, setRecentClick] = useState<string>();
-  const [isSyncingWithPathao, setIsSyncingWithPathao] =
-    useState<boolean>(false);
-  const [isPdfGenerating, setIsPdfGenerating] = useState<boolean>(false);
+  const [isPdfGenerating, setIsPdfGenerating] = useState(false);
+  const [dialog, setDialog] = useState<{
+    kind: OrderDialogKind;
+    order: AdminSingleOrderDetails;
+  }>();
 
   const { api, getKey } = getAdminOrdersListApi({
     phoneNumber,
@@ -67,9 +72,16 @@ const OrdersList = () => {
     orderId,
     createdFrom,
     customerSource,
-    size: 20,
-    page: Number(page),
+    size: PAGE_SIZE,
+    page,
   });
+  const {
+    data: orders,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery(getKey(), api, { refetchOnWindowFocus: true });
+  const rows = orders?.results ?? [];
 
   const summaryQuery = getAdminOrderListSummaryApi({
     phoneNumber,
@@ -78,23 +90,16 @@ const OrdersList = () => {
     createdFrom,
     customerSource,
   });
-  const { data: summaryData } = useQuery(
+  const { data: summaryData, isError: isSummaryError } = useQuery(
     summaryQuery.getKey(),
     summaryQuery.api,
-    { refetchOnWindowFocus: true, keepPreviousData: true }
+    { refetchOnWindowFocus: true, keepPreviousData: true },
   );
   const summary = summaryData?.result;
 
-  const {
-    data: orders,
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery(getKey(), api, {
-    refetchOnWindowFocus: true,
-  });
+  const actions = useOrderActions(refetch);
 
-  const handleFilter = (value: string, type: string) => {
+  const handleFilter = (type: string, value: string) => {
     navigate(
       ROUTES.ORDERS.FILTER({
         phoneNumber: type === "phoneNumber" ? value : phoneNumber,
@@ -104,88 +109,44 @@ const OrdersList = () => {
         createdFrom: type === "createdFrom" ? value : createdFrom,
         customerSource: type === "customerSource" ? value : customerSource,
         page: type === "page" ? Number(value) : 1,
-      })
+      }),
     );
   };
 
-
-  /*   const handleSyncOrders = async () => {
-    setIsSyncingWithPathao(true);
-    const dataArray: any = [];
-    orders?.results.map((order: AdminSingleOrderDetails) => {
-      if (
-        order.courierTracking &&
-        (order.orderStatus === "Tracking Id Added" ||
-          order.orderStatus === "Parcel Sent")
-      ) {
-        dataArray.push({
-          orderId: order.orderId,
-          trackingId: order.courierTracking,
-        });
-      }
-    });
-
-    if (dataArray?.length) {
-      try {
-        await axios.post<any>(`${BASE_URL_ADMIN}/pathao/sync-orders`, {
-          access_token: Cookies.get("pathao_access_token"),
-          orders: dataArray,
-        });
-        setIsSyncingWithPathao(false);
-        refetch();
-      } catch (error) {
-        console.log(error);
-        setIsSyncingWithPathao(false);
-      }
-    } else {
-      setIsSyncingWithPathao(false);
-    }
-  }; */
-
-  const handleSelectOrUnSelect = (order: AdminSingleOrderDetails) => {
-    const isExist = selectedOrders?.some(
-      (singleOrder: AdminSingleOrderDetails) =>
-        singleOrder?.orderId === order?.orderId
+  const findCustomerOrders = (
+    order: AdminSingleOrderDetails,
+    status?: string,
+  ) =>
+    navigate(
+      ROUTES.ORDERS.FILTER({
+        phoneNumber: order.phoneNumber,
+        name: "",
+        orderId: "",
+        orderStatus: status ?? "",
+        page: 1,
+      }),
     );
-    if (isExist) {
-      const others = selectedOrders?.filter(
-        (single: AdminSingleOrderDetails) => single.orderId !== order?.orderId
-      );
-      setSelectedOrders(others);
-    } else {
-      if (selectedOrders?.length) {
-        setSelectedOrders([...selectedOrders, order]);
-      } else {
-        setSelectedOrders([order]);
-      }
-    }
+
+  const handleSelection = (ids: string[]) => {
+    const known = new Map(
+      [...selectedOrders, ...rows].map((order) => [order._id, order]),
+    );
+    setSelectedOrders(
+      ids.flatMap((id) => {
+        const order = known.get(id);
+        return order ? [order] : [];
+      }),
+    );
   };
 
-  /* const handleSelectOrUnselectAll = () => {
-    if (selectedOrders?.length === orders?.results.length) {
-      setSelectedOrders([]);
-    } else {
-      setSelectedOrders(orders?.results);
+  const openSelectedInvoices = async () => {
+    setIsPdfGenerating(true);
+    try {
+      await actions.openInvoices(selectedOrders);
+    } finally {
+      setIsPdfGenerating(false);
     }
-  }; */
-
-  /*  const handleMultiplePdf = async () => {
-    const blob = await pdf(
-      <Document>
-        {selectedOrders?.map((order: AdminSingleOrderDetails) => (
-          <SinglePage
-            orderDetails={order}
-            userDetails={userDetails}
-            key={order?.orderId}
-          />
-        ))}
-      </Document>
-    ).toBlob();
-
-    // Create a URL for the blob and open it in a new window
-    const url = URL.createObjectURL(blob);
-    window.open(url);
-  }; */
+  };
 
   const hasFilters = Boolean(
     phoneNumber ||
@@ -196,86 +157,192 @@ const OrdersList = () => {
       customerSource,
   );
 
+  const actionColumn: Column<AdminSingleOrderDetails> = {
+    key: "actions",
+    header: "",
+    align: "right",
+    sticky: "right",
+    cell: (order) => (
+      <OrderRowActions
+        order={order}
+        actions={actions}
+        openDialog={(kind) => setDialog({ kind, order })}
+        onOpen={() => setRecentClick(order.orderId)}
+        onFindCustomerOrders={() => findCustomerOrders(order)}
+      />
+    ),
+  };
+
+  const wideColumns: Column<AdminSingleOrderDetails>[] = [
+    {
+      key: "order",
+      header: "Order",
+      sticky: "left",
+      width: 124,
+      cell: (order) => (
+        <OrderIdCell
+          order={order}
+          onOpen={() => setRecentClick(order.orderId)}
+        />
+      ),
+    },
+    {
+      key: "customer",
+      header: "Customer",
+      cell: (order) => <OrderCustomerCell order={order} />,
+    },
+    {
+      key: "total",
+      header: "Total",
+      align: "right",
+      cell: (order) => <OrderTotalCell order={order} />,
+    },
+    {
+      key: "status",
+      header: "Status",
+      // Fits every status but the longest, which wraps.
+      width: 160,
+      cell: (order) => <OrderStatusCell order={order} />,
+    },
+    {
+      key: "courier",
+      header: "Courier and POS",
+      cell: (order) => (
+        <OrderCourierCell
+          order={order}
+          onOpen={() => setRecentClick(order.orderId)}
+        />
+      ),
+    },
+    {
+      key: "items",
+      header: "Items",
+      cell: (order) => (
+        <OrderItemsCell
+          order={order}
+          onView={() => setDialog({ kind: "items", order })}
+        />
+      ),
+    },
+    {
+      key: "address",
+      header: "Address and note",
+      cell: (order) => <OrderAddressCell order={order} />,
+    },
+    actionColumn,
+  ];
+  const columns = isCompact
+    ? [
+        {
+          key: "order",
+          header: "Order",
+          // Takes the row's width and truncates inside it.
+          className: "w-full max-w-0",
+          cell: (order: AdminSingleOrderDetails) => (
+            <OrderPhoneCell
+              order={order}
+              onOpen={() => setRecentClick(order.orderId)}
+            />
+          ),
+        },
+        actionColumn,
+      ]
+    : wideColumns;
+
   return (
-    // Fills the content area so only the table scrolls; below lg the page does.
-    <div className="flex h-full min-h-0 flex-col max-lg:h-auto">
-      <div className="shrink-0">
-        <OrdersFilterBar
-          values={{
-            phoneNumber,
-            name,
-            orderId,
-            orderStatus,
-            createdFrom,
-            customerSource,
-          }}
-          statusOptions={orderStatusList}
-          createdFromOptions={summary?.createdFromOptions}
-          customerSourceOptions={summary?.customerSourceOptions}
-          totalCount={orders?.totalCount}
-          onChange={(key, value) => handleFilter(value, key)}
-          onClear={() => navigate(ROUTES.ORDERS.HOME)}
-          headerActions={
-            <Link
-              to={ROUTES.ORDERS.ADD_NEW}
-              className={buttonClass("primary")}
+    <div className="flex h-full min-h-0 flex-col max-sm:h-auto">
+      <PageHeader
+        title="Orders"
+        count={orders?.totalCount}
+        actions={
+          <Link to={ROUTES.ORDERS.ADD_NEW} className={buttonClass("primary")}>
+            <FiPlus aria-hidden /> Add order
+          </Link>
+        }
+      />
+      <OrderSummaryStrip
+        summary={summary}
+        isError={isSummaryError}
+        activeStatus={orderStatus}
+        onSelect={(status) => handleFilter("orderStatus", status)}
+      />
+      <OrdersFilterBar
+        values={{
+          phoneNumber,
+          name,
+          orderId,
+          orderStatus,
+          createdFrom,
+          customerSource,
+        }}
+        createdFromOptions={summary?.createdFromOptions ?? []}
+        customerSourceOptions={summary?.customerSourceOptions ?? []}
+        onChange={handleFilter}
+        onClear={() => navigate(ROUTES.ORDERS.HOME)}
+      />
+
+      <DataTable
+        label="Orders"
+        fill
+        rows={rows}
+        rowKey={(order) => order._id}
+        columns={columns}
+        minWidth={isCompact ? undefined : 1060}
+        loading={isLoading}
+        error={isError ? "Orders could not be loaded." : undefined}
+        onRetry={() => refetch()}
+        rowClassName={(order) =>
+          recentClick === order.orderId ? "!bg-brand-50" : ""
+        }
+        // Selecting rows is desk work; on a phone the width goes to the order.
+        selection={
+          isPhone
+            ? undefined
+            : {
+                selected: selectedOrders.map((order) => order._id),
+                onChange: handleSelection,
+              }
+        }
+        bulkActions={
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<FiFileText aria-hidden />}
+              loading={isPdfGenerating}
+              onClick={openSelectedInvoices}
             >
-              <FiPlus aria-hidden /> Add order
-            </Link>
-          }
-        />
-
-        <OrderSummaryStrip
-          summary={summary}
-          activeStatus={orderStatus}
-          onSelect={(status) => handleFilter(status, "orderStatus")}
-        />
-      </div>
-
-      <div className={`@container ${adminTableWrapClass}`}>
-        {isLoading ? (
-          <TableSkeleton />
-        ) : isError ? (
-          <ErrorState
-            message="Orders could not be loaded."
-            onRetry={() => refetch()}
+              Open invoices
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<FiCopy aria-hidden />}
+              onClick={() =>
+                copyToClipboard(
+                  selectedOrders.map((order) => order.phoneNumber).join("\n"),
+                  "Phone Numbers",
+                )
+              }
+            >
+              Copy phone numbers
+            </Button>
+          </>
+        }
+        expandedRow={(order) => (
+          <OrderRowDetails
+            order={order}
+            actions={actions}
+            openDialog={(kind) => setDialog({ kind, order })}
+            onFindCustomerOrders={(status) => findCustomerOrders(order, status)}
           />
-        ) : orders?.results?.length ? (
-          <table className="relative block w-full border-separate border-spacing-0 @4xl:table @4xl:table-fixed">
-            <thead className="hidden @4xl:table-header-group">
-              <tr>
-                <th className={`${headCell} w-[18%] pl-4`}>Order</th>
-                <th className={`${headCell} w-[27%]`}>Customer</th>
-                <th className={`${headCell} w-[8%]`}>Items</th>
-                <th className={`${headCell} w-[11%] text-right`}>Total (৳)</th>
-                <th className={`${headCell} w-[14%]`}>Courier and POS</th>
-                <th className={`${headCell} w-[17%]`}>Status and source</th>
-                <th className={headCell}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            {orders?.results?.map((order: AdminSingleOrderDetails, index) => (
-              <tbody
-                key={order._id}
-                className="group/order block border-b border-line last:border-b-0 @4xl:table-row-group @4xl:[&:not(:last-child)>tr:last-child>td]:border-b @4xl:[&>tr:last-child>td]:border-line"
-              >
-                <SingleOrderRow
-                  order={order}
-                  index={index}
-                  selectedOrders={selectedOrders}
-                  handleSelectOrUnSelect={handleSelectOrUnSelect}
-                  recentClick={recentClick}
-                  setRecentClick={setRecentClick}
-                  refetch={refetch}
-                />
-              </tbody>
-            ))}
-          </table>
-        ) : (
+        )}
+        empty={
           <EmptyState
             icon={<FiInbox />}
-            title={hasFilters ? "No orders match these filters" : "No orders yet"}
+            title={
+              hasFilters ? "No orders match these filters" : "No orders yet"
+            }
             message={
               hasFilters
                 ? "Remove a filter or search for something else."
@@ -289,27 +356,21 @@ const OrdersList = () => {
               ) : undefined
             }
           />
-        )}
-      </div>
-
-      <AdminListFooter
-        totalCount={orders?.totalCount ?? 0}
-        page={Number(page)}
-        pageSize={20}
-        totalPages={Number(orders?.totalPage) || 1}
-        onPageChange={(page: number) => handleFilter(page.toString(), "page")}
-        emptyLabel="No orders"
+        }
+        pagination={{
+          page,
+          pageSize: PAGE_SIZE,
+          total: orders?.totalCount,
+          totalPages: orders?.totalPage,
+          onPageChange: (next) => handleFilter("page", String(next)),
+        }}
       />
 
-      <Modal
-        showModal={isSyncingWithPathao}
-        setShowModal={setIsSyncingWithPathao}
-      >
-        <BusyNotice text="Updating order statuses. Please wait." />
-      </Modal>
-      <Modal showModal={isPdfGenerating} setShowModal={setIsPdfGenerating}>
-        <BusyNotice text="Preparing the PDF. Please wait." />
-      </Modal>
+      <OrderDialogs
+        kind={dialog?.kind}
+        order={dialog?.order}
+        onClose={() => setDialog(undefined)}
+      />
     </div>
   );
 };

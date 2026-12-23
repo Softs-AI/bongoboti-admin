@@ -1,8 +1,32 @@
-import AdminFormModal from "@/Components/ReusableComponents/AdminFormModal";
-import { Button, EmptyState, TableSkeleton } from "@/Components/ui";
+import {
+  Button,
+  DescriptionList,
+  Dialog,
+  EmptyState,
+  TableSkeleton,
+} from "@/Components/ui";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import axios from "axios";
 import { useEffect, useState } from "react";
+
+interface IpInfo {
+  ip?: string;
+  country?: string;
+  country_name?: string;
+  city?: string;
+  region?: string;
+  postal?: string;
+  org?: string;
+  timezone?: string;
+  currency?: string;
+  currency_name?: string;
+  languages?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+const withDetail = (value?: string, detail?: string) =>
+  value && detail ? `${value} (${detail})` : value || detail;
 
 const UserIpInfoAndOrderDataMatchModal = ({
   order,
@@ -11,77 +35,75 @@ const UserIpInfoAndOrderDataMatchModal = ({
   order: AdminSingleOrderDetails;
   handleClose: () => void;
 }) => {
-  const [isUserIpInfoLoading, setIsUserIpInfoLoading] = useState(true);
-  const [userIpInfo, setUserIpInfo] = useState<any>(null);
+  const ipAddress = order?.userIpAddress;
+  const [isLoading, setIsLoading] = useState(Boolean(ipAddress));
+  const [info, setInfo] = useState<IpInfo>();
 
   useEffect(() => {
-    const getUserInfo = async () => {
+    if (!ipAddress) return;
+    const loadIpInfo = async () => {
+      setIsLoading(true);
       try {
-        setIsUserIpInfoLoading(true);
-
-        const response = await axios.get(
-          `https://ipapi.co/${order?.userIpAddress}/json/`
+        const { data } = await axios.get<IpInfo>(
+          `https://ipapi.co/${ipAddress}/json/`,
         );
-
-        setUserIpInfo(response?.data);
-        setIsUserIpInfoLoading(false);
+        setInfo(data);
       } catch (error) {
-        setIsUserIpInfoLoading(false);
         console.error("Error fetching user info:", error);
       }
+      setIsLoading(false);
     };
-
-    if (order?.userIpAddress) {
-      getUserInfo();
-    }
-  }, [order]);
+    loadIpInfo();
+  }, [ipAddress]);
 
   return (
-    <AdminFormModal
-      title="IP address details"
-      subtitle={`Compare with the delivery address: ${order?.deliveryAddress ?? "not given"}`}
-      maxWidth="max-w-md"
+    <Dialog
+      open
       onClose={handleClose}
+      title="IP address details"
+      description={`Compare with the delivery address: ${order?.deliveryAddress ?? "not given"}`}
       footer={<Button onClick={handleClose}>Close</Button>}
     >
-      {isUserIpInfoLoading ? (
+      {isLoading ? (
         <TableSkeleton rows={6} />
-      ) : userIpInfo ? (
-        <dl className="divide-y divide-line">
-          <InfoRow label="IP address" value={userIpInfo?.ip} />
-          <InfoRow
-            label="Country"
-            value={`${userIpInfo?.country_name} (${userIpInfo?.country})`}
-          />
-          <InfoRow label="City" value={userIpInfo?.city} />
-          <InfoRow label="Region" value={userIpInfo?.region} />
-          <InfoRow label="Postal code" value={userIpInfo?.postal} />
-          <InfoRow label="ISP / organization" value={userIpInfo?.org} />
-          <InfoRow label="Timezone" value={userIpInfo?.timezone} />
-          <InfoRow
-            label="Currency"
-            value={`${userIpInfo?.currency} (${userIpInfo?.currency_name})`}
-          />
-          <InfoRow label="Languages" value={userIpInfo?.languages} />
-          <InfoRow
-            label="Coordinates"
-            value={`${userIpInfo?.latitude}, ${userIpInfo?.longitude}`}
-          />
-        </dl>
+      ) : info ? (
+        <DescriptionList
+          layout="inline"
+          items={[
+            { label: "IP address", value: info.ip },
+            {
+              label: "Country",
+              value: withDetail(info.country_name, info.country),
+            },
+            { label: "City", value: info.city },
+            { label: "Region", value: info.region },
+            { label: "Postal code", value: info.postal },
+            { label: "Internet provider", value: info.org },
+            { label: "Time zone", value: info.timezone },
+            {
+              label: "Currency",
+              value: withDetail(info.currency, info.currency_name),
+            },
+            { label: "Languages", value: info.languages },
+            {
+              label: "Coordinates",
+              value: [info.latitude, info.longitude]
+                .filter((part) => part !== undefined)
+                .join(", "),
+            },
+          ]}
+        />
       ) : (
-        <EmptyState title="No data found for this IP address" />
+        <EmptyState
+          title={
+            ipAddress
+              ? "No data found for this IP address"
+              : "This order has no IP address"
+          }
+        />
       )}
-    </AdminFormModal>
+    </Dialog>
   );
 };
-
-const InfoRow = ({ label, value }: { label: string; value: string }) => (
-  <div className="flex items-start justify-between gap-4 py-2 text-sm">
-    <dt className="shrink-0 text-gray-500">{label}</dt>
-    <dd className="min-w-0 text-right break-words text-gray-900">
-      {value || "N/A"}
-    </dd>
-  </div>
-);
 
 export default UserIpInfoAndOrderDataMatchModal;

@@ -8,7 +8,18 @@ import {
   syncMetaCatalogApi,
   testMetaCatalogApi,
 } from "@/services/metaCatalogServices";
-import { Badge, Button, type Tone } from "@/Components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Checkbox,
+  DescriptionList,
+  ErrorState,
+  RadioGroup,
+  Skeleton,
+  type Tone,
+  formatDayTime,
+} from "@/Components/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import toast from "react-hot-toast";
@@ -31,16 +42,21 @@ const errorMessage = (error: unknown) =>
   (error as ApiError)?.message ||
   "Something went wrong";
 
-const formatDateTime = (value?: string | null) =>
-  value
-    ? new Date(value).toLocaleString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "–";
+const formatDateTime = (value?: string | null) => formatDayTime(value);
+
+const GROUP_OPTIONS: {
+  value: MetaGroupBy;
+  label: string;
+  description: string;
+}[] = [
+  { value: "none", label: "Together", description: "One run, all products" },
+  { value: "brand", label: "By brand", description: "Brand by brand" },
+  {
+    value: "category",
+    label: "By category",
+    description: "Category by category",
+  },
+];
 
 /** How long this page keeps checking on a running sync by itself. */
 const POLL_FOR_MS = 5 * 60 * 1000;
@@ -57,7 +73,7 @@ export default function MetaCatalogSyncPanel({
   unsavedCatalogId: string;
 }) {
   const { api, getKey } = getMetaCatalogApi();
-  const { data, isLoading, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
     // While a sync runs in the background, watch it finish — but not for ever:
     // after a few minutes it stops, and the Refresh button picks it up again.
@@ -117,7 +133,25 @@ export default function MetaCatalogSyncPanel({
     },
   );
 
-  if (isLoading || !info) return null;
+  if (isLoading)
+    return (
+      <div
+        role="status"
+        aria-label="Loading"
+        className="space-y-3 border-t border-line pt-5"
+      >
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+    );
+  if (!info)
+    return isError ? (
+      <ErrorState
+        message="The sync status could not be loaded."
+        onRetry={() => refetch()}
+        className="border-t border-line px-6 pt-6 pb-2"
+      />
+    ) : null;
 
   const hasUnsaved = unsavedCatalogId.trim() !== (info.catalogId ?? "");
   const state = info.syncState;
@@ -125,100 +159,60 @@ export default function MetaCatalogSyncPanel({
   const canRun = info.connected && !hasUnsaved;
 
   return (
-    <div className="space-y-4 border-t border-line pt-5">
+    <div className="space-y-5 border-t border-line pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-gray-900">Product sync</h3>
-        <Badge tone={info.connected ? look.tone : "neutral"}>
+        <Badge dot tone={info.connected ? look.tone : "neutral"}>
           {info.connected ? look.label : "Not connected"}
         </Badge>
       </div>
 
       {!info.connected ? (
-        <p className="text-xs text-gray-500">
+        <p className="text-ui text-gray-500">
           {!info.catalogId
-            ? "Enter your Catalog ID and save the settings to connect."
-            : "A catalog access token is needed too (above). Save the settings to connect."}
+            ? "Enter your catalogue ID and save the settings to connect."
+            : "An access token is needed too, above. Save the settings to connect."}
         </p>
       ) : (
         <>
           {hasUnsaved ? (
-            <p className="text-xs font-medium text-amber-700">
-              You changed the Catalog ID. Save the settings before syncing.
-            </p>
+            <Alert tone="warning">
+              You changed the catalogue ID. Save the settings before syncing.
+            </Alert>
           ) : null}
 
-          <dl className="flex flex-wrap gap-x-10 gap-y-3 text-sm">
-            {(
-              [
-                ["Products", info.productCount],
-                ["Items sent", info.lastSyncItemCount ?? "–"],
-                ["Last sync", formatDateTime(info.lastSyncAt)],
-              ] as const
-            ).map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-xs text-gray-500">{label}</dt>
-                <dd className="mt-0.5 font-medium text-gray-900 tabular-nums">
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <DescriptionList
+            cols={3}
+            items={[
+              { label: "Products", value: info.productCount },
+              { label: "Items sent", value: info.lastSyncItemCount },
+              { label: "Last sync", value: formatDateTime(info.lastSyncAt) },
+            ]}
+          />
 
           {info.lastSyncError ? (
-            <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              {info.lastSyncError}
-            </p>
+            <Alert tone="warning" title="Last sync reported a problem">
+              <span className="break-words">{info.lastSyncError}</span>
+            </Alert>
           ) : null}
 
-          <fieldset className="space-y-2">
-            <legend className="mb-1.5 text-xs font-medium text-gray-700">
-              How to send all products
-            </legend>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {(
-                [
-                  ["none", "Together", "One run, all products"],
-                  ["brand", "Grouped by brand", "Brand by brand"],
-                  ["category", "Grouped by category", "Category by category"],
-                ] as const
-              ).map(([value, label, hint]) => (
-                <label
-                  key={value}
-                  className={`flex cursor-pointer items-start gap-2 rounded-md border p-2.5 transition-colors ${
-                    groupBy === value
-                      ? "border-brand-600 bg-brand-50"
-                      : "border-gray-300 hover:bg-gray-50"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="metaGroupBy"
-                    checked={groupBy === value}
-                    onChange={() => setGroupBy(value)}
-                    className="mt-0.5 accent-brand-600"
-                  />
-                  <span>
-                    <span className="block text-[13px] font-medium text-gray-900">
-                      {label}
-                    </span>
-                    <span className="block text-xs text-gray-500">
-                      {hint}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
+          <div className="space-y-3">
+            <RadioGroup
+              label="How to send all products"
+              direction="row"
+              variant="card"
+              name="metaGroupBy"
+              value={groupBy}
+              options={GROUP_OPTIONS}
+              onChange={setGroupBy}
+            />
             {groupBy !== "none" ? (
               <>
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-700">
-                  <input
-                    type="checkbox"
-                    checked={createSets}
-                    onChange={(e) => setCreateSets(e.target.checked)}
-                    className="size-4 accent-brand-600"
-                  />
-                  Also create a Meta product set for each {groupBy}
-                </label>
+                <Checkbox
+                  label={`Also create a Meta product set for each ${groupBy}`}
+                  checked={createSets}
+                  onChange={(event) => setCreateSets(event.target.checked)}
+                />
                 <p className="text-xs text-gray-500">
                   All {info.productCount} products are sent, one {groupBy} at a
                   time, so Meta reports each group separately. Every item also
@@ -236,20 +230,20 @@ export default function MetaCatalogSyncPanel({
                 {info.lastSyncGroupCount} groups).
               </p>
             ) : null}
-          </fieldset>
+          </div>
 
           <p className="text-xs text-gray-500">
-            Each product becomes one catalog item keyed by its product ID, the
-            same ID the Pixel sends, so catalog ads can match views and
+            Each product becomes one catalogue item keyed by its product ID, the
+            same ID the Pixel sends, so catalogue ads can match views and
             purchases. Syncing again updates items instead of duplicating them.
             Meta processes the upload in the background.
           </p>
 
           <div className="flex flex-wrap gap-2">
             <Button
-              variant="primary"
               icon={<FiUploadCloud aria-hidden />}
-              disabled={!canRun || state === "running" || isStarting}
+              disabled={!canRun || state === "running"}
+              loading={isStarting}
               onClick={() =>
                 sync({ groupBy, createSets: createSets && groupBy !== "none" })
               }
@@ -271,26 +265,33 @@ export default function MetaCatalogSyncPanel({
                 Refresh
               </Button>
             ) : null}
-            <Button disabled={!canRun || isTesting} onClick={() => test()}>
-              {isTesting ? "Testing…" : "Test connection"}
+            <Button
+              variant="ghost"
+              disabled={!canRun}
+              loading={isTesting}
+              onClick={() => test()}
+            >
+              Test connection
             </Button>
             <Button
-              disabled={!canRun || isChecking || !info.batchCount}
+              variant="ghost"
+              disabled={!canRun || !info.batchCount}
+              loading={isChecking}
               onClick={() => checkResults()}
             >
-              {isChecking ? "Checking…" : "Check Meta's result"}
+              Check Meta's result
             </Button>
           </div>
 
           {/* Groups of products inside the Meta catalog */}
-          <div className="space-y-3 border-t border-line pt-4">
+          <div className="space-y-3 border-t border-line pt-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-gray-900">
                   Product sets
                 </h3>
                 <p className="text-xs text-gray-500">
-                  Group the catalog by brand or by category, so shops and ads
+                  Group the catalogue by brand or by category, so shops and ads
                   can use one brand&apos;s or category&apos;s products. Existing
                   sets are kept, only new ones are added. Sync the products
                   first.
@@ -343,8 +344,8 @@ export default function MetaCatalogSyncPanel({
           </div>
 
           {batchResult ? (
-            <div className="space-y-2 border-t border-line pt-4 text-xs">
-              <p className="font-semibold text-gray-800">
+            <div className="space-y-2 border-t border-line pt-5 text-xs">
+              <p className="font-semibold text-gray-900">
                 {batchResult.inProgress
                   ? "Meta is still processing. Check again in a minute."
                   : batchResult.errorsTotal === 0
@@ -358,7 +359,10 @@ export default function MetaCatalogSyncPanel({
                 .flatMap((batch) => batch.errors)
                 .slice(0, 10)
                 .map((item, index) => (
-                  <p key={`${item.id}-${index}`} className="text-red-700">
+                  <p
+                    key={`${item.id}-${index}`}
+                    className="break-words text-red-700"
+                  >
                     {item.id ? `${item.id}: ` : ""}
                     {item.message}
                   </p>

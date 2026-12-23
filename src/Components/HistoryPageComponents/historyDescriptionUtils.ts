@@ -1,3 +1,4 @@
+import { formatDayTime } from "@/Components/ui";
 export type JsonValue =
   | string
   | number
@@ -68,13 +69,7 @@ export const parseDescription = (raw?: string | null): ParsedDescription => {
 };
 
 export const formatDateTime = (value: string | number | Date) =>
-  new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
+  formatDayTime(value);
 
 /** Counts entries so the UI can label a payload without rendering it. */
 export const describeShape = (value: JsonValue) => {

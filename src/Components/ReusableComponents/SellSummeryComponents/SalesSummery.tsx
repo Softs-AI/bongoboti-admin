@@ -1,9 +1,10 @@
+import { Panel } from "@/Components/ui";
 import { OrderSummeryType } from "@/Types/dashboardTypes";
 import OrderStatusBreakdown from "./OrderStatusBreakdown";
 
 /** Order states of a report period, in one panel. */
 const SalesSummery = ({ summery }: { summery?: OrderSummeryType }) => (
-  <section className="rounded-lg border border-line bg-surface">
+  <Panel flush>
     <OrderStatusBreakdown
       total={summery?.totalOrderCount}
       statuses={[
@@ -39,7 +40,7 @@ const SalesSummery = ({ summery }: { summery?: OrderSummeryType }) => (
         },
       ]}
     />
-  </section>
+  </Panel>
 );
 
 export default SalesSummery;

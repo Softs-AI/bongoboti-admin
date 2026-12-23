@@ -1,12 +1,16 @@
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
-import { Motif } from "@/Components/ui";
+import { Menu, Motif, Tooltip, formatNumber } from "@/Components/ui";
 import logo from "@/images/logo-white.png";
 import { ROUTES } from "@/Routes";
 import { logoutAdmin } from "@/utils/adminAuth";
 import { OverAllCountResponseType } from "@/Types/dashboardTypes";
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { SyntheticEvent, useContext, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import {
+  ComponentPropsWithRef,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { FiChevronRight, FiSearch, FiX } from "react-icons/fi";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import LogoutSection from "./LogoutSection";
@@ -33,11 +37,11 @@ const matches = (label: string, query: string) =>
 
 const FOCUS = "focus-visible:-outline-offset-2 focus-visible:outline-white";
 
-const ITEM_BASE = `flex w-full min-w-0 items-center gap-3 text-[13px] transition-colors duration-150 ${FOCUS}`;
+const ITEM_BASE = `flex w-full min-w-0 scroll-mt-3 scroll-mb-8 items-center gap-3 text-ui transition-colors duration-150 ${FOCUS}`;
 
-const ITEM = `${ITEM_BASE} h-9 rounded-lg px-3`;
+const ITEM = `${ITEM_BASE} h-9 rounded-md px-3`;
 
-const SUB_ITEM = `${ITEM_BASE} h-8 rounded-[8px] pr-2 pl-10`;
+const SUB_ITEM = `${ITEM_BASE} h-8 rounded-md pr-2 pl-10`;
 
 const RAIL_ITEM = `flex size-10 items-center justify-center rounded-lg transition-colors duration-150 ${FOCUS}`;
 
@@ -45,6 +49,23 @@ const itemTone = (active: boolean) =>
   active
     ? "bg-white font-semibold text-brand-700"
     : "text-white/80 hover:bg-white/10 hover:text-white";
+
+/** Icon in the rail; its name shows beside it. Also works as a menu trigger. */
+const RailButton = ({
+  label,
+  active = false,
+  className = "",
+  ...button
+}: ComponentPropsWithRef<"button"> & { label: string; active?: boolean }) => (
+  <Tooltip content={label} side="right" delay={0} labelOnly>
+    <button
+      type="button"
+      {...button}
+      aria-label={label}
+      className={`${RAIL_ITEM} shrink-0 ${itemTone(active)} data-open:bg-white/15 data-open:text-white ${className}`}
+    />
+  </Tooltip>
+);
 
 /** Same weave as the header, faded out below it. The width is a multiple of the
     44px tile and sits on the right edge, so both patterns join. */
@@ -64,7 +85,7 @@ const Count = ({ value, active }: { value?: number; active?: boolean }) =>
         active ? "bg-brand-100 text-brand-700" : "bg-white/10 text-white/80"
       }`}
     >
-      {value.toLocaleString()}
+      {formatNumber(value)}
     </span>
   );
 
@@ -84,7 +105,6 @@ const DashboardMenu = ({
   const type = searchParams.get("type") ?? "";
   const [expandedItems, setExpandedItems] = useState("");
   const [search, setSearch] = useState("");
-  const [tip, setTip] = useState<{ label: string; top: number; left: number }>();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const focusSearchOnExpand = useRef(false);
   const navRef = useRef<HTMLElement>(null);
@@ -124,7 +144,7 @@ const DashboardMenu = ({
     }
   }, [pathname, type, expandedItems]);
 
-  // Long menu: keep the current page's link in view.
+  // Long menu: keep the current page's link in view, clear of the faded edges.
   useEffect(() => {
     navRef.current
       ?.querySelector('[aria-current="page"]')
@@ -180,7 +200,6 @@ const DashboardMenu = ({
   openSearchRef.current = openSearch;
 
   useEffect(() => {
-    setTip(undefined);
     if (collapsed) {
       setSearch("");
       return;
@@ -208,82 +227,54 @@ const DashboardMenu = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const tipProps = (label: string) => {
-    const show = (e: SyntheticEvent<HTMLElement>) => {
-      const rect = e.currentTarget.getBoundingClientRect();
-      setTip({ label, top: rect.top + rect.height / 2, left: rect.right + 10 });
-    };
-    const hide = () => setTip(undefined);
-    return {
-      "aria-label": label,
-      onMouseEnter: show,
-      onFocus: show,
-      onMouseLeave: hide,
-      onBlur: hide,
-      onClick: hide,
-    };
-  };
-
   const renderRailItem = (item: MenuEntry) => {
     const active = isParentActive(item);
     const Icon = item.icon;
-    const icon = Icon ? <Icon aria-hidden className="size-[18px]" /> : null;
+    const icon = Icon ? <Icon aria-hidden className="size-4.5" /> : null;
 
     if (item.href) {
       return (
-        <Link
+        <Tooltip
           key={`${item.key}-${item.href}`}
-          to={item.href}
-          aria-current={active ? "page" : undefined}
-          className={`${RAIL_ITEM} ${itemTone(active)}`}
-          {...tipProps(item.label)}
+          content={item.label}
+          side="right"
+          delay={0}
+          labelOnly
         >
-          {icon}
-        </Link>
+          <Link
+            to={item.href}
+            aria-label={item.label}
+            aria-current={active ? "page" : undefined}
+            className={`${RAIL_ITEM} ${itemTone(active)}`}
+          >
+            {icon}
+          </Link>
+        </Tooltip>
       );
     }
 
     return (
-      <Menu key={item.key}>
-        <MenuButton
-          className={`${RAIL_ITEM} ${itemTone(active)} data-open:bg-white/15 data-open:text-white`}
-          {...tipProps(item.label)}
-        >
-          {icon}
-        </MenuButton>
-        <MenuItems
-          transition
-          anchor={{ to: "right start", gap: 12 }}
-          className="z-50 w-52 origin-left rounded-lg bg-white p-1 shadow-popover transition duration-150 outline-none data-closed:scale-98 data-closed:opacity-0"
-        >
-          <p className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-gray-500">
-            {item.label}
-          </p>
-          {item.children?.map((child) => {
-            const childActive = isActive(child.href);
-            return (
-              <MenuItem key={child.key}>
-                <Link
-                  to={child.href ?? "#"}
-                  aria-current={childActive ? "page" : undefined}
-                  className={`flex h-8 items-center justify-between gap-3 rounded-md px-2.5 text-[13px] data-focus:bg-gray-100 ${
-                    childActive
-                      ? "bg-brand-50 font-medium text-brand-600"
-                      : "text-gray-700"
-                  }`}
-                >
-                  <span className="truncate">{child.label}</span>
-                  {child.count !== undefined ? (
-                    <span className="text-xs font-normal text-gray-500 tabular-nums">
-                      {child.count.toLocaleString()}
-                    </span>
-                  ) : null}
-                </Link>
-              </MenuItem>
-            );
-          })}
-        </MenuItems>
-      </Menu>
+      <Menu
+        key={item.key}
+        title={item.label}
+        side="right"
+        align="start"
+        gap={12}
+        width="w-52"
+        trigger={
+          <RailButton label={item.label} active={active}>
+            {icon}
+          </RailButton>
+        }
+        items={item.children?.map((child) => ({
+          key: child.key,
+          label: child.label,
+          to: child.href ?? "#",
+          aside:
+            child.count === undefined ? undefined : formatNumber(child.count),
+          active: isActive(child.href),
+        }))}
+      />
     );
   };
 
@@ -313,7 +304,7 @@ const DashboardMenu = ({
     return (
       <div
         key={item.key}
-        className={`rounded-xl transition-colors duration-150 ${
+        className={`rounded-lg transition-colors duration-150 ${
           expanded ? "bg-brand-900/35 ring-1 ring-white/8 ring-inset" : ""
         }`}
       >
@@ -388,16 +379,11 @@ const DashboardMenu = ({
         <nav
           ref={navRef}
           aria-label="Main"
-          className="relative flex min-h-0 flex-1 [scrollbar-width:none] flex-col items-center gap-0.5 overflow-y-auto py-2"
+          className="relative flex min-h-0 flex-1 [scrollbar-width:none] flex-col overscroll-contain items-center gap-0.5 overflow-y-auto py-2"
         >
-          <button
-            type="button"
-            className={`${RAIL_ITEM} shrink-0 ${itemTone(false)}`}
-            {...tipProps("Search menu")}
-            onClick={openSearch}
-          >
-            <FiSearch aria-hidden className="size-[18px]" />
-          </button>
+          <RailButton label="Search menu" onClick={openSearch}>
+            <FiSearch aria-hidden className="size-4.5" />
+          </RailButton>
           {groupedSections.map((section) => (
             <div
               key={section.key}
@@ -408,18 +394,6 @@ const DashboardMenu = ({
           ))}
         </nav>
         <LogoutSection accessToken={accessToken} logOut={logOut} collapsed />
-        {tip
-          ? createPortal(
-              <span
-                aria-hidden
-                style={{ top: tip.top, left: tip.left }}
-                className="pointer-events-none fixed z-50 -translate-y-1/2 rounded-md bg-gray-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white"
-              >
-                {tip.label}
-              </span>,
-              document.body,
-            )
-          : null}
       </div>
     );
   }
@@ -434,7 +408,7 @@ const DashboardMenu = ({
             alt="Bongoboti"
             width={120}
             height={34}
-            className="h-[34px] w-[120px]"
+            className="h-8.5 w-30"
           />
         </Link>
         {onClose ? (
@@ -445,7 +419,7 @@ const DashboardMenu = ({
             data-autofocus
             className="inline-flex size-9 items-center justify-center rounded-md text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-white"
           >
-            <FiX aria-hidden className="size-[18px]" />
+            <FiX aria-hidden className="size-4.5" />
           </button>
         ) : null}
       </div>
@@ -472,7 +446,7 @@ const DashboardMenu = ({
           }}
           placeholder="Search menu"
           aria-label="Search menu"
-          className="h-10 w-full rounded-xl bg-brand-900/35 pr-9 pl-10 text-base text-white ring-1 ring-white/12 transition-colors duration-150 outline-none ring-inset placeholder:text-white/65 hover:ring-white/25 focus:bg-brand-900/55 focus:ring-white/50 md:text-[13px]"
+          className="h-10 w-full rounded-lg bg-brand-900/35 pr-9 pl-10 text-base text-white ring-1 ring-white/12 transition-colors duration-150 outline-none ring-inset placeholder:text-white/65 hover:ring-white/25 focus:bg-brand-900/55 focus:ring-white/50 md:text-ui"
         />
         {search ? (
           <button
@@ -499,14 +473,14 @@ const DashboardMenu = ({
       <nav
         ref={navRef}
         aria-label="Main"
-        className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto mask-t-from-[calc(100%-8px)] mask-b-from-[calc(100%-24px)] pt-2 pb-6 ${
+        className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain mask-t-from-[calc(100%-8px)] mask-b-from-[calc(100%-24px)] pt-2 pb-6 ${
           onClose
             ? "[scrollbar-width:none] px-3"
             : "[scrollbar-width:thin] [scrollbar-color:transparent_transparent] [scrollbar-gutter:stable_both-edges] px-1 hover:[scrollbar-color:rgb(255_255_255/0.25)_transparent]"
         }`}
       >
         {groupedSections.length === 0 ? (
-          <p className="px-2.5 py-6 text-[13px] text-white/70">
+          <p className="px-2.5 py-6 text-ui text-white/70">
             {role ? `No menu matches “${search.trim()}”` : null}
           </p>
         ) : (

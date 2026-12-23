@@ -25,31 +25,40 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import {
-  FiAlertTriangle,
-  FiCheck,
-  FiExternalLink,
-  FiLoader,
-  FiX,
-} from "react-icons/fi";
+import { FiExternalLink, FiRefreshCw } from "react-icons/fi";
 import { Link, useNavigate } from "react-router-dom";
-import { Badge, Button, EmptyState, PageHeader, buttonClass, type Tone } from "../ui";
-import SpinnerLoader from "../ReusableComponents/SpinnerLoader/SpinnerLoader";
+import {
+  Alert,
+  Badge,
+  Button,
+  DateTimeField,
+  DescriptionList,
+  IconButton,
+  PageHeader,
+  Panel,
+  SelectField,
+  Switch,
+  TextAreaField,
+  TextField,
+  buttonClass,
+  type Tone,
+  formatNumber,
+  FormFooter,
+  formatDay,
+  formatDayTime,
+} from "../ui";
+import { FORM_PAGE_CLASS, RecordPageState } from "../SettingsUI/SettingsUI";
 import AdminImageSelector from "../ReusableComponents/AdminImageSelector";
 import {
-  EditorCard,
   FaqEditor,
-  FieldLabel,
   GooglePreview,
   ProductPicker,
   SeoChecklist,
   TagInput,
   TakeawaysEditor,
-  Toggle,
   type ChecklistItem,
 } from "./BlogEditorParts";
 import { BlogSectionEntry, type BlogSection } from "./BlogSectionsEntry";
-import { inputClass, prefixFieldClass } from "./blogEditorStyles";
 
 interface Props {
   type: string;
@@ -121,16 +130,7 @@ const fromLocalInput = (value: string) => {
   const d = new Date(value);
   return isNaN(d.getTime()) ? null : d.toISOString();
 };
-const formatDate = (iso?: string | null) =>
-  iso
-    ? new Intl.DateTimeFormat("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      }).format(new Date(iso))
-    : "";
+const formatDate = (iso?: string | null) => (iso ? formatDayTime(iso) : "");
 
 const blogToForm = (blog: SingleBlog): FormState => ({
   title: blog.title ?? "",
@@ -138,7 +138,9 @@ const blogToForm = (blog: SingleBlog): FormState => ({
   slug: blog.slug ?? "",
   brief: blog.brief ?? "",
   category:
-    typeof blog.category === "object" && blog.category ? blog.category._id : blog.category ?? "",
+    typeof blog.category === "object" && blog.category
+      ? blog.category._id
+      : (blog.category ?? ""),
   tags: blog.tags ?? [],
   image: blog.image ?? "",
   imageAlt: blog.imageAlt ?? "",
@@ -148,7 +150,10 @@ const blogToForm = (blog: SingleBlog): FormState => ({
     imageAlt: s.imageAlt ?? "",
     imageCaption: s.imageCaption ?? "",
   })),
-  faqs: (blog.faqs ?? []).map((f) => ({ question: f.question, answer: f.answer })),
+  faqs: (blog.faqs ?? []).map((f) => ({
+    question: f.question,
+    answer: f.answer,
+  })),
   keyTakeaways: blog.keyTakeaways ?? [],
   metaTitle: blog.metaTitle ?? "",
   metaDescription: blog.metaDescription ?? "",
@@ -216,9 +221,11 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
 
   /* ---------------------------------------------------------- data */
 
-  const { api: categoriesApi, getKey: categoriesKey } = getAdminCategoryListApi({
-    categoryType: "blog",
-  });
+  const { api: categoriesApi, getKey: categoriesKey } = getAdminCategoryListApi(
+    {
+      categoryType: "blog",
+    },
+  );
   const { data: categories } = useQuery(categoriesKey(), categoriesApi, {
     refetchOnWindowFocus: false,
   });
@@ -228,12 +235,18 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
     refetchOnWindowFocus: false,
   });
 
-  const { api: detailsApi, getKey: detailsKey } = getAdminBlogDetailsApi(blogId ?? "");
-  const { data: details, isLoading: detailsLoading, refetch } = useQuery(
-    detailsKey(),
-    detailsApi,
-    { refetchOnWindowFocus: false, enabled: isEdit },
+  const { api: detailsApi, getKey: detailsKey } = getAdminBlogDetailsApi(
+    blogId ?? "",
   );
+  const {
+    data: details,
+    isLoading: detailsLoading,
+    isError: detailsError,
+    refetch,
+  } = useQuery(detailsKey(), detailsApi, {
+    refetchOnWindowFocus: false,
+    enabled: isEdit,
+  });
   const saved = details?.result;
 
   useEffect(() => {
@@ -248,7 +261,10 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
     if (isEdit || form.authorDetails || !userDetails?._id) return;
     if (authors.some((a) => a._id === userDetails._id)) {
       setForm((prev) => ({ ...prev, authorDetails: userDetails._id }));
-      baseline.current = JSON.stringify({ ...EMPTY_FORM, authorDetails: userDetails._id });
+      baseline.current = JSON.stringify({
+        ...EMPTY_FORM,
+        authorDetails: userDetails._id,
+      });
     }
   }, [authors, userDetails?._id, isEdit, form.authorDetails]);
 
@@ -256,7 +272,8 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
 
   const effectiveSlug = slugifyBlog(slugTouched ? form.slug : form.title);
   useEffect(() => {
-    if (!slugTouched) setForm((prev) => ({ ...prev, slug: slugifyBlog(prev.title) }));
+    if (!slugTouched)
+      setForm((prev) => ({ ...prev, slug: slugifyBlog(prev.title) }));
   }, [form.title, slugTouched]);
 
   useEffect(() => {
@@ -272,7 +289,10 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
     let cancelled = false;
     const timer = setTimeout(() => {
       adminCheckBlogSlug(effectiveSlug, isEdit ? blogId : undefined)
-        .then((res) => !cancelled && setSlugState(res.available ? "available" : "taken"))
+        .then(
+          (res) =>
+            !cancelled && setSlugState(res.available ? "available" : "taken"),
+        )
         .catch(() => !cancelled && setSlugState("idle"));
     }, 450);
     return () => {
@@ -306,11 +326,14 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
   );
 
   const publishDate = fromLocalInput(form.publishedAt);
-  const isFuture = Boolean(publishDate && new Date(publishDate).getTime() > Date.now());
+  const isFuture = Boolean(
+    publishDate && new Date(publishDate).getTime() > Date.now(),
+  );
   const savedState = saved ? blogPublicState(saved) : "draft";
   const author = authors.find((a) => a._id === form.authorDetails);
   const bodyHtml = form.descriptions.map((s) => s.content).join(" ");
-  const effectiveTitle = form.metaTitle.trim() || `${form.title.trim()} | Bongoboti Blog`;
+  const effectiveTitle =
+    form.metaTitle.trim() || `${form.title.trim()} | Bongoboti Blog`;
   const effectiveDescription = form.metaDescription.trim() || form.brief.trim();
   const sectionImages = form.descriptions.filter((s) => s.image);
 
@@ -339,23 +362,50 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
     },
     {
       label: "Meta description is 120–160 characters",
-      ok: effectiveDescription.length >= 120 && effectiveDescription.length <= 160,
+      ok:
+        effectiveDescription.length >= 120 &&
+        effectiveDescription.length <= 160,
     },
-    { label: "URL slug is short (≤ 75 characters)", ok: effectiveSlug.length > 0 && effectiveSlug.length <= 75 },
-    { label: "Cover image has alt text", ok: Boolean(form.image && form.imageAlt.trim()), level: "fail" },
+    {
+      label: "URL slug is short (≤ 75 characters)",
+      ok: effectiveSlug.length > 0 && effectiveSlug.length <= 75,
+    },
+    {
+      label: "Cover image has alt text",
+      ok: Boolean(form.image && form.imageAlt.trim()),
+      level: "fail",
+    },
     {
       label: sectionImages.length
         ? `All section images have alt text (${sectionImages.filter((s) => s.imageAlt?.trim()).length}/${sectionImages.length})`
         : "Section images have alt text",
       ok: sectionImages.every((s) => s.imageAlt?.trim()),
     },
-    { label: `Article is 600+ words (now ${stats.wordCount})`, ok: stats.wordCount >= 600 },
+    {
+      label: `Article is 600+ words (now ${stats.wordCount})`,
+      ok: stats.wordCount >= 600,
+    },
     { label: "Body uses H2 subheadings", ok: /<h[12][\s>]/i.test(bodyHtml) },
-    { label: "Links to other pages or products", ok: /<a\s[^>]*href=/i.test(bodyHtml) || form.relatedProducts.length > 0 },
-    { label: "Has 3+ key takeaways", ok: form.keyTakeaways.filter((t) => t.trim()).length >= 3 },
-    { label: "Has 2+ FAQs", ok: form.faqs.filter((f) => f.question.trim() && f.answer.trim()).length >= 2 },
+    {
+      label: "Links to other pages or products",
+      ok: /<a\s[^>]*href=/i.test(bodyHtml) || form.relatedProducts.length > 0,
+    },
+    {
+      label: "Has 3+ key takeaways",
+      ok: form.keyTakeaways.filter((t) => t.trim()).length >= 3,
+    },
+    {
+      label: "Has 2+ FAQs",
+      ok:
+        form.faqs.filter((f) => f.question.trim() && f.answer.trim()).length >=
+        2,
+    },
     { label: "Has 2+ tags", ok: form.tags.length >= 2 },
-    { label: "Author profile is complete", ok: Boolean(author?.profileComplete), level: "fail" },
+    {
+      label: "Author profile is complete",
+      ok: Boolean(author?.profileComplete),
+      level: "fail",
+    },
     { label: "Fact-checked by a reviewer", ok: Boolean(form.reviewedBy) },
   ];
 
@@ -412,16 +462,28 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
         const res = await addBlog(payload);
         baseline.current = JSON.stringify(form);
         queryClient.invalidateQueries(["getAdminBlogsListApi"]);
-        if (res?.result?.id) navigate(ROUTES.BLOGS.EDIT(res.result.id), { replace: true });
+        if (res?.result?.id)
+          navigate(ROUTES.BLOGS.EDIT(res.result.id), { replace: true });
       }
       queryClient.invalidateQueries(["getAdminBlogsListApi"]);
       queryClient.invalidateQueries(["getAdminBlogAuthorsApi"]);
-      const future = Boolean(payload.publishedAt && new Date(payload.publishedAt).getTime() > Date.now());
+      const future = Boolean(
+        payload.publishedAt &&
+        new Date(payload.publishedAt).getTime() > Date.now(),
+      );
       toast.success(
-        status === "draft" ? "Draft saved" : future ? "Post scheduled" : isEdit ? "Post updated" : "Post published",
+        status === "draft"
+          ? "Draft saved"
+          : future
+            ? "Post scheduled"
+            : isEdit
+              ? "Post updated"
+              : "Post published",
       );
     } catch (error: unknown) {
-      const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+      const message = axios.isAxiosError(error)
+        ? error.response?.data?.message
+        : undefined;
       toast.error(message || "Could not save the post");
     } finally {
       setSaving(false);
@@ -430,19 +492,21 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
 
   /* ------------------------------------------------------------ view */
 
-  if (isEdit && detailsLoading) return <SpinnerLoader />;
-  if (isEdit && !saved) {
+  if (isEdit && !saved)
     return (
-      <EmptyState
-        title="Post not found"
-        action={
-          <Link to={ROUTES.BLOGS.HOME} className={buttonClass("secondary", "md")}>
-            Back to all posts
-          </Link>
+      <RecordPageState
+        className={FORM_PAGE_CLASS}
+        title="Edit post"
+        error={
+          detailsLoading
+            ? undefined
+            : detailsError
+              ? "This post could not be loaded."
+              : "Post not found."
         }
+        onRetry={detailsError ? () => refetch() : undefined}
       />
     );
-  }
 
   const primaryLabel =
     savedState === "draft"
@@ -455,478 +519,444 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
   const liveUrl = `${CLIENT_SIDE_URL ?? "https://bongoboti.com"}/blogs/${effectiveSlug}`;
   const displayUrl = `bongoboti.com › blogs › ${effectiveSlug || "…"}`;
 
+  const authorOptions = authors.map((a) => ({
+    value: a._id,
+    label: a.designation ? `${a.name}, ${a.designation}` : a.name,
+  }));
+
   return (
-    <>
-      {/* Title and actions stay in reach while the long form scrolls. */}
-      <div
-        className="sticky -top-4 z-20 -mx-4 -mt-4 mb-4 border-b border-line bg-canvas px-4 pt-3 lg:-top-6 lg:-mx-6 lg:-mt-6 lg:px-6"
-        role="region"
-        aria-label="Post actions"
-      >
-        <PageHeader
-          back={{ to: ROUTES.BLOGS.HOME, label: "Blog posts" }}
-          title={
-            <span className="line-clamp-1">
-              {form.title || (isEdit ? "Untitled post" : "New post")}
-            </span>
-          }
-          description={
-            isEdit || dirty ? (
-              <span className="flex items-center gap-2 text-xs">
-                {isEdit ? (
-                  <Badge dot tone={STATUS_TONE[savedState]} className="capitalize">
-                    {savedState}
-                  </Badge>
-                ) : null}
-                {dirty ? (
-                  <span className="text-amber-800">Unsaved changes</span>
-                ) : (
-                  "All changes saved"
-                )}
+    <div className={FORM_PAGE_CLASS}>
+      <PageHeader
+        title={form.title || (isEdit ? "Untitled post" : "New post")}
+        status={
+          isEdit ? (
+            <Badge dot tone={STATUS_TONE[savedState]} className="capitalize">
+              {savedState}
+            </Badge>
+          ) : undefined
+        }
+        actions={
+          isEdit && savedState !== "draft" ? (
+            <a
+              href={liveUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonClass("outline")}
+            >
+              <FiExternalLink aria-hidden /> View
+            </a>
+          ) : undefined
+        }
+      />
+
+      {showErrors && errorList.length ? (
+        <Alert tone="danger" title="Fix these before saving" className="mb-5">
+          <ul className="m-0 list-disc pl-5">
+            {errorList.map((e) => (
+              <li key={e} className="m-0">
+                {e}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      ) : null}
+
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        {/* --------------------------------------------------- the writing */}
+        <div className="flex min-w-0 flex-col gap-5">
+          <Panel title="Headline">
+            <div className="flex flex-col gap-5">
+              <TextField
+                label="Title"
+                required
+                labelAside={`${form.title.length}/200`}
+                error={showErrors && errors.title}
+                inputClassName="font-medium"
+                value={form.title}
+                maxLength={200}
+                onChange={(e) => set("title", e.target.value)}
+                placeholder="e.g. How to Choose Your First Jamdani Saree"
+              />
+              <TextField
+                label="Subtitle"
+                labelAside="Optional"
+                value={form.subtitle}
+                maxLength={300}
+                onChange={(e) => set("subtitle", e.target.value)}
+                placeholder="One line that expands on the title"
+              />
+              <TextField
+                label="URL"
+                required
+                error={showErrors && errors.slug}
+                labelAside={
+                  <span role="status">
+                    {slugState === "checking" ? (
+                      "Checking…"
+                    ) : slugState === "available" ? (
+                      <span className="text-emerald-700">Available</span>
+                    ) : slugState === "taken" ? (
+                      <span className="text-red-700">Taken</span>
+                    ) : null}
+                  </span>
+                }
+                leading={
+                  <span className="text-ui">
+                    <span className="hidden sm:inline">bongoboti.com</span>
+                    /blogs/
+                  </span>
+                }
+                trailing={
+                  slugTouched && !isEdit ? (
+                    <IconButton
+                      label="Generate from title"
+                      onClick={() => setSlugTouched(false)}
+                    >
+                      <FiRefreshCw aria-hidden className="size-3.5" />
+                    </IconButton>
+                  ) : undefined
+                }
+                value={slugTouched ? form.slug : effectiveSlug}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  set("slug", e.target.value);
+                }}
+                onBlur={() => set("slug", slugifyBlog(form.slug))}
+                placeholder="post-url"
+                helper={
+                  isEdit && saved && effectiveSlug !== saved.slug ? (
+                    <span className="text-amber-800">
+                      Changing the URL is safe: the old URL “{saved.slug}” will
+                      redirect here.
+                    </span>
+                  ) : (
+                    "Short, lowercase, with the main keyword."
+                  )
+                }
+              />
+              <TextAreaField
+                label="Summary"
+                required
+                labelAside={`${form.brief.length} characters, 120–300 ideal`}
+                error={showErrors && errors.brief}
+                value={form.brief}
+                maxLength={1000}
+                rows={3}
+                onChange={(e) => set("brief", e.target.value)}
+                placeholder="2–3 sentences shown on cards, at the top of the article and as the fallback search snippet."
+              />
+            </div>
+          </Panel>
+
+          <Panel
+            title="Article body"
+            description="Ordered sections. Use Heading 2 for main sections and Heading 3 inside them: they build the table of contents."
+            actions={
+              <span className="text-xs text-gray-500 tabular-nums">
+                {formatNumber(stats.wordCount)} words, {stats.readingTime} min
+                read
               </span>
-            ) : undefined
-          }
-          actions={
-            <>
-              {isEdit && savedState !== "draft" ? (
-                <a
-                  href={liveUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={buttonClass("ghost", "md")}
-                >
-                  <FiExternalLink aria-hidden /> View
-                </a>
+            }
+          >
+            {showErrors && errors.body ? (
+              <p className="mb-4 text-xs text-red-700">{errors.body}</p>
+            ) : null}
+            <BlogSectionEntry
+              blogSections={form.descriptions}
+              setBlogSections={(v) => set("descriptions", v ?? [])}
+            />
+          </Panel>
+
+          <Panel
+            title="Key takeaways"
+            description="3–5 short points shown in a summary box above the article. Great for skimmers and AI answers."
+          >
+            <TakeawaysEditor
+              value={form.keyTakeaways}
+              onChange={(v) => set("keyTakeaways", v)}
+            />
+          </Panel>
+
+          <Panel
+            title="FAQs"
+            description="Real questions customers ask. Shown at the end of the article and marked up for Google."
+          >
+            <FaqEditor value={form.faqs} onChange={(v) => set("faqs", v)} />
+          </Panel>
+        </div>
+
+        {/* -------------------------------------------- publishing and SEO */}
+        <aside className="flex min-w-0 flex-col gap-5">
+          <Panel title="Publish">
+            <div className="flex flex-col gap-5">
+              <DateTimeField
+                clearable
+                label="Publish date"
+                labelAside="Your local time"
+                placeholder="When you publish"
+                value={form.publishedAt}
+                onChange={(value) => set("publishedAt", value)}
+                helper={
+                  form.publishedAt
+                    ? isFuture
+                      ? "Future date: the post goes live automatically then."
+                      : "Shown as the publish date on the article."
+                    : "Empty = the moment you publish."
+                }
+              />
+              <Switch
+                placement="end"
+                checked={form.isFeatured}
+                onChange={(v) => set("isFeatured", v)}
+                label="Featured"
+                description="Shown as the lead story on the blog home."
+              />
+              {isEdit && saved ? (
+                <DescriptionList
+                  className="border-t border-line pt-4"
+                  items={[
+                    ...(saved.publishedAt && savedState !== "draft"
+                      ? [
+                          {
+                            key: "published",
+                            label:
+                              savedState === "scheduled"
+                                ? "Goes live"
+                                : "Published",
+                            value: formatDate(saved.publishedAt),
+                          },
+                        ]
+                      : []),
+                    ...(saved.contentUpdatedAt
+                      ? [
+                          {
+                            key: "updated",
+                            label: "Content updated",
+                            value: formatDate(saved.contentUpdatedAt),
+                          },
+                        ]
+                      : []),
+                    {
+                      key: "views",
+                      label: "Views",
+                      value: formatNumber(saved.views),
+                    },
+                    { key: "id", label: "Post ID", value: saved.id },
+                  ]}
+                />
               ) : null}
-              {savedState === "draft" ? (
+              {isEdit && savedState !== "draft" ? (
                 <Button disabled={saving} onClick={() => save("draft")}>
-                  Save draft
+                  Unpublish (move to drafts)
                 </Button>
               ) : null}
-              <Button variant="primary" loading={saving} onClick={() => save("published")}>
-                {primaryLabel}
-              </Button>
-            </>
-          }
-        />
-      </div>
-
-      <div>
-        {showErrors && errorList.length ? (
-          <div
-            role="alert"
-            className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            <FiAlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <div>
-              <p className="font-medium">Fix these before saving:</p>
-              <ul className="mx-0 mt-1 mb-0 list-disc pl-5">
-                {errorList.map((e) => (
-                  <li key={e} className="m-0">
-                    {e}
-                  </li>
-                ))}
-              </ul>
             </div>
-          </div>
-        ) : null}
+          </Panel>
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-          {/* ------------------------------------------------ main column */}
-          <div className="min-w-0 space-y-4">
-            <EditorCard title="Headline" description="What readers and Google see first.">
-              <div className="space-y-4">
-                <div>
-                  <FieldLabel required hint={`${form.title.length}/200`}>
-                    Title
-                  </FieldLabel>
-                  <input
-                    value={form.title}
-                    maxLength={200}
-                    onChange={(e) => set("title", e.target.value)}
-                    placeholder="e.g. How to Choose Your First Jamdani Saree"
-                    className={`${inputClass} font-medium`}
-                  />
-                  {showErrors && errors.title ? (
-                    <p className="mt-1 text-xs text-red-600">{errors.title}</p>
-                  ) : null}
-                </div>
-
-                <div>
-                  <FieldLabel hint="Optional">Subtitle</FieldLabel>
-                  <input
-                    value={form.subtitle}
-                    maxLength={300}
-                    onChange={(e) => set("subtitle", e.target.value)}
-                    placeholder="One line that expands on the title"
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <FieldLabel required>URL</FieldLabel>
-                  <div className={prefixFieldClass}>
-                    <span className="hidden items-center bg-gray-50 px-3 text-xs text-gray-500 sm:flex">
-                      bongoboti.com/blogs/
-                    </span>
-                    <input
-                      value={slugTouched ? form.slug : effectiveSlug}
-                      onChange={(e) => {
-                        setSlugTouched(true);
-                        set("slug", e.target.value);
-                      }}
-                      onBlur={() => set("slug", slugifyBlog(form.slug))}
-                      placeholder="post-url"
-                      className="min-w-0 flex-1 border-0 px-3 text-sm outline-none"
-                    />
-                    <span className="flex items-center px-3 text-xs">
-                      {slugState === "checking" ? (
-                        <FiLoader className="h-4 w-4 animate-spin text-gray-400" />
-                      ) : slugState === "available" ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-600">
-                          <FiCheck className="h-4 w-4" /> Available
-                        </span>
-                      ) : slugState === "taken" ? (
-                        <span className="inline-flex items-center gap-1 text-red-600">
-                          <FiX className="h-4 w-4" /> Taken
-                        </span>
-                      ) : null}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-gray-500">
-                    {slugTouched && !isEdit ? (
-                      <button
-                        type="button"
-                        className="text-brand-600 hover:underline"
-                        onClick={() => setSlugTouched(false)}
-                      >
-                        Generate from title
-                      </button>
-                    ) : isEdit && saved && effectiveSlug !== saved.slug ? (
-                      <span className="text-amber-700">
-                        Changing the URL is safe: the old URL “{saved.slug}” will redirect here.
-                      </span>
-                    ) : (
-                      "Short, lowercase, with the main keyword."
-                    )}
-                  </p>
-                  {showErrors && errors.slug ? (
-                    <p className="mt-1 text-xs text-red-600">{errors.slug}</p>
-                  ) : null}
-                </div>
-
-                <div>
-                  <FieldLabel required hint={`${form.brief.length} characters, 120–300 ideal`}>
-                    Summary
-                  </FieldLabel>
-                  <textarea
-                    value={form.brief}
-                    maxLength={1000}
-                    rows={3}
-                    onChange={(e) => set("brief", e.target.value)}
-                    placeholder="2–3 sentences shown on cards, at the top of the article and as the fallback search snippet."
-                    className={`${inputClass} resize-y leading-relaxed`}
-                  />
-                  {showErrors && errors.brief ? (
-                    <p className="mt-1 text-xs text-red-600">{errors.brief}</p>
-                  ) : null}
-                </div>
+          <Panel
+            title="Cover image"
+            description="16:9, at least 1200 × 675 px. Used on cards, the article header and social shares."
+          >
+            <div className="flex flex-col gap-5">
+              <div>
+                <AdminImageSelector
+                  label=""
+                  newImage={form.image}
+                  previousImage={saved?.image ?? ""}
+                  setNewImage={(file) => uploadCover(file)}
+                />
+                {showErrors && errors.image ? (
+                  <p className="mt-1.5 text-xs text-red-700">{errors.image}</p>
+                ) : null}
               </div>
-            </EditorCard>
-
-            <EditorCard title="Cover image" description="16:9, at least 1200 × 675 px. Used on cards, the article header and social shares.">
-              <div className="flex flex-col gap-4 sm:flex-row">
-                <div className="w-40 shrink-0">
-                  <AdminImageSelector
-                    label=""
-                    newImage={form.image}
-                    previousImage={saved?.image ?? ""}
-                    setNewImage={(file) => uploadCover(file)}
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <FieldLabel hint={`${form.imageAlt.length}/300`}>Alt text</FieldLabel>
-                  <input
-                    value={form.imageAlt}
-                    maxLength={300}
-                    onChange={(e) => set("imageAlt", e.target.value)}
-                    placeholder="Describe what is in the image"
-                    className={inputClass}
-                  />
-                  <SeoFieldMeter kind="alt" value={form.imageAlt} />
-                  {showErrors && errors.image ? (
-                    <p className="mt-2 text-xs text-red-600">{errors.image}</p>
-                  ) : null}
-                </div>
-              </div>
-            </EditorCard>
-
-            <EditorCard
-              title="Key takeaways"
-              description="3–5 short points shown in a summary box above the article. Great for skimmers and AI answers."
-            >
-              <TakeawaysEditor value={form.keyTakeaways} onChange={(v) => set("keyTakeaways", v)} />
-            </EditorCard>
-
-            <EditorCard
-              title="Article body"
-              description="Ordered sections. Use Heading 2 for main sections and Heading 3 inside them: they build the table of contents."
-              action={
-                <span className="shrink-0 text-xs text-gray-500 tabular-nums">
-                  {form.descriptions.length} section{form.descriptions.length === 1 ? "" : "s"}
-                </span>
-              }
-            >
-              <BlogSectionEntry
-                blogSections={form.descriptions}
-                setBlogSections={(v) => set("descriptions", v ?? [])}
+              <TextField
+                label="Alt text"
+                labelAside={`${form.imageAlt.length}/300`}
+                value={form.imageAlt}
+                maxLength={300}
+                onChange={(e) => set("imageAlt", e.target.value)}
+                placeholder="Describe what is in the image"
+                helper={<SeoFieldMeter kind="alt" value={form.imageAlt} />}
               />
-              {showErrors && errors.body ? (
-                <p className="mt-2 text-xs text-red-600">{errors.body}</p>
-              ) : null}
-            </EditorCard>
+            </div>
+          </Panel>
 
-            <EditorCard
-              title="FAQs"
-              description="Real questions customers ask. Shown at the end of the article and marked up for Google."
-            >
-              <FaqEditor value={form.faqs} onChange={(v) => set("faqs", v)} />
-            </EditorCard>
-
-            <EditorCard title="Search & social" description="Leave blank to use the title and summary.">
-              <div className="space-y-4">
-                <GooglePreview
-                  title={effectiveTitle}
-                  description={effectiveDescription}
-                  url={displayUrl}
-                  date={publishDate ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(publishDate)) : undefined}
-                />
-                <div>
-                  <FieldLabel>Meta title</FieldLabel>
-                  <input
-                    value={form.metaTitle}
-                    maxLength={200}
-                    onChange={(e) => set("metaTitle", e.target.value)}
-                    placeholder={`${form.title || "Post title"} | Bongoboti Blog`}
-                    className={inputClass}
-                  />
-                  <SeoFieldMeter kind="title" value={effectiveTitle} showWordCount />
-                </div>
-                <div>
-                  <FieldLabel>Meta description</FieldLabel>
-                  <textarea
-                    value={form.metaDescription}
-                    maxLength={400}
-                    rows={3}
-                    onChange={(e) => set("metaDescription", e.target.value)}
-                    placeholder={form.brief || "What will the reader learn? Include the main keyword."}
-                    className={`${inputClass} resize-y`}
-                  />
-                  <SeoFieldMeter kind="description" value={effectiveDescription} showWordCount />
-                </div>
-                <div>
-                  <FieldLabel hint="Comma separated">Focus keywords</FieldLabel>
-                  <input
-                    value={form.keywords}
-                    maxLength={1000}
-                    onChange={(e) => set("keywords", e.target.value)}
-                    placeholder="jamdani saree, how to choose saree bangladesh"
-                    className={inputClass}
-                  />
-                  <SeoFieldMeter kind="keywords" value={form.keywords} />
-                </div>
-                <details className="border-t border-line pt-3">
-                  <summary className="cursor-pointer text-sm font-medium text-gray-900">
-                    Advanced
-                  </summary>
-                  <div className="mt-3 space-y-4 pb-1">
-                    <div>
-                      <FieldLabel hint="Only if this post is a copy of another page">
-                        Canonical URL
-                      </FieldLabel>
-                      <input
-                        value={form.canonicalUrl}
-                        maxLength={500}
-                        onChange={(e) => set("canonicalUrl", e.target.value)}
-                        placeholder="https://bongoboti.com/blogs/original-post"
-                        className={inputClass}
-                      />
-                    </div>
-                    <Toggle
-                      checked={form.noIndex}
-                      onChange={(v) => set("noIndex", v)}
-                      label="Hide from search engines (noindex)"
-                      description="The post stays readable but Google will not list it, and it leaves the sitemap."
-                    />
-                  </div>
-                </details>
-              </div>
-            </EditorCard>
-          </div>
-
-          {/* --------------------------------------------------- sidebar */}
-          <aside className="min-w-0 space-y-4">
-            <EditorCard title="Publish">
-              <div className="space-y-4">
-                <p className="text-sm text-gray-600 tabular-nums">
-                  {stats.wordCount.toLocaleString()} words, {stats.readingTime} min read
-                </p>
-
-                <div>
-                  <FieldLabel hint="Your local time">
-                    Publish date
-                  </FieldLabel>
-                  <input
-                    type="datetime-local"
-                    value={form.publishedAt}
-                    onChange={(e) => set("publishedAt", e.target.value)}
-                    className={inputClass}
-                  />
-                  <p className="mt-1 text-xs text-gray-500">
-                    {form.publishedAt
-                      ? isFuture
-                        ? "Future date: the post goes live automatically then."
-                        : "Shown as the publish date on the article."
-                      : "Empty = the moment you publish."}
-                  </p>
-                  {form.publishedAt ? (
-                    <button
-                      type="button"
-                      onClick={() => set("publishedAt", "")}
-                      className="mt-1 text-xs text-brand-600 hover:underline"
-                    >
-                      Clear date
-                    </button>
-                  ) : null}
-                </div>
-
-                {isEdit && saved ? (
-                  <dl className="space-y-1 border-t border-line pt-3 text-xs">
-                    {saved.publishedAt && savedState !== "draft" ? (
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-gray-500">{savedState === "scheduled" ? "Goes live" : "Published"}</dt>
-                        <dd className="text-right text-gray-800">{formatDate(saved.publishedAt)}</dd>
-                      </div>
-                    ) : null}
-                    {saved.contentUpdatedAt ? (
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-gray-500">Content updated</dt>
-                        <dd className="text-right text-gray-800">{formatDate(saved.contentUpdatedAt)}</dd>
-                      </div>
-                    ) : null}
-                    <div className="flex justify-between gap-2">
-                      <dt className="text-gray-500">Views</dt>
-                      <dd className="text-gray-800">{(saved.views ?? 0).toLocaleString()}</dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt className="text-gray-500">Post ID</dt>
-                      <dd className="font-mono text-gray-800">{saved.id}</dd>
-                    </div>
-                  </dl>
-                ) : null}
-
-                {isEdit && savedState !== "draft" ? (
-                  <Button className="w-full" disabled={saving} onClick={() => save("draft")}>
-                    Unpublish (move to drafts)
-                  </Button>
-                ) : null}
-              </div>
-            </EditorCard>
-
-            <EditorCard title="Organise">
-              <div className="space-y-4">
-                <div>
-                  <FieldLabel required>Category</FieldLabel>
-                  <select
-                    value={form.category}
-                    onChange={(e) => set("category", e.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="">Select a category</option>
-                    {categories?.results?.map((c: SingleCategory) => (
-                      <option key={c._id} value={c._id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                  {showErrors && errors.category ? (
-                    <p className="mt-1 text-xs text-red-600">{errors.category}</p>
-                  ) : null}
-                </div>
-                <div>
-                  <FieldLabel>Tags</FieldLabel>
-                  <TagInput value={form.tags} onChange={(v) => set("tags", v)} />
-                </div>
-                <Toggle
-                  checked={form.isFeatured}
-                  onChange={(v) => set("isFeatured", v)}
-                  label="Featured"
-                  description="Shown as the lead story on the blog home."
-                />
-              </div>
-            </EditorCard>
-
-            <EditorCard title="People" description="Named experts build trust with readers and Google (E-E-A-T).">
-              <div className="space-y-4">
-                <div>
-                  <FieldLabel>Author</FieldLabel>
-                  <select
-                    value={form.authorDetails}
-                    onChange={(e) => set("authorDetails", e.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="">{isEdit ? "Select author" : "Me"}</option>
-                    {authors.map((a) => (
-                      <option key={a._id} value={a._id}>
-                        {a.name}
-                        {a.designation ? `, ${a.designation}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                  {author && !author.profileComplete ? (
-                    <p className="mt-1.5 text-xs text-amber-800">
+          <Panel title="Details">
+            <div className="flex flex-col gap-5">
+              <SelectField
+                label="Category"
+                required
+                error={showErrors && errors.category}
+                value={form.category}
+                placeholder="Select a category"
+                options={(categories?.results ?? []).map(
+                  (c: SingleCategory) => ({ value: c._id, label: c.name }),
+                )}
+                onChange={(e) => set("category", e.target.value)}
+              />
+              <TagInput
+                label="Tags"
+                value={form.tags}
+                onChange={(v) => set("tags", v)}
+              />
+              <SelectField
+                label="Author"
+                value={form.authorDetails}
+                options={[
+                  { value: "", label: isEdit ? "Select author" : "Me" },
+                  ...authorOptions,
+                ]}
+                onChange={(e) => set("authorDetails", e.target.value)}
+                helper={
+                  author && !author.profileComplete ? (
+                    <span className="text-amber-800">
                       Profile missing: {author.missing.join(", ")}.{" "}
-                      <Link to={ROUTES.BLOGS.AUTHORS} className="font-medium underline">
+                      <Link
+                        to={ROUTES.BLOGS.AUTHORS}
+                        className="font-medium underline"
+                      >
                         Complete it
                       </Link>
-                    </p>
-                  ) : null}
-                </div>
-                <div>
-                  <FieldLabel hint="Optional">Fact-checked by</FieldLabel>
-                  <select
-                    value={form.reviewedBy}
-                    onChange={(e) => set("reviewedBy", e.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="">No reviewer</option>
-                    {authors
-                      .filter((a) => a._id !== form.authorDetails)
-                      .map((a) => (
-                        <option key={a._id} value={a._id}>
-                          {a.name}
-                          {a.designation ? `, ${a.designation}` : ""}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              </div>
-            </EditorCard>
-
-            <EditorCard title="Shop this article">
-              <ProductPicker
-                value={form.relatedProducts}
-                onChange={(v) => set("relatedProducts", v)}
+                    </span>
+                  ) : undefined
+                }
               />
-            </EditorCard>
+              <SelectField
+                label="Fact-checked by"
+                labelAside="Optional"
+                value={form.reviewedBy}
+                options={[
+                  { value: "", label: "No reviewer" },
+                  ...authorOptions.filter(
+                    (option) => option.value !== form.authorDetails,
+                  ),
+                ]}
+                onChange={(e) => set("reviewedBy", e.target.value)}
+              />
+            </div>
+          </Panel>
 
-            <EditorCard title="SEO checklist" description="Advice, not required to save.">
-              <SeoChecklist items={checklist} />
-            </EditorCard>
-          </aside>
-        </div>
+          <Panel
+            title="Search and social"
+            description="Leave blank to use the title and summary."
+          >
+            <div className="flex flex-col gap-5">
+              <GooglePreview
+                title={effectiveTitle}
+                description={effectiveDescription}
+                url={displayUrl}
+                date={
+                  publishDate ? formatDay(publishDate) : undefined
+                }
+              />
+              <TextField
+                label="Meta title"
+                value={form.metaTitle}
+                maxLength={200}
+                onChange={(e) => set("metaTitle", e.target.value)}
+                placeholder={`${form.title || "Post title"} | Bongoboti Blog`}
+                helper={
+                  <SeoFieldMeter
+                    kind="title"
+                    value={effectiveTitle}
+                    showWordCount
+                  />
+                }
+              />
+              <TextAreaField
+                label="Meta description"
+                value={form.metaDescription}
+                maxLength={400}
+                rows={3}
+                onChange={(e) => set("metaDescription", e.target.value)}
+                placeholder={
+                  form.brief ||
+                  "What will the reader learn? Include the main keyword."
+                }
+                helper={
+                  <SeoFieldMeter
+                    kind="description"
+                    value={effectiveDescription}
+                    showWordCount
+                  />
+                }
+              />
+              <TextField
+                label="Focus keywords"
+                labelAside="Comma separated"
+                value={form.keywords}
+                maxLength={1000}
+                onChange={(e) => set("keywords", e.target.value)}
+                placeholder="jamdani saree, how to choose saree bangladesh"
+                helper={<SeoFieldMeter kind="keywords" value={form.keywords} />}
+              />
+              <details className="border-t border-line pt-4">
+                <summary className="cursor-pointer rounded-sm text-ui font-medium text-gray-900">
+                  Advanced
+                </summary>
+                <div className="mt-4 flex flex-col gap-5">
+                  <TextField
+                    label="Canonical URL"
+                    helper="Only if this post is a copy of another page."
+                    value={form.canonicalUrl}
+                    maxLength={500}
+                    onChange={(e) => set("canonicalUrl", e.target.value)}
+                    placeholder="https://bongoboti.com/blogs/original-post"
+                  />
+                  <Switch
+                    placement="end"
+                    checked={form.noIndex}
+                    onChange={(v) => set("noIndex", v)}
+                    label="Hide from search engines (noindex)"
+                    description="The post stays readable but Google will not list it, and it leaves the sitemap."
+                  />
+                </div>
+              </details>
+            </div>
+          </Panel>
+
+          <Panel
+            title="SEO checklist"
+            description="Advice, not required to save."
+          >
+            <SeoChecklist items={checklist} />
+          </Panel>
+
+          <Panel
+            title="Shop this article"
+            description="Products mentioned in the article. They appear in a box of the same name."
+          >
+            <ProductPicker
+              value={form.relatedProducts}
+              onChange={(v) => set("relatedProducts", v)}
+            />
+          </Panel>
+        </aside>
       </div>
-    </>
+
+      <FormFooter
+        status={
+          dirty ? (
+            <span className="text-amber-800">Unsaved changes</span>
+          ) : isEdit ? (
+            "All changes saved"
+          ) : undefined
+        }
+      >
+        {savedState === "draft" ? (
+          <Button disabled={saving} onClick={() => save("draft")}>
+            Save draft
+          </Button>
+        ) : null}
+        <Button
+          variant="primary"
+          loading={saving}
+          onClick={() => save("published")}
+        >
+          {primaryLabel}
+        </Button>
+      </FormFooter>
+    </div>
   );
 };
 

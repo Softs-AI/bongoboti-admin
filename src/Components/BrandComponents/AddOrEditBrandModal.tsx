@@ -1,279 +1,171 @@
+import { FormDialog, FormGrid, FormSection, TextField } from "@/Components/ui";
 import { BASE_URL_ADMIN } from "@/environment/environment";
+import {
+  getAdminSingleBrandDetailsApi,
+  SingleBrand,
+} from "@/services/adminBannerBrandAndXategoryServices";
+import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import AdminFormModal, {
-  FormActions,
-  FormField,
-  FormSection,
-} from "../ReusableComponents/AdminFormModal";
-import { getFieldClass } from "../ReusableComponents/formFieldStyles";
 import AdminImageSelector from "../ReusableComponents/AdminImageSelector";
+import {
+  EMPTY_SEO,
+  toNameSlug,
+  uploadPickedImage,
+} from "../ReusableComponents/catalogueForm";
 import CustomTextEditorTwo from "../ReusableComponents/CustomTextEditorTwo";
-import { SingleBrand } from "./BrandsPageOverview";
-import { getAdminSingleBrandDetailsApi } from "@/services/adminBannerBrandAndXategoryServices";
-import { useQuery } from "@tanstack/react-query";
-import SeoFieldMeter from "@/Components/ReusableComponents/SeoFieldMeter";
-interface Props {
-  type: string;
-  handleUpdateBanners: () => void;
-  handleClose: () => void;
-  editBrandData?: SingleBrand;
-}
+import SeoFields from "../ReusableComponents/SeoFields";
+import { RecordDialogProps } from "../ReusableComponents/useRecordDialog";
+
+const EMPTY_BRAND = {
+  imageUrl: "",
+  banner: "",
+  name: "",
+  slug: "",
+  description: "",
+  ...EMPTY_SEO,
+};
 
 const AddOrEditBrandModal = ({
-  handleUpdateBanners,
-  handleClose,
+  open,
+  onClose,
+  onSaved,
   type,
-  editBrandData,
-}: Props) => {
-  const [currentFile, setCurrentFile] = useState<any>("");
-  const [bannerFile, setBannerFile] = useState<any>("");
-  const [isUploading, setIsUploading] = useState<boolean>(false);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [slug, setSlug] = useState("");
-  const [metaTitle, setMetaTitle] = useState("");
-  const [metaDescription, setMetaDescription] = useState("");
-  const [imageAlt, setImageAlt] = useState("");
-  const [keywords, setKeywords] = useState("");
+  record,
+}: RecordDialogProps<SingleBrand>) => {
+  const isEdit = type === "edit";
+  const [form, setForm] = useState(EMPTY_BRAND);
+  const [isSaving, setIsSaving] = useState(false);
+  const change = (values: Partial<typeof EMPTY_BRAND>) =>
+    setForm((current) => ({ ...current, ...values }));
 
   const { api, getKey } = getAdminSingleBrandDetailsApi({
-    id: editBrandData?.slug as string,
+    id: record?.slug as string,
   });
-  const { data, isLoading } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
-    enabled: type === "edit",
+    enabled: isEdit,
   });
 
-  const handleUploadFilesOnAws = async (file: any, handleSet: any) => {
-    try {
-      if (file?.name) {
-        const data = {
-          filename: file.name,
-          extension: "png",
-          contentType: file.type,
-        };
-        const res = await axios.post(`${BASE_URL_ADMIN}/aws/upload-one`, data);
-
-        handleSet(res.data?.key);
-        await fetch(res.data.signed_url, {
-          method: "PUT",
-          headers: {
-            "Content-Type": file.type,
-          },
-          body: file,
-        });
-        toast.success("File Uploaded");
-      } else {
-        toast.error("Invalid file");
-      }
-    } catch (error) {
-      console.log(error);
-      toast.error("Error on file upload");
-    }
-  };
+  useEffect(() => {
+    const brand = data?.result;
+    if (!isEdit || !brand) return;
+    setForm({
+      imageUrl: brand.imageUrl,
+      banner: brand.banner,
+      name: brand.name,
+      slug: brand.slug,
+      description: brand.description,
+      metaTitle: brand.metaTitle,
+      metaDescription: brand.metaDescription,
+      imageAlt: brand.imageAlt,
+      keywords: brand.keywords,
+    });
+  }, [isEdit, data]);
 
   const handleSubmit = async () => {
-    setIsUploading(true);
+    setIsSaving(true);
+    const payload = { ...form, brief: "", description: form.description ?? "" };
     try {
-      if (type === "new") {
-        await axios.post(`${BASE_URL_ADMIN}/brands/add-new`, {
-          imageUrl: currentFile,
-          banner: bannerFile,
-          name: name,
-          slug: slug,
-          brief: "",
-          description: description ?? "",
-          metaTitle,
-          metaDescription,
-          imageAlt,
-          keywords,
-        });
-        setIsUploading(false);
-        toast.success("Brand created successfully");
-        handleUpdateBanners();
-        handleClose();
-      } else {
+      if (isEdit) {
         await axios.patch(
-          `${BASE_URL_ADMIN}/brands/update/${editBrandData?.id}`,
-          {
-            imageUrl: currentFile,
-            banner: bannerFile,
-            name: name,
-            slug: slug,
-            brief: "",
-            description: description ?? "",
-            metaTitle,
-            metaDescription,
-            imageAlt,
-            keywords,
-          }
+          `${BASE_URL_ADMIN}/brands/update/${record?.id}`,
+          payload,
         );
-        setIsUploading(false);
         toast.success("Brand updated successfully");
-        handleUpdateBanners();
-        handleClose();
+      } else {
+        await axios.post(`${BASE_URL_ADMIN}/brands/add-new`, payload);
+        toast.success("Brand created successfully");
       }
-    } catch (error) {
+      onSaved();
+      onClose();
+    } catch {
       toast.error("Failed to save the brand");
-      setIsUploading(false);
+    } finally {
+      setIsSaving(false);
     }
   };
-  useEffect(() => {
-    if (type === "edit" && data) {
-      setName(data?.result?.name);
-      setDescription(data?.result?.description);
-      setSlug(data?.result?.slug);
-      setMetaDescription(data?.result?.metaDescription);
-      setMetaTitle(data?.result?.metaTitle);
-      setKeywords(data?.result?.keywords);
-      setImageAlt(data?.result?.imageAlt);
-      setSlug(data?.result?.slug);
-      setCurrentFile(data?.result?.imageUrl);
-      setBannerFile(data?.result?.banner);
-    }
-  }, [type, editBrandData, isLoading, data]);
-
-  useEffect(() => {
-    if (type === "new" && name?.length) {
-      setSlug(
-        name
-          ?.replace(/ /g, "-")
-          ?.replace(/[^a-zA-Z0-9-]/g, "")
-          ?.toLowerCase()
-          ?.replace("--", "-")
-      );
-    }
-  }, [name]);
-
-  const isEdit = type === "edit";
 
   return (
-    <AdminFormModal
-      title={isEdit ? "Update brand" : "Add new brand"}
-      subtitle={
-        isEdit
-          ? name || "Edit this brand's details and SEO."
-          : "Create a brand with its logo, banner and SEO details."
-      }
-      onClose={handleClose}
-      footer={
-        <FormActions
-          onCancel={handleClose}
-          onSave={handleSubmit}
-          isSaving={isUploading}
-          disabled={name.trim().length === 0}
-          saveLabel={isEdit ? "Update brand" : "Save brand"}
-        />
-      }
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      size="xl"
+      title={isEdit ? "Edit brand" : "Add brand"}
+      description={isEdit ? record?.name : undefined}
+      submitLabel="Save brand"
+      onSubmit={handleSubmit}
+      saving={isSaving}
+      loading={isEdit && isLoading}
+      loadError={isEdit && isError && "The brand could not be loaded."}
+      onRetry={refetch}
+      submitDisabled={!form.name?.trim()}
     >
       <FormSection title="Brand details">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-          <div className="grid grid-cols-2 gap-3 md:col-span-5">
-            <AdminImageSelector
-              label="Banner"
-              newImage={bannerFile}
-              previousImage={editBrandData?.banner!}
-              setNewImage={(e) => handleUploadFilesOnAws(e, setBannerFile)}
-            />
-            <AdminImageSelector
-              label="Logo"
-              newImage={currentFile}
-              previousImage={editBrandData?.imageUrl!}
-              setNewImage={(e) => handleUploadFilesOnAws(e, setCurrentFile)}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 md:col-span-7">
-            <FormField label="Brand name" required>
-              <input
-                type="text"
-                value={name}
-                className={getFieldClass(false, "px-3")}
-                placeholder="Enter brand name"
-                onChange={(e) => setName(e.target.value)}
-              />
-            </FormField>
-            <FormField
-              label="Brand slug"
-              hint="Used in the storefront URL; auto-filled from the name."
-            >
-              <input
-                type="text"
-                value={slug}
-                className={getFieldClass(false, "px-3")}
-                placeholder="enter-brand-slug"
-                onChange={(e) => setSlug(e.target.value)}
-              />
-            </FormField>
-          </div>
-        </div>
+        <FormGrid>
+          <TextField
+            label="Brand name"
+            required
+            value={form.name ?? ""}
+            placeholder="Enter brand name"
+            onChange={({ target }) =>
+              change({
+                name: target.value,
+                ...(!isEdit && target.value
+                  ? { slug: toNameSlug(target.value) }
+                  : {}),
+              })
+            }
+          />
+          <TextField
+            label="Slug"
+            helper={
+              isEdit
+                ? "Used in the website address."
+                : "Used in the website address. Filled in from the name."
+            }
+            value={form.slug ?? ""}
+            placeholder="brand-slug"
+            onChange={(event) => change({ slug: event.target.value })}
+          />
+          <AdminImageSelector
+            label="Logo"
+            newImage={form.imageUrl}
+            previousImage={record?.imageUrl}
+            setNewImage={(file) =>
+              uploadPickedImage(file, (imageUrl) => change({ imageUrl }))
+            }
+          />
+          <AdminImageSelector
+            label="Banner"
+            newImage={form.banner}
+            previousImage={record?.banner}
+            setNewImage={(file) =>
+              uploadPickedImage(file, (banner) => change({ banner }))
+            }
+          />
+        </FormGrid>
       </FormSection>
-
       <FormSection
-        title="SEO"
-        subtitle="Optional, but improves how this brand appears in search."
+        title="Search results"
+        description="Optional. How the brand appears on Google."
       >
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <FormField label="Meta title">
-            <input
-              type="text"
-              value={metaTitle}
-              className={getFieldClass(false, "px-3")}
-              placeholder="Enter meta title"
-              onChange={(e) => setMetaTitle(e.target.value)}
-            />
-            <SeoFieldMeter kind="title" value={metaTitle} showWordCount />
-          </FormField>
-
-          <FormField label="Image alt">
-            <input
-              type="text"
-              value={imageAlt}
-              className={getFieldClass(false, "px-3")}
-              placeholder="Describe the brand image"
-              onChange={(e) => setImageAlt(e.target.value)}
-            />
-            <SeoFieldMeter kind="alt" value={imageAlt} />
-          </FormField>
-
-          <FormField label="Meta description">
-            <textarea
-              className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
-              value={metaDescription}
-              placeholder="One or two sentences shown in search results"
-              onChange={(e) => setMetaDescription(e.target.value)}
-            />
-            <SeoFieldMeter
-              kind="description"
-              value={metaDescription}
-              showWordCount
-            />
-          </FormField>
-
-          <FormField label="Keywords">
-            <textarea
-              className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
-              value={keywords}
-              placeholder="dhakai jamdani, tangail saree, benarasi"
-              onChange={(e) => setKeywords(e.target.value)}
-            />
-            <SeoFieldMeter kind="keywords" value={keywords} />
-          </FormField>
-        </div>
-      </FormSection>
-
-      <FormSection title="Brand description">
-        <CustomTextEditorTwo
-          placeholder="Write your content here"
-          value={description || ""}
-          handleChange={(value) => setDescription(value)}
-          label=""
-          height={200}
+        <SeoFields
+          values={form}
+          onChange={change}
+          imageAltPlaceholder="Describe the brand image"
         />
       </FormSection>
-    </AdminFormModal>
+      <FormSection title="Description">
+        <CustomTextEditorTwo
+          label=""
+          placeholder="Write about the brand"
+          value={form.description || ""}
+          handleChange={(description) => change({ description })}
+        />
+      </FormSection>
+    </FormDialog>
   );
 };
 

@@ -1,5 +1,4 @@
 import { PageHeader } from "@/Components/ui";
-import { ROUTES } from "@/Routes";
 import { getAffiliateUserDetailsApi } from "@/services/affiliateServices";
 import { useQuery } from "@tanstack/react-query";
 import AffiliateStatSections from "./AffiliateStatSections";
@@ -12,10 +11,9 @@ const AffiliateUserDetailsOverview = ({ id }: { id: string }) => {
   });
 
   return (
-    <div className="pb-6">
+    <div>
       <PageHeader
         title="Affiliate details"
-        back={{ to: ROUTES.AFFILIATE.USERS, label: "Affiliates" }}
       />
       <AffiliateStatSections
         data={data?.result}

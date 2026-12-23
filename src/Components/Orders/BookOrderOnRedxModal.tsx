@@ -1,34 +1,31 @@
-import { ContextDataType, DataContext } from "@/Context/DataProvider";
-import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import {
   getRedxAreasApi,
   getRedxChargeApi,
   getRedxPickupStoresApi,
-  RedxArea,
-  SingleCourier,
 } from "@/services/courierServices";
-import { Document, pdf } from "@react-pdf/renderer";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useFormik } from "formik";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import * as Yup from "yup";
-import SinglePage from "../ReusableComponents/PDF/SinglePage";
 import {
-  BookingFooter,
+  Checkbox,
+  Combobox,
   Field,
-  Section,
   SelectField,
   TextAreaField,
-} from "./CourierBookingFields";
+  TextField,
+} from "../ui";
+import CourierBookingLayout, { BookingSection } from "./CourierBookingLayout";
 import {
-  bookingBodyClass,
-  bookingFormClass,
-} from "./courierBookingStyles";
-
-const MAX_AREA_OPTIONS = 100;
+  bookingError,
+  bookingField,
+  CourierFormProps,
+  getBookingErrorMessage,
+} from "./courierBookingHelpers";
+import { useBookedOrder } from "./useBookedOrder";
 
 const validationSchema = Yup.object().shape({
   merchant_invoice_id: Yup.string().required("Invoice is required"),
@@ -58,22 +55,13 @@ const validationSchema = Yup.object().shape({
   is_closed_box: Yup.boolean(),
 });
 
-const getErrorMessage = (error: any) =>
-  error?.response?.data?.message || "Error on booking";
-
 const BookOrderOnRedxModal = ({
   orderDetails,
   handleClose,
   selectedCourier,
-}: {
-  orderDetails?: AdminSingleOrderDetails;
-  handleClose: () => void;
-  selectedCourier: SingleCourier;
-}) => {
-  const queryClient = useQueryClient();
-  const { userDetails }: ContextDataType = useContext(DataContext);
+}: CourierFormProps) => {
+  const finishBooking = useBookedOrder(handleClose);
   const [isBooking, setIsBooking] = useState(false);
-  const [areaSearch, setAreaSearch] = useState("");
 
   const courierId = selectedCourier._id;
 
@@ -155,21 +143,10 @@ const BookOrderOnRedxModal = ({
         );
 
         toast.success("Order booked on RedX");
-        const blob = await pdf(
-          <Document>
-            <SinglePage
-              orderDetails={response?.data?.result}
-              userDetails={userDetails}
-            />
-          </Document>,
-        ).toBlob();
-
-        window.open(URL.createObjectURL(blob));
-        queryClient.invalidateQueries();
-        handleClose();
+        await finishBooking(response?.data?.result);
       } catch (error) {
         console.log(error);
-        toast.error(getErrorMessage(error));
+        toast.error(getBookingErrorMessage(error));
       } finally {
         setIsBooking(false);
       }
@@ -198,25 +175,15 @@ const BookOrderOnRedxModal = ({
     if (preferred) formik.setFieldValue("pickup_store_id", String(preferred.id));
   }, [pickupStores, storesData?.defaultStoreId]);
 
-  const filteredAreas = useMemo(() => {
-    const query = areaSearch.trim().toLowerCase();
-    const selectedId = Number(formik.values.delivery_area_id);
-    const matches = query
-      ? areas.filter(
-          (area) =>
-            area.name.toLowerCase().includes(query) ||
-            String(area.post_code ?? "").includes(query) ||
-            (area.division_name ?? "").toLowerCase().includes(query),
-        )
-      : areas;
-    const limited = matches.slice(0, MAX_AREA_OPTIONS);
-    // Keep the chosen area visible even when the search no longer matches it.
-    const selected = areas.find((area) => area.id === selectedId);
-    if (selected && !limited.some((area) => area.id === selected.id)) {
-      return [selected, ...limited];
-    }
-    return limited;
-  }, [areas, areaSearch, formik.values.delivery_area_id]);
+  const areaOptions = useMemo(
+    () =>
+      areas.map((area) => ({
+        value: String(area.id),
+        label: `${area.name}${area.post_code ? ` (${area.post_code})` : ""}`,
+        description: area.division_name,
+      })),
+    [areas],
+  );
 
   const selectedStore = pickupStores.find(
     (store) => String(store.id) === String(formik.values.pickup_store_id),
@@ -241,202 +208,148 @@ const BookOrderOnRedxModal = ({
   );
   const charge = chargeData?.result;
 
+  const chargeText =
+    !deliveryAreaId || !selectedStore
+      ? "Choose an area and a pickup store"
+      : isChargeLoading
+        ? "Calculating…"
+        : charge
+          ? `৳${charge.deliveryCharge} delivery + ৳${charge.codCharge} COD`
+          : "Not available";
+
   return (
-    <form
+    <CourierBookingLayout
+      orderDetails={orderDetails}
       onSubmit={formik.handleSubmit}
-      className={bookingFormClass}
+      onClose={handleClose}
+      isBooking={isBooking}
+      submitLabel="Book on RedX"
     >
-      <div className={bookingBodyClass}>
-        <Section title="Recipient">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field
-              label="Invoice / Order ID"
-              value={formik.values.merchant_invoice_id}
-              onChange={(v) => formik.setFieldValue("merchant_invoice_id", v)}
-              error={
-                formik.touched.merchant_invoice_id &&
-                formik.errors.merchant_invoice_id
-              }
-            />
-            <Field
-              label="Recipient name"
-              value={formik.values.customer_name}
-              onChange={(v) => formik.setFieldValue("customer_name", v)}
-              error={
-                formik.touched.customer_name && formik.errors.customer_name
-              }
-            />
-            <Field
-              label="Phone"
-              value={formik.values.customer_phone}
-              onChange={(v) => formik.setFieldValue("customer_phone", v)}
-              inputMode="numeric"
-              error={
-                formik.touched.customer_phone && formik.errors.customer_phone
-              }
-            />
-            <Field
-              label="COD amount (৳)"
-              value={String(formik.values.cash_collection_amount)}
-              onChange={(v) =>
-                formik.setFieldValue("cash_collection_amount", v)
-              }
-              inputMode="numeric"
-              error={
-                formik.touched.cash_collection_amount &&
-                formik.errors.cash_collection_amount
-              }
-            />
-            <div className="sm:col-span-2">
-              <TextAreaField
-                label="Delivery address"
-                value={formik.values.customer_address}
-                onChange={(v) => formik.setFieldValue("customer_address", v)}
-                error={
-                  formik.touched.customer_address &&
-                  formik.errors.customer_address
-                }
-              />
-            </div>
-          </div>
-        </Section>
+      <BookingSection title="Recipient">
+        <TextField
+          label="Recipient name"
+          required
+          {...bookingField(formik, "customer_name")}
+        />
+        <TextField
+          label="Phone"
+          required
+          inputMode="numeric"
+          {...bookingField(formik, "customer_phone")}
+        />
+        <TextAreaField
+          label="Delivery address"
+          required
+          rows={3}
+          className="sm:col-span-full"
+          {...bookingField(formik, "customer_address")}
+        />
+      </BookingSection>
 
-        <Section title="Delivery">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field
-              label="Search area"
-              value={areaSearch}
-              onChange={setAreaSearch}
-              placeholder={
-                isAreasLoading
-                  ? "Loading areas..."
-                  : orderDetails?.district
-                    ? `Customer district: ${orderDetails.district}`
-                    : "Area name or post code"
-              }
-            />
-            <SelectField
-              label="Delivery area"
-              value={String(formik.values.delivery_area_id || "")}
-              onChange={(v) =>
-                formik.setFieldValue("delivery_area_id", Number(v) || 0)
-              }
-              options={[
-                {
-                  value: "",
-                  label: isAreasLoading
-                    ? "Loading..."
-                    : filteredAreas.length
-                      ? "Select area"
-                      : "No matching area",
-                },
-                ...filteredAreas.map((area: RedxArea) => ({
-                  value: String(area.id),
-                  label: `${area.name}${area.post_code ? ` (${area.post_code})` : ""}`,
-                })),
-              ]}
-              error={
-                formik.touched.delivery_area_id &&
-                formik.errors.delivery_area_id
-              }
-            />
-            <SelectField
-              label="Pickup store"
-              value={formik.values.pickup_store_id}
-              onChange={(v) => formik.setFieldValue("pickup_store_id", v)}
-              options={[
-                {
-                  value: "",
-                  label: isStoresLoading
-                    ? "Loading..."
-                    : pickupStores.length
-                      ? "RedX default store"
-                      : "No pickup store found",
-                },
-                ...pickupStores.map((store) => ({
-                  value: String(store.id),
-                  label: `${store.name} — ${store.area_name}`,
-                })),
-              ]}
-            />
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-gray-700">
-                Estimated charge
-              </span>
-              <span className="flex min-h-9 items-center text-sm text-gray-900 tabular-nums">
-                {!deliveryAreaId || !selectedStore
-                  ? "Select area and pickup store"
-                  : isChargeLoading
-                    ? "Calculating..."
-                    : charge
-                      ? `৳${charge.deliveryCharge} delivery + ৳${charge.codCharge} COD`
-                      : "Unavailable"}
-              </span>
-            </div>
-          </div>
-        </Section>
+      <BookingSection title="Location">
+        <Combobox
+          label="Delivery area"
+          required
+          placeholder="Area name or post code"
+          loading={isAreasLoading}
+          value={String(formik.values.delivery_area_id || "")}
+          options={areaOptions}
+          onChange={(value) =>
+            formik.setFieldValue("delivery_area_id", Number(value) || 0)
+          }
+          onBlur={() => formik.setFieldTouched("delivery_area_id")}
+          error={bookingError(formik, "delivery_area_id")}
+          helper={
+            orderDetails?.district
+              ? `Customer district: ${orderDetails.district}`
+              : undefined
+          }
+        />
+        <SelectField
+          label="Pickup store"
+          options={[
+            {
+              value: "",
+              label: isStoresLoading
+                ? "Loading…"
+                : pickupStores.length
+                  ? "RedX default store"
+                  : "No pickup store found",
+            },
+            ...pickupStores.map((store) => ({
+              value: String(store.id),
+              label: `${store.name}, ${store.area_name}`,
+            })),
+          ]}
+          {...bookingField(formik, "pickup_store_id")}
+        />
+        <Field label="Estimated charge" group className="sm:col-span-full">
+          <p role="status" className="text-sm text-gray-900 tabular-nums">
+            {chargeText}
+          </p>
+        </Field>
+      </BookingSection>
 
-        <Section title="Parcel">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field
-              label="Weight (grams)"
-              value={String(formik.values.parcel_weight)}
-              onChange={(v) => formik.setFieldValue("parcel_weight", v)}
-              inputMode="numeric"
-              error={
-                formik.touched.parcel_weight && formik.errors.parcel_weight
-              }
-            />
-            <Field
-              label="Declared value (৳)"
-              value={String(formik.values.value)}
-              onChange={(v) => formik.setFieldValue("value", v)}
-              inputMode="numeric"
-              error={formik.touched.value && formik.errors.value}
-            />
-            <label className="flex items-center gap-2 text-sm font-medium text-gray-700 sm:col-span-2">
-              <input
-                type="checkbox"
-                checked={formik.values.is_closed_box}
-                onChange={(e) =>
-                  formik.setFieldValue("is_closed_box", e.target.checked)
-                }
-                className="size-4 accent-brand-600"
-              />
-              Closed box (customer cannot open the parcel before paying)
-            </label>
-            <div className="sm:col-span-2">
-              <TextAreaField
-                label="Instruction"
-                value={formik.values.instruction}
-                onChange={(v) => formik.setFieldValue("instruction", v)}
-                placeholder="Optional"
-              />
-            </div>
-            {parcelDetails.length ? (
-              <div className="sm:col-span-2 text-xs text-gray-500">
-                <p className="mb-1 font-medium text-gray-700">
-                  Items sent to RedX
-                </p>
-                <ul className="m-0 list-none space-y-0.5 [&>li]:mb-0">
-                  {parcelDetails.map((item, index) => (
-                    <li key={`${item.name}-${index}`}>
-                      {index + 1}. {item.name}, ৳{item.value}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-        </Section>
-      </div>
-
-      <BookingFooter
-        onClose={handleClose}
-        isBooking={isBooking}
-        submitLabel="Book on RedX"
-      />
-    </form>
+      <BookingSection title="Parcel">
+        <TextField
+          label="Amount to collect"
+          required
+          trailing="৳"
+          inputMode="numeric"
+          {...bookingField(formik, "cash_collection_amount")}
+        />
+        <TextField
+          label="Declared value"
+          required
+          trailing="৳"
+          inputMode="numeric"
+          {...bookingField(formik, "value")}
+        />
+        <TextField
+          label="Weight"
+          required
+          trailing="grams"
+          inputMode="numeric"
+          {...bookingField(formik, "parcel_weight")}
+        />
+        <TextField
+          label="Invoice or order ID"
+          required
+          {...bookingField(formik, "merchant_invoice_id")}
+        />
+        <Checkbox
+          className="sm:col-span-full"
+          label="Closed box"
+          description="The customer can't open the parcel before paying."
+          checked={formik.values.is_closed_box}
+          onChange={(event) =>
+            formik.setFieldValue("is_closed_box", event.target.checked)
+          }
+        />
+        <TextAreaField
+          label="Instruction"
+          rows={2}
+          className="sm:col-span-full"
+          placeholder="Optional"
+          {...bookingField(formik, "instruction")}
+        />
+        {parcelDetails.length ? (
+          <Field label="Items sent to RedX" group className="sm:col-span-full">
+            <ul className="m-0 list-none space-y-1 text-xs text-gray-500">
+              {parcelDetails.map((item, index) => (
+                <li
+                  key={`${item.name}-${index}`}
+                  className="m-0 flex justify-between gap-4 tabular-nums"
+                >
+                  <span className="min-w-0 text-gray-700">{item.name}</span>
+                  <span className="shrink-0">৳{item.value}</span>
+                </li>
+              ))}
+            </ul>
+          </Field>
+        ) : null}
+      </BookingSection>
+    </CourierBookingLayout>
   );
 };
 

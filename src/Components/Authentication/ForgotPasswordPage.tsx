@@ -1,24 +1,20 @@
 import {
-  fieldHelperClass,
-  fieldLabelClass,
-  getFieldClass,
-} from "@/Components/ReusableComponents/formFieldStyles";
-import { Button } from "@/Components/ui";
+  Alert,
+  Button,
+  OtpField,
+  PasswordField,
+  TextField,
+} from "@/Components/ui";
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import { ROUTES } from "@/Routes";
 import { getApiErrorMessage } from "@/utils/apiError";
 import axios from "axios";
 import { FormEvent, useState } from "react";
 import toast from "react-hot-toast";
-import { FiAlertCircle } from "react-icons/fi";
 import { Link, useNavigate } from "react-router-dom";
 import AuthLayout from "./AuthLayout";
 
 const MIN_PASSWORD_LENGTH = 8;
-const inputClass = getFieldClass(
-  false,
-  "not-[textarea]:h-10 px-3 max-sm:text-base",
-);
 
 const ForgotPasswordPage = () => {
   const navigate = useNavigate();
@@ -77,7 +73,7 @@ const ForgotPasswordPage = () => {
 
   return (
     <AuthLayout>
-      <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
+      <h1 className="text-title font-semibold text-gray-900">
         Reset your password
       </h1>
       <p className="mt-1 text-sm text-gray-500">
@@ -87,86 +83,46 @@ const ForgotPasswordPage = () => {
       </p>
 
       <form
-        className="mt-8 flex flex-col gap-4"
+        className="mt-8 flex flex-col gap-5"
         onSubmit={isCodeStep ? handleReset : handleSendCode}
       >
         {isCodeStep ? (
           <>
-            <div>
-              <label htmlFor="otp" className={fieldLabelClass}>
-                Code
-              </label>
-              <input
-                id="otp"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={otp}
-                className={inputClass}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-              />
-            </div>
-            <div>
-              <label htmlFor="new-password" className={fieldLabelClass}>
-                New password
-              </label>
-              <input
-                id="new-password"
-                type="password"
-                autoComplete="new-password"
-                aria-describedby="new-password-hint"
-                value={password}
-                className={inputClass}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              <p id="new-password-hint" className={fieldHelperClass}>
-                At least {MIN_PASSWORD_LENGTH} characters.
-              </p>
-            </div>
-            <div>
-              <label htmlFor="confirm-password" className={fieldLabelClass}>
-                Repeat new password
-              </label>
-              <input
-                id="confirm-password"
-                type="password"
-                autoComplete="new-password"
-                value={confirmPassword}
-                className={inputClass}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
-            </div>
+            <OtpField label="Code" value={otp} onChange={setOtp} autoFocus />
+            <PasswordField
+              label="New password"
+              size="lg"
+              autoComplete="new-password"
+              helper={`At least ${MIN_PASSWORD_LENGTH} characters.`}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <PasswordField
+              label="Repeat new password"
+              size="lg"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+            />
           </>
         ) : (
-          <div>
-            <label htmlFor="login" className={fieldLabelClass}>
-              Username, email or phone number
-            </label>
-            <input
-              id="login"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={login}
-              className={inputClass}
-              onChange={(e) => setLogin(e.target.value)}
-            />
-          </div>
+          <TextField
+            label="Username, email or phone number"
+            size="lg"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={login}
+            onChange={(event) => setLogin(event.target.value)}
+          />
         )}
 
-        {error ? (
-          <p
-            role="alert"
-            className="flex items-start gap-2 text-sm text-red-700"
-          >
-            <FiAlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
-            {error}
-          </p>
-        ) : null}
+        {error ? <Alert tone="danger">{error}</Alert> : null}
 
         <Button
           type="submit"
           variant="primary"
+          size="lg"
           loading={isSubmitting}
           disabled={
             isSubmitting ||
@@ -174,27 +130,28 @@ const ForgotPasswordPage = () => {
               ? otp.length !== 6 || !password || !confirmPassword
               : !login.trim())
           }
-          className="mt-2 h-10 w-full"
+          className="w-full"
         >
           {isCodeStep ? "Change password" : "Send code"}
         </Button>
 
         {isCodeStep ? (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            className="self-center"
             onClick={() => {
               setStep("account");
               setOtp("");
               setError("");
             }}
-            className="self-center rounded text-xs text-gray-500 hover:text-gray-900"
           >
             Didn’t get a code? Start again
-          </button>
+          </Button>
         ) : null}
         <Link
           to={ROUTES.LOG_IN}
-          className="self-center rounded text-xs text-gray-500 hover:text-gray-900"
+          className="self-center rounded-sm text-ui text-gray-500 transition-colors duration-150 hover:text-gray-900"
         >
           Back to log in
         </Link>

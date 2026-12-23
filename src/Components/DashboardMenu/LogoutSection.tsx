@@ -32,7 +32,7 @@ const LogoutSection = ({
     const decoded = decodeJwt(accessToken);
     if (!decoded) return;
 
-    const interval = setInterval(() => {
+    const tick = () => {
       const now = Math.floor(Date.now() / 1000);
       const remainingSeconds = decoded.exp - now;
 
@@ -52,7 +52,10 @@ const LogoutSection = ({
       setRemainingTime(
         hours > 0 ? `${hours}h ${pad(minutes)}m` : `${minutes}:${pad(seconds)}`,
       );
-    }, 1000);
+    };
+    const interval = setInterval(tick, 1000);
+    // Now as well, so the time does not pop in a second after the page.
+    if (decoded.exp > Date.now() / 1000) tick();
 
     return () => clearInterval(interval);
   }, [accessToken, logOut]);
@@ -89,7 +92,7 @@ const LogoutSection = ({
           title="Log out"
           className="inline-flex size-10 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:-outline-offset-2 focus-visible:outline-white"
         >
-          <FiLogOut aria-hidden className="size-[18px]" />
+          <FiLogOut aria-hidden className="size-4.5" />
         </button>
       </div>
     );
@@ -97,26 +100,26 @@ const LogoutSection = ({
 
   return (
     <div className="relative shrink-0 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className="flex h-11 items-center justify-between gap-2 rounded-xl bg-brand-900/35 pr-1 pl-2 ring-1 ring-white/12 ring-inset">
-      <span
-        title="Time left before you are logged out automatically"
-        className={`inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-xs whitespace-nowrap tabular-nums ${tone}`}
-      >
-        {remainingTime ? (
-          <>
-            <FiClock aria-hidden className="size-3.5 shrink-0" />
-            {session}
-          </>
-        ) : null}
-      </span>
-      <button
-        type="button"
-        onClick={logOut}
-        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:-outline-offset-2 focus-visible:outline-white"
-      >
-        <FiLogOut aria-hidden className="size-3.5" />
-        Log out
-      </button>
+      <div className="flex h-11 items-center justify-between gap-2 rounded-lg bg-brand-900/35 pr-1 pl-2 ring-1 ring-white/12 ring-inset">
+        <span
+          title="Time left before you are logged out automatically"
+          className={`inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-xs whitespace-nowrap tabular-nums ${tone}`}
+        >
+          {remainingTime ? (
+            <>
+              <FiClock aria-hidden className="size-3.5 shrink-0" />
+              {session}
+            </>
+          ) : null}
+        </span>
+        <button
+          type="button"
+          onClick={logOut}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:-outline-offset-2 focus-visible:outline-white"
+        >
+          <FiLogOut aria-hidden className="size-3.5" />
+          Log out
+        </button>
       </div>
     </div>
   );

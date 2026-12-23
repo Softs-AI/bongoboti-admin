@@ -1,59 +1,60 @@
-import JoditEditor from "jodit-react";
-import { useMemo, useRef } from "react";
+import { Field } from "@/Components/ui";
 import { FormikProps } from "formik";
+import JoditEditor from "jodit-react";
+import { useEffect, useMemo, useRef } from "react";
 import * as Yup from "yup";
-import { fieldLabelClass } from "./formFieldStyles";
 
 interface Props {
   value: string;
   placeholder?: string;
   label: string;
+  /** Kept for existing callers; the editor grows with its content. */
   height?: number;
   handleChange: (value: string) => void;
   isRequired?: boolean;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any form can hold the editor
   formik?: FormikProps<any>;
   name?: string;
 }
 
-// Helper function to check if a field is required in Yup schema
-const isFieldRequired = (
-  formik: FormikProps<any> | undefined,
-  fieldName: string | undefined
-): boolean => {
-  if (!formik || !fieldName) return false;
-
+/** Whether the Yup schema behind a formik form requires the field. */
+const isFieldRequired = (formik: Props["formik"], name?: string) => {
+  if (!formik || !name) return false;
   try {
-    // Access validationSchema from formik's internal state
-    const schema = (formik as any).validationSchema as
-      | Yup.ObjectSchema<any>
-      | undefined;
-    if (!schema) return false;
-
-    const fieldSchema = schema.fields[fieldName];
-    if (!fieldSchema) return false;
-
-    // Check if the field has a required test
-    // Yup stores required tests in the tests array
-    const tests = (fieldSchema as any).tests || [];
-    const hasRequired = tests.some((test: any) => {
-      const testName = test?.OPTIONS?.name || test?.name;
-      return testName === "required";
-    });
-
-    // Also check _exclusive for required
-    const exclusive = (fieldSchema as any)._exclusive;
-    if (exclusive?.required) return true;
-
-    // Check the spec for required flag
-    const spec = (fieldSchema as any).spec;
-    if (spec?.presence === "required") return true;
-
-    return hasRequired;
+    const { validationSchema } = formik as unknown as {
+      validationSchema?: Yup.ObjectSchema<Yup.AnyObject>;
+    };
+    const field = validationSchema?.fields[name];
+    if (!field) return false;
+    const { tests, _exclusive, spec } = field as unknown as {
+      tests?: { name?: string; OPTIONS?: { name?: string } }[];
+      _exclusive?: { required?: boolean };
+      spec?: { presence?: string };
+    };
+    return Boolean(
+      _exclusive?.required ||
+        spec?.presence === "required" ||
+        tests?.some((test) => (test?.OPTIONS?.name || test?.name) === "required"),
+    );
   } catch {
     return false;
   }
 };
 
+/** Jodit names the wrapper of a tool, not the button a screen reader lands on. */
+const nameToolbarButtons = (root: HTMLElement) =>
+  root
+    .querySelectorAll<HTMLButtonElement>(
+      "[aria-label] > button:not([aria-label])",
+    )
+    .forEach((button) =>
+      button.setAttribute(
+        "aria-label",
+        button.parentElement?.getAttribute("aria-label") ?? "",
+      ),
+    );
+
+/** Rich text editor under the same label and border as the other fields. */
 const CustomTextEditorTwo = ({
   placeholder,
   value,
@@ -63,36 +64,50 @@ const CustomTextEditorTwo = ({
   formik,
   name,
 }: Props) => {
-  // Determine if field is required: use isRequired prop if provided, otherwise check formik schema
-  const fieldIsRequired =
-    isRequired !== undefined ? isRequired : isFieldRequired(formik, name);
-  const editor = useRef(null);
-
   const config = useMemo(
     () => ({
       readonly: false,
       placeholder: placeholder || "Start typing…",
+      hidePoweredByJodit: true,
+      showXPathInStatusbar: false,
+      tabIndex: 0,
     }),
-    [placeholder]
+    [placeholder],
   );
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    nameToolbarButtons(root);
+    // The toolbar is rebuilt when its width changes.
+    const observer = new MutationObserver(() => nameToolbarButtons(root));
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="[&_.jodit-container]:!rounded-md [&_.jodit-container]:!border-gray-300">
-      {label ? (
-        <p className={fieldLabelClass}>
-          {label}
-          {fieldIsRequired ? <span className="text-red-600">*</span> : null}
-        </p>
-      ) : null}
-      <JoditEditor
-        ref={editor}
-        value={value}
-        config={config}
-        tabIndex={1} // tabIndex of textarea
-        onBlur={(newContent) => handleChange(newContent)} // preferred to use only this option to update the content for performance reasons
-        onChange={(newContent) => handleChange(newContent)}
-      />
-    </div>
+    <Field
+      group
+      label={label || undefined}
+      required={isRequired ?? isFieldRequired(formik, name)}
+    >
+      <div
+        ref={rootRef}
+        // Jodit doesn't notice text that is set from outside.
+        className={value ? "[&_.jodit-placeholder]:hidden!" : ""}
+      >
+        <JoditEditor
+          value={value}
+          config={config}
+          // Its place in the page; a positive one breaks the focus trap of dialogs.
+          tabIndex={0}
+          onBlur={handleChange}
+          onChange={handleChange}
+        />
+      </div>
+    </Field>
   );
 };
+
 export default CustomTextEditorTwo;

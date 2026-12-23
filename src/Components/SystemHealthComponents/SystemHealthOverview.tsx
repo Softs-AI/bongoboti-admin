@@ -6,19 +6,31 @@ import { EndpointStat, StatusMix } from "@/Types/systemHealthTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FiPause, FiPlay, FiRefreshCw } from "react-icons/fi";
-import { Button, ErrorState, PageHeader, Panel, StatStrip } from "@/Components/ui";
+import {
+  Button,
+  ErrorState,
+  PageHeader,
+  Panel,
+  StatStrip,
+  formatNumber,
+} from "@/Components/ui";
 import RequestTrafficChart from "./RequestTrafficChart";
 import TrafficSparkline from "./TrafficSparkline";
 import { useSystemHealthSocket } from "./useSystemHealthSocket";
-import { compactNumber, formatClock, formatUptime } from "./systemHealthHelpers";
+import {
+  compactNumber,
+  formatClock,
+  formatUptime,
+} from "./systemHealthHelpers";
 import { ServiceRow, StateBadge } from "./systemHealthUi";
 
-const STATUS_MIX_META: { key: keyof StatusMix; label: string; bar: string }[] = [
-  { key: "2xx", label: "2xx success", bar: "bg-emerald-500" },
-  { key: "3xx", label: "3xx redirect", bar: "bg-blue-500" },
-  { key: "4xx", label: "4xx client error", bar: "bg-amber-500" },
-  { key: "5xx", label: "5xx server error", bar: "bg-red-500" },
-];
+const STATUS_MIX_META: { key: keyof StatusMix; label: string; bar: string }[] =
+  [
+    { key: "2xx", label: "2xx success", bar: "bg-emerald-500" },
+    { key: "3xx", label: "3xx redirect", bar: "bg-blue-500" },
+    { key: "4xx", label: "4xx client error", bar: "bg-amber-500" },
+    { key: "5xx", label: "5xx server error", bar: "bg-red-500" },
+  ];
 
 const SystemHealthOverview = () => {
   const [isPaused, setIsPaused] = useState(false);
@@ -47,7 +59,7 @@ const SystemHealthOverview = () => {
       refetchOnWindowFocus: false,
       retry: false,
       refetchInterval: isConnected || isPaused ? false : 15000,
-    }
+    },
   );
 
   const snapshot = health ?? healthData?.result;
@@ -65,7 +77,7 @@ const SystemHealthOverview = () => {
         <PageHeader title="System health" />
         <Panel>
           <ErrorState
-            message="System health is unavailable. GET /system/health did not respond; deploy the backend system routes and this page starts streaming over the socket."
+            message="System health could not be loaded."
             onRetry={handleRefresh}
           />
         </Panel>
@@ -76,69 +88,66 @@ const SystemHealthOverview = () => {
   const statusTotal = traffic
     ? STATUS_MIX_META.reduce(
         (sum, item) => sum + (traffic.statusMix[item.key] ?? 0),
-        0
+        0,
       )
     : 0;
 
   const busiestMax = Math.max(
     ...(traffic?.endpoints.map((endpoint) => endpoint.count) ?? [1]),
-    1
+    1,
   );
 
-  const windowLabel = `Last ${Math.round((traffic?.windowSeconds ?? 120) / 60)} minutes`;
+  const windowMinutes = Math.round((traffic?.windowSeconds ?? 120) / 60);
+  const windowLabel =
+    windowMinutes === 1 ? "Last minute" : `Last ${windowMinutes} minutes`;
   const { api, mongo, redis, queue, socket } = snapshot ?? {};
 
   return (
-    <div className="flex flex-col gap-4 pb-6">
-      <div className="-mb-4">
-        <PageHeader
-          title={
-            <span className="flex flex-wrap items-center gap-2.5">
-              System health
-              <StateBadge state={snapshot?.status ?? "unknown"} />
-            </span>
-          }
-          description={
-            <span className="tabular-nums">
-              {!snapshot
-                ? "Waiting for the first report."
-                : isPaused
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        className="mb-0!"
+        title="System health"
+        status={<StateBadge state={snapshot?.status ?? "unknown"} />}
+        description={
+          <span className="tabular-nums">
+            {!snapshot
+              ? "Waiting for the first report."
+              : isPaused
                 ? "Paused"
                 : isConnected
                   ? "Live, streaming over the socket"
                   : "Socket offline, polling every 5 seconds"}
-              {snapshot
-                ? `. Last update ${formatClock(
-                    isConnected && lastMessageAt
-                      ? new Date(lastMessageAt).toISOString()
-                      : snapshot.checkedAt,
-                  )}.`
-                : null}
-            </span>
-          }
-          actions={
-            <>
-              <Button
-                aria-pressed={isPaused}
-                icon={isPaused ? <FiPlay /> : <FiPause />}
-                onClick={() => setIsPaused((previous) => !previous)}
-              >
-                {isPaused ? "Resume" : "Pause"}
-              </Button>
-              <Button
-                icon={
-                  <FiRefreshCw
-                    className={isFetching ? "animate-spin" : undefined}
-                  />
-                }
-                onClick={handleRefresh}
-              >
-                Refresh
-              </Button>
-            </>
-          }
-        />
-      </div>
+            {snapshot
+              ? `. Last update ${formatClock(
+                  isConnected && lastMessageAt
+                    ? new Date(lastMessageAt).toISOString()
+                    : snapshot.checkedAt,
+                )}.`
+              : null}
+          </span>
+        }
+        actions={
+          <>
+            <Button
+              aria-pressed={isPaused}
+              icon={isPaused ? <FiPlay /> : <FiPause />}
+              onClick={() => setIsPaused((previous) => !previous)}
+            >
+              {isPaused ? "Resume" : "Pause"}
+            </Button>
+            <Button
+              icon={
+                <FiRefreshCw
+                  className={isFetching ? "animate-spin" : undefined}
+                />
+              }
+              onClick={handleRefresh}
+            >
+              Refresh
+            </Button>
+          </>
+        }
+      />
 
       <StatStrip
         className="max-xl:[&>*:last-child]:col-span-2"
@@ -197,7 +206,7 @@ const SystemHealthOverview = () => {
       />
 
       <Panel title="Services" flush>
-        <ul className="m-0 list-none p-0 divide-y divide-line">
+        <ul className="m-0 list-none divide-y divide-line">
           <ServiceRow
             name={api?.name ?? "API process"}
             state={api?.state ?? "unknown"}
@@ -279,10 +288,14 @@ const SystemHealthOverview = () => {
         actions={
           <div className="flex items-center gap-4 text-xs text-gray-600">
             <span className="flex items-center gap-1.5">
-              <span aria-hidden className="h-0.5 w-3 bg-blue-600" /> Requests
+              <span aria-hidden className="h-0.5 w-3 bg-chart-1" /> Requests
             </span>
             <span className="flex items-center gap-1.5">
-              <span aria-hidden className="h-0.5 w-3 bg-red-600" /> Errors
+              <span
+                aria-hidden
+                className="w-3 border-t-2 border-dashed border-red-500"
+              />{" "}
+              Errors
             </span>
           </div>
         }
@@ -290,10 +303,10 @@ const SystemHealthOverview = () => {
         <RequestTrafficChart points={traffic?.timeline ?? []} />
       </Panel>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_25rem]">
         <Panel title="Busiest endpoints" description={windowLabel}>
           {traffic?.endpoints?.length ? (
-            <ul className="m-0 list-none p-0 flex flex-col gap-3.5">
+            <ul className="m-0 list-none flex flex-col gap-3.5">
               {traffic.endpoints.map((endpoint: EndpointStat) => (
                 <li key={endpoint.route} className="m-0">
                   <div className="flex items-baseline justify-between gap-3 text-xs tabular-nums">
@@ -318,7 +331,7 @@ const SystemHealthOverview = () => {
                   </div>
                   <div className="mt-1.5 flex h-1 overflow-hidden rounded-full bg-gray-100">
                     <div
-                      className="h-full bg-blue-500"
+                      className="h-full bg-chart-1"
                       style={{
                         width: `${((endpoint.count - endpoint.errors) / busiestMax) * 100}%`,
                       }}
@@ -340,10 +353,10 @@ const SystemHealthOverview = () => {
           )}
         </Panel>
 
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-5">
           <Panel title="Response mix" description={windowLabel}>
             {statusTotal ? (
-              <ul className="m-0 list-none p-0 flex flex-col gap-3">
+              <ul className="m-0 list-none flex flex-col gap-3">
                 {STATUS_MIX_META.map((item) => {
                   const count = traffic?.statusMix[item.key] ?? 0;
                   const share = (count / statusTotal) * 100;
@@ -388,7 +401,7 @@ const SystemHealthOverview = () => {
                 <div key={label}>
                   <dt className="text-xs text-gray-500">{label}</dt>
                   <dd className="mt-0.5 text-lg font-semibold text-gray-900">
-                    {(value ?? 0).toLocaleString()}
+                    {formatNumber(value)}
                   </dd>
                 </div>
               ))}
@@ -399,7 +412,7 @@ const SystemHealthOverview = () => {
             </div>
 
             {visitors?.topPages?.length ? (
-              <ul className="m-0 list-none p-0 mt-4 flex flex-col gap-2 border-t border-line pt-3">
+              <ul className="m-0 mt-4 flex list-none flex-col gap-2 border-t border-line pt-3">
                 {visitors.topPages.slice(0, 4).map((page) => (
                   <li
                     key={page.path}
@@ -419,7 +432,7 @@ const SystemHealthOverview = () => {
         </div>
       </div>
 
-      <p className="max-w-3xl text-xs text-gray-500">
+      <p className="max-w-[70ch] text-xs text-gray-500">
         Traffic counters live in the API process and reset when it restarts.
         Behind more than one replica each process reports its own share, so this
         page shows the one that answered.

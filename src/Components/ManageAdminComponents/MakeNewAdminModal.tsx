@@ -2,14 +2,16 @@ import { getUserDetailsByEmailApi } from "@/services/manageAdminServices";
 import { AdminSingleUserDetails } from "@/Types/adminUserTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Button, Skeleton } from "@/Components/ui";
-import AdminFormModal from "../ReusableComponents/AdminFormModal";
 import {
-  fieldLabelClass,
-  getFieldClass,
-} from "../ReusableComponents/formFieldStyles";
+  Avatar,
+  Button,
+  Dialog,
+  RadioGroup,
+  Skeleton,
+  TextField,
+} from "@/Components/ui";
 import { adminTypeList } from "../utils/filterOptionData";
-import { RoleBadge, UserAvatar } from "./AdminRoleBits";
+import { RoleBadge } from "./AdminRoleBits";
 import { roleMeta } from "./adminRoles";
 
 interface Props {
@@ -68,15 +70,16 @@ const MakeNewAdminModal = ({
   const isRemoving = selectedRole === "user";
 
   return (
-    <AdminFormModal
+    <Dialog
+      open
+      dismissible={false}
       title={isEdit ? "Change admin role" : "Add an admin"}
-      subtitle={
+      description={
         isEdit
           ? "Choose what this person can open in the panel."
           : "Find an existing customer account, then pick a role."
       }
       onClose={handleClose}
-      maxWidth="max-w-xl"
       footer={
         <>
           <Button onClick={handleClose}>Cancel</Button>
@@ -94,35 +97,25 @@ const MakeNewAdminModal = ({
         </>
       }
     >
-      <div>
+      <div className="mb-5">
         {!isEdit ? (
           <form
-            className="mb-3"
+            className="mb-4 flex items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               handleSearch();
             }}
           >
-            <label htmlFor="admin-search" className={fieldLabelClass}>
-              Email or phone number
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="admin-search"
-                required
-                type="text"
-                className={getFieldClass(false, "min-w-0 flex-1 px-3")}
-                onChange={(e) => setEmail(e.target.value)}
-                value={email}
-              />
-              <Button
-                type="submit"
-                disabled={!email.trim()}
-                loading={isFetching}
-              >
-                Find user
-              </Button>
-            </div>
+            <TextField
+              label="Email or phone number"
+              className="flex-1"
+              autoFocus
+              onChange={(e) => setEmail(e.target.value)}
+              value={email}
+            />
+            <Button type="submit" disabled={!email.trim()} loading={isFetching}>
+              Find user
+            </Button>
           </form>
         ) : null}
 
@@ -140,11 +133,7 @@ const MakeNewAdminModal = ({
           </div>
         ) : user ? (
           <div className="flex items-start gap-3 py-1">
-            <UserAvatar
-              name={user.name}
-              picture={user.profilePicture}
-              className="size-10 text-sm"
-            />
+            <Avatar name={user.name} picture={user.profilePicture} size="md" />
             <div className="min-w-0 flex-1 text-xs text-gray-500">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate text-sm font-semibold text-gray-900">
@@ -169,57 +158,25 @@ const MakeNewAdminModal = ({
         ) : null}
       </div>
 
-      <div>
-        <p id="admin-role-label" className={fieldLabelClass}>
-          Role
-        </p>
-        <div
-          role="radiogroup"
-          aria-labelledby="admin-role-label"
-          className="divide-y divide-line overflow-hidden rounded-md border border-line"
-        >
-          {adminTypeList.map((option) => {
-            const isSelected = selectedRole === option.value;
-            const isRemove = option.value === "user";
-            return (
-              <label
-                key={option.value}
-                className={`flex cursor-pointer items-start gap-3 px-3 py-2.5 transition-colors ${
-                  isSelected
-                    ? isRemove
-                      ? "bg-red-50"
-                      : "bg-brand-50"
-                    : "hover:bg-gray-50"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="admin-role"
-                  value={option.value}
-                  checked={isSelected}
-                  onChange={() => setSelectedRole(option.value)}
-                  className={`mt-0.5 size-4 shrink-0 ${
-                    isRemove ? "accent-red-600" : "accent-brand-600"
-                  }`}
-                />
-                <span className="min-w-0">
-                  <span
-                    className={`block text-sm font-medium ${
-                      isRemove ? "text-red-700" : "text-gray-900"
-                    }`}
-                  >
-                    {option.label}
-                  </span>
-                  <span className="block text-xs text-gray-500">
-                    {roleMeta(option.value).description}
-                  </span>
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      </div>
-    </AdminFormModal>
+      <RadioGroup
+        label="Role"
+        name="admin-role"
+        variant="card"
+        value={selectedRole}
+        onChange={setSelectedRole}
+        options={adminTypeList.map((option) => ({
+          value: String(option.value),
+          label: (
+            <span
+              className={`font-medium ${option.value === "user" ? "text-red-700" : ""}`}
+            >
+              {roleMeta(String(option.value)).label}
+            </span>
+          ),
+          description: roleMeta(String(option.value)).description,
+        }))}
+      />
+    </Dialog>
   );
 };
 

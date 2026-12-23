@@ -5,7 +5,7 @@ const VERDICT_STYLES = {
   short: { bar: "bg-amber-500", text: "text-amber-800" },
   good: { bar: "bg-emerald-500", text: "text-emerald-700" },
   long: { bar: "bg-amber-500", text: "text-amber-800" },
-  over: { bar: "bg-red-500", text: "text-red-600" },
+  over: { bar: "bg-red-500", text: "text-red-700" },
 };
 
 /**
@@ -17,10 +17,13 @@ const SeoFieldMeter = ({
   kind,
   value,
   showWordCount,
+  className = "mt-1.5",
 }: {
   kind: SeoFieldKind;
   value?: string;
   showWordCount?: boolean;
+  /** Space above; empty when it is the helper of a field. */
+  className?: string;
 }) => {
   const { rule, count, words, verdict, label, percent } = measureSeoField(
     kind,
@@ -29,8 +32,8 @@ const SeoFieldMeter = ({
   const style = VERDICT_STYLES[verdict];
 
   return (
-    <div className="mt-1.5 flex items-center gap-2" title={rule.hint}>
-      <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-gray-100">
+    <div className={`flex items-center gap-2 ${className}`} title={rule.hint}>
+      <span className="h-1 flex-1 overflow-hidden rounded-full bg-gray-100">
         <span
           className={`block h-full rounded-full transition-[width] duration-150 ${style.bar}`}
           style={{ width: `${percent}%` }}

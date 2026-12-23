@@ -1,25 +1,30 @@
-import Avatar from "@/Components/Navbar/Avatar";
+import { FORM_PAGE_CLASS } from "@/Components/SettingsUI/SettingsUI";
 import {
-  fieldErrorClass,
-  fieldLabelClass,
-  getFieldClass,
-} from "@/Components/ReusableComponents/formFieldStyles";
-import { Button, buttonClass, PageHeader, Skeleton } from "@/Components/ui";
+  Button,
+  FileField,
+  FormFooter,
+  FormGrid,
+  FormSection,
+  PageHeader,
+  Panel,
+  SelectField,
+  Skeleton,
+  TextField,
+} from "@/Components/ui";
 import {
   divisions,
   divisionsWithDistrict,
 } from "@/Components/utils/divisionData";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
-import { BASE_URL_ADMIN } from "@/environment/environment";
+import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
 import { updateUserDetailsApi } from "@/services/userServices";
 import { useMutation } from "@tanstack/react-query";
 import axios from "axios";
 import { useFormik } from "formik";
 import Cookies from "js-cookie";
-import { ReactNode, useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import * as Yup from "yup";
-import { FiUpload } from "react-icons/fi";
 
 const validationSchema = Yup.object().shape({
   name: Yup.string().required("Name is required"),
@@ -31,27 +36,8 @@ const validationSchema = Yup.object().shape({
   deliveryAddress: Yup.string().required("Address is required"),
 });
 
-const ProfileField = ({
-  id,
-  label,
-  error,
-  className = "",
-  children,
-}: {
-  id: string;
-  label: string;
-  error?: string;
-  className?: string;
-  children: ReactNode;
-}) => (
-  <div className={className}>
-    <label htmlFor={id} className={fieldLabelClass}>
-      {label}
-    </label>
-    {children}
-    {error ? <p className={fieldErrorClass}>{error}</p> : null}
-  </div>
-);
+const toOptions = (names: readonly string[]) =>
+  names.map((name) => ({ value: name, label: name }));
 
 const UserProfile = () => {
   const accessToken = Cookies.get("GMK-ADMIN");
@@ -62,7 +48,7 @@ const UserProfile = () => {
   }: ContextDataType = useContext(DataContext);
   const [districts, setDistricts] = useState<string[]>([]);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
-  const [currentFile, setCurrentFile] = useState<any>("");
+  const [currentFile, setCurrentFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
 
   useEffect(() => {
@@ -103,7 +89,7 @@ const UserProfile = () => {
     onSubmit: async (values) => {
       let profilePicture = "";
       if (currentFile) {
-        profilePicture = await handleUploadFilesOnAws();
+        profilePicture = await handleUploadFilesOnAws(currentFile);
       }
       const userData = {
         name: values.name,
@@ -139,27 +125,28 @@ const UserProfile = () => {
     setDistricts(val || []);
   }, [formik?.values.division]);
 
-  const handleUploadFilesOnAws = async () => {
+  const handleUploadFilesOnAws = async (file: File) => {
     setIsUploading(true);
     try {
       const data = {
         folderName: "userImages",
-        filename: currentFile.name,
+        filename: file.name,
         extension: "png",
-        contentType: currentFile.type,
+        contentType: file.type,
       };
       const res = await axios.post(`${BASE_URL_ADMIN}/aws/upload-others`, data);
 
       await fetch(res.data.signed_url, {
         method: "PUT",
         headers: {
-          "Content-Type": currentFile.type,
+          "Content-Type": file.type,
         },
-        body: currentFile,
+        body: file,
       });
       return res.data?.key;
-    } catch (error) {
+    } catch {
       toast.error("Error on file upload");
+    } finally {
       setIsUploading(false);
     }
   };
@@ -180,54 +167,53 @@ const UserProfile = () => {
           key: userDetails.profilePicture,
         });
         toast.success("image deleted successfully");
-        if (accessToken) {
-          toast.promise(
-            updateDetailsMutateAsync(userData),
-            {
-              success: "User details updated Successful",
-              error: "Error updating details",
-              loading: "Updating user details",
-            },
-            {
-              id: "update-user-details",
-            },
-          );
-        }
-      } else {
-        if (accessToken) {
-          toast.promise(
-            updateDetailsMutateAsync(userData),
-            {
-              success: "User details updated Successful",
-              error: "Error updating details",
-              loading: "Updating user details",
-            },
-            {
-              id: "update-user-details",
-            },
-          );
-        }
       }
-    } catch (error) {
+      if (accessToken) {
+        toast.promise(
+          updateDetailsMutateAsync(userData),
+          {
+            success: "User details updated Successful",
+            error: "Error updating details",
+            loading: "Updating user details",
+          },
+          {
+            id: "update-user-details",
+          },
+        );
+      }
+    } catch {
       toast.error("error on image delete");
     }
   };
 
-  const error = (name: keyof typeof formik.values) =>
-    formik.touched[name] ? formik.errors[name] : undefined;
+  const bind = (name: keyof typeof formik.values) => ({
+    ...formik.getFieldProps(name),
+    value: formik.values[name] ?? "",
+    id: name,
+    error: formik.touched[name] && formik.errors[name],
+  });
 
   if (isUserDetailsLoading || !isLoaded)
     return (
-      <div role="status" aria-label="Loading" className="mx-auto max-w-3xl">
+      <div role="status" aria-label="Loading" className={FORM_PAGE_CLASS}>
         <Skeleton className="mb-5 h-7 w-32" />
         <Skeleton className="h-96 w-full" />
       </div>
     );
 
-  const hasPicture = Boolean(userDetails?.profilePicture || currentFile);
+  const picture = userDetails?.profilePicture;
+  const pictureUrl = !picture
+    ? null
+    : picture.includes("http")
+      ? picture
+      : `${AWS_IMAGE_URL}/${picture}`;
 
   return (
-    <form onSubmit={formik.handleSubmit} className="mx-auto w-full max-w-3xl">
+    <form
+      onSubmit={formik.handleSubmit}
+      noValidate
+      className={FORM_PAGE_CLASS}
+    >
       <PageHeader
         title="Profile"
         description={
@@ -235,219 +221,101 @@ const UserProfile = () => {
             {(userDetails?.role ?? "admin").replace("-", " ")} account
           </span>
         }
-        actions={
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={!formik.dirty && !currentFile}
-          >
-            Update
-          </Button>
-        }
       />
 
-      <div className="divide-y divide-line rounded-lg border border-line bg-surface">
-        <section className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
-          {!userDetails?.profilePicture && currentFile ? (
-            <img
-              src={URL?.createObjectURL(currentFile)}
-              alt="New profile picture"
-              className="size-16 shrink-0 rounded-full object-cover"
+      <Panel>
+        <FormSection
+          title="Profile picture"
+          description="Shown to other admins."
+        >
+          <FileField
+            aria-label="Profile picture"
+            className="w-full max-w-40"
+            previewClass="aspect-square"
+            fit="cover"
+            value={currentFile ?? pictureUrl}
+            loading={isUploading}
+            helper={currentFile ? "Press Save changes to keep it." : undefined}
+            onChange={(file) => {
+              // Taking back a new pick shows the saved picture again.
+              if (file || currentFile) setCurrentFile(file);
+              else if (picture) handleDeleteProfilePicture();
+            }}
+          />
+        </FormSection>
+        <FormSection title="Contact details">
+          <FormGrid>
+            <TextField
+              {...bind("name")}
+              label="Full name"
+              required
+              autoComplete="name"
             />
-          ) : (
-            <Avatar
-              name={userDetails?.name}
-              picture={userDetails?.profilePicture}
-              className="size-16 text-lg"
+            <TextField
+              {...bind("email")}
+              label="Email"
+              type="email"
+              autoComplete="email"
             />
-          )}
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-gray-900">
-              Profile picture
-            </h2>
-            <p className="mt-0.5 truncate text-xs text-gray-500">
-              {currentFile
-                ? `${currentFile.name}: press Update to save it`
-                : "Shown to other admins"}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 sm:ml-auto">
-            <label
-              className={buttonClass(
-                "secondary",
-                "sm",
-                "cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600",
-              )}
-            >
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) =>
-                  setCurrentFile(e?.target?.files && e?.target?.files[0])
-                }
-                className="sr-only"
-              />
-              <FiUpload aria-hidden className="size-3.5" />
-              {hasPicture ? "Change" : "Upload"}
-            </label>
-            {hasPicture ? (
-              <Button
-                size="sm"
-                variant="danger-soft"
-                onClick={() => {
-                  if (userDetails?.profilePicture) {
-                    handleDeleteProfilePicture();
-                  } else {
-                    setCurrentFile(null);
-                  }
-                }}
-                disabled={isUploading}
-              >
-                Delete
-              </Button>
-            ) : null}
-          </div>
-        </section>
-
-        <section className="p-4 sm:p-5">
-          <h2 className="mb-4 text-sm font-semibold text-gray-900">
-            Contact details
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <ProfileField id="name" label="Full name" error={error("name")}>
-              <input
-                type="text"
-                id="name"
-                name="name"
-                autoComplete="name"
-                value={formik.values.name}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                className={getFieldClass(Boolean(error("name")), "px-3")}
-              />
-            </ProfileField>
-            <ProfileField id="email" label="Email" error={error("email")}>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                autoComplete="email"
-                value={formik.values.email}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                className={getFieldClass(Boolean(error("email")), "px-3")}
-              />
-            </ProfileField>
-            <ProfileField id="phone" label="Phone" error={error("phone")}>
-              <input
-                type="text"
-                inputMode="tel"
-                id="phone"
-                name="phone"
-                autoComplete="tel"
-                value={formik.values.phone}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                className={getFieldClass(Boolean(error("phone")), "px-3")}
-              />
-            </ProfileField>
-            <ProfileField id="emergencyPhone" label="Emergency phone">
-              <input
-                type="text"
-                inputMode="tel"
-                id="emergencyPhone"
-                name="emergencyPhone"
-                className={getFieldClass(false, "px-3")}
-              />
-            </ProfileField>
-          </div>
-        </section>
-
-        <section className="p-4 sm:p-5">
-          <h2 className="mb-4 text-sm font-semibold text-gray-900">Address</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <ProfileField
-              id="division"
+            <TextField
+              {...bind("phone")}
+              label="Phone"
+              required
+              inputMode="tel"
+              autoComplete="tel"
+            />
+            <TextField
+              id="emergencyPhone"
+              name="emergencyPhone"
+              label="Emergency phone"
+              inputMode="tel"
+            />
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Address">
+          <FormGrid>
+            <SelectField
+              {...bind("division")}
               label="Division"
-              error={error("division")}
-            >
-              <select
-                id="division"
-                name="division"
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                value={formik.values.division}
-                className={getFieldClass(Boolean(error("division")), "px-2.5")}
-              >
-                <option value="">Select division</option>
-                {divisions.map((division) => (
-                  <option value={division} key={division}>
-                    {division}
-                  </option>
-                ))}
-              </select>
-            </ProfileField>
-            <ProfileField
-              id="district"
+              required
+              placeholder="Select division"
+              options={toOptions(divisions)}
+            />
+            <SelectField
+              {...bind("district")}
               label="District"
-              error={error("district")}
-            >
-              <select
-                id="district"
-                name="district"
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                value={formik.values.district}
-                className={getFieldClass(Boolean(error("district")), "px-2.5")}
-              >
-                <option value="">Select district</option>
-                {formik.values.division === "" && (
-                  <option value="" disabled>
-                    Select a division first
-                  </option>
-                )}
-                {districts?.map((district) => (
-                  <option value={district} key={district}>
-                    {district}
-                  </option>
-                ))}
-              </select>
-            </ProfileField>
-            <ProfileField
-              id="deliveryAddress"
+              required
+              placeholder={
+                formik.values.division
+                  ? "Select district"
+                  : "Select a division first"
+              }
+              options={toOptions(districts)}
+            />
+            <TextField
+              {...bind("deliveryAddress")}
               label="Address"
-              error={error("deliveryAddress")}
-              className="sm:col-span-2"
-            >
-              <input
-                type="text"
-                id="deliveryAddress"
-                name="deliveryAddress"
-                autoComplete="street-address"
-                value={formik.values.deliveryAddress}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                className={getFieldClass(
-                  Boolean(error("deliveryAddress")),
-                  "px-3",
-                )}
-              />
-            </ProfileField>
-            <ProfileField id="zipCode" label="ZIP code">
-              <input
-                type="text"
-                id="zipCode"
-                name="zipCode"
-                autoComplete="postal-code"
-                value={formik.values.zipCode}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                className={getFieldClass(false, "px-3")}
-              />
-            </ProfileField>
-          </div>
-        </section>
-      </div>
+              required
+              className="sm:col-span-full"
+              autoComplete="street-address"
+            />
+            <TextField
+              {...bind("zipCode")}
+              label="ZIP code"
+              autoComplete="postal-code"
+            />
+          </FormGrid>
+        </FormSection>
+      </Panel>
+      <FormFooter>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!formik.dirty && !currentFile}
+        >
+          Save changes
+        </Button>
+      </FormFooter>
     </form>
   );
 };

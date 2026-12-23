@@ -1,4 +1,3 @@
-import Avatar from "@/Components/Navbar/Avatar";
 import { SeverityBadge } from "@/Components/NotificationComponents/notificationUi";
 import {
   formatDateTime,
@@ -7,13 +6,16 @@ import {
   TYPE_LABELS,
 } from "@/Components/NotificationComponents/notificationUtils";
 import {
+  Avatar,
   Button,
   buttonClass,
+  DataTable,
+  DescriptionList,
   EmptyState,
   PageHeader,
   Panel,
-  Skeleton,
 } from "@/Components/ui";
+import { RecordPageState } from "@/Components/SettingsUI/SettingsUI";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { AWS_IMAGE_URL } from "@/environment/environment";
 import { ROUTES } from "@/Routes";
@@ -25,6 +27,7 @@ import {
   NOTIFICATIONS_KEY,
 } from "@/services/notificationServices";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
 import { useContext } from "react";
 import toast from "react-hot-toast";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -57,21 +60,17 @@ const ReceiptGroup = ({
   emptyLabel: string;
   selfId?: string;
 }) => (
-  <div className="px-4 py-3 not-first:border-t not-first:border-line">
+  <div className="px-5 py-4 not-first:border-t not-first:border-line">
     <h3 className="text-xs font-medium text-gray-500">
       {title} <span className="tabular-nums">{people.length}</span>
     </h3>
     {people.length ? (
-      <ul className="m-0 mt-2 list-none space-y-2.5">
+      <ul className="m-0 mt-2.5 grid list-none grid-cols-1 gap-3">
         {people.map(({ person, note }) => (
           <li key={person._id} className="m-0 flex items-center gap-2.5">
-            <Avatar
-              name={person.name}
-              picture={person.profilePicture}
-              className="size-7 text-2xs"
-            />
+            <Avatar name={person.name} picture={person.profilePicture} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] leading-4 text-gray-900">
+              <p className="truncate text-ui text-gray-900">
                 {person.name}
                 {selfId && person._id === selfId ? " (you)" : ""}
               </p>
@@ -81,7 +80,7 @@ const ReceiptGroup = ({
         ))}
       </ul>
     ) : (
-      <p className="mt-1 text-sm text-gray-500">{emptyLabel}</p>
+      <p className="mt-1 text-ui text-gray-500">{emptyLabel}</p>
     )}
   </div>
 );
@@ -94,7 +93,7 @@ const NotificationDetailsPage = () => {
   const allowed = NOTIFICATION_ROLES.includes(userDetails?.role ?? "");
 
   const { api, getKey } = getNotificationDetailsApi(id);
-  const { data, isLoading, isError } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, error, refetch } = useQuery(getKey(), api, {
     enabled: allowed && Boolean(id),
     // Opening marks it read on the server: refresh the badge and lists.
     onSuccess: () =>
@@ -128,39 +127,31 @@ const NotificationDetailsPage = () => {
     );
   }
 
-  if (isLoading) {
-    return (
-      <div role="status" aria-label="Loading">
-        <Skeleton className="mb-5 h-7 w-64" />
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <Skeleton className="h-64 w-full" />
-          <Skeleton className="h-64 w-full" />
-        </div>
-      </div>
-    );
-  }
-
   const item = data?.result;
-  if (isError || !item) {
+  const isMissing =
+    (axios.isAxiosError(error) && error.response?.status === 404) ||
+    (!isLoading && !isError && !item);
+  if (!item)
     return (
-      <EmptyState
-        title="Notification not found"
-        message="It may have been removed, or the link is wrong."
-        action={
-          <Link
-            to={ROUTES.NOTIFICATIONS.HOME}
-            className={buttonClass("secondary")}
-          >
-            Back to notifications
-          </Link>
+      <RecordPageState
+        title="Notification"
+        error={
+          isMissing
+            ? "Notification not found. It may have been removed, or the link is wrong."
+            : isError
+              ? "This notification could not be loaded."
+              : undefined
         }
+        onRetry={isMissing ? undefined : () => refetch()}
       />
     );
-  }
 
   const metaEntries = Object.entries(item.meta ?? {}).filter(
     ([key, value]) =>
-      key !== "mainImageUrl" && value !== "" && value !== null && value !== undefined,
+      key !== "mainImageUrl" &&
+      value !== "" &&
+      value !== null &&
+      value !== undefined,
   );
   const image = item.meta?.mainImageUrl
     ? String(item.meta.mainImageUrl).includes("http")
@@ -168,11 +159,38 @@ const NotificationDetailsPage = () => {
       : `${AWS_IMAGE_URL}/${item.meta.mainImageUrl}`
     : "";
 
+  const facts = [
+    { label: "Type", value: TYPE_LABELS[item.type] ?? item.type },
+    {
+      label: "When",
+      value: (
+        <span title={timeAgo(item.createdAt)}>
+          {formatDateTime(item.createdAt)}
+        </span>
+      ),
+    },
+    {
+      label: "By",
+      value: `${item.actor?.name ?? item.actorName ?? "Unknown"}${
+        item.actorRole ? `, ${item.actorRole}` : ""
+      }`,
+    },
+    {
+      label: item.entityType === "order" ? "Order" : "Product",
+      value: `${item.entityLabel}${
+        item.entityType === "product" && item.entityId
+          ? ` (${item.entityId})`
+          : ""
+      }`,
+      hidden: !item.entityLabel,
+    },
+  ];
+
   return (
     <div>
       <PageHeader
-        back={{ to: ROUTES.NOTIFICATIONS.HOME, label: "Notifications" }}
         title={item.title}
+        status={<SeverityBadge severity={item.severity} />}
         description={item.message}
         actions={
           <>
@@ -200,69 +218,42 @@ const NotificationDetailsPage = () => {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-500">
-        <SeverityBadge severity={item.severity} />
-        <span>{TYPE_LABELS[item.type] ?? item.type}</span>
-        <span>
-          {formatDateTime(item.createdAt)} ({timeAgo(item.createdAt)})
-        </span>
-        <span>
-          By {item.actor?.name ?? item.actorName ?? "Unknown"}
-          {item.actorRole ? `, ${item.actorRole}` : ""}
-        </span>
-        {item.entityLabel && (
-          <span>
-            {item.entityType === "order" ? "Order" : "Product"}{" "}
-            <span className="font-medium text-gray-700">{item.entityLabel}</span>
-            {item.entityType === "product" && item.entityId
-              ? ` (${item.entityId})`
-              : ""}
-          </span>
-        )}
-      </div>
-
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         {/* changes + context */}
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-5">
           <Panel title="What changed" flush>
             {item.changes?.length ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[480px] table-fixed text-left text-sm">
-                  <thead className="text-xs text-gray-500">
-                    <tr className="border-b border-line bg-gray-50">
-                      <th scope="col" className="w-1/4 px-4 py-2 font-medium">
-                        Field
-                      </th>
-                      <th scope="col" className="px-4 py-2 font-medium">
-                        Before
-                      </th>
-                      <th scope="col" className="px-4 py-2 font-medium">
-                        After
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {item.changes.map((change, index) => (
-                      <tr key={`${change.field}-${index}`} className="align-top">
-                        <th
-                          scope="row"
-                          className="px-4 py-2.5 font-medium text-gray-900"
-                        >
-                          {change.label}
-                        </th>
-                        <td className="px-4 py-2.5 break-words text-gray-500">
-                          {change.from || "–"}
-                        </td>
-                        <td className="px-4 py-2.5 font-medium break-words text-gray-900">
-                          {change.to || "–"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                bare
+                label="Changed fields"
+                rows={item.changes}
+                rowKey={(change, index) => `${change.field}-${index}`}
+                minWidth={340}
+                columns={[
+                  {
+                    key: "field",
+                    header: "Field",
+                    width: "28%",
+                    className: "align-top font-medium text-gray-900",
+                    cell: (change) => change.label,
+                  },
+                  {
+                    key: "from",
+                    header: "Before",
+                    className: "max-w-80 align-top break-words text-gray-500",
+                    cell: (change) => change.from,
+                  },
+                  {
+                    key: "to",
+                    header: "After",
+                    className:
+                      "max-w-80 align-top font-medium break-words text-gray-900",
+                    cell: (change) => change.to,
+                  },
+                ]}
+              />
             ) : (
-              <p className="px-4 py-5 text-sm text-gray-500">
+              <p className="px-5 py-5 text-sm text-gray-500">
                 {item.type === "product_deleted"
                   ? "The product was deleted. Its last details are listed below."
                   : "No field-level changes were recorded."}
@@ -273,7 +264,9 @@ const NotificationDetailsPage = () => {
           {(metaEntries.length > 0 || image) && (
             <Panel
               title={
-                item.entityType === "order" ? "Order snapshot" : "Product snapshot"
+                item.entityType === "order"
+                  ? "Order snapshot"
+                  : "Product snapshot"
               }
             >
               <div className="flex items-start gap-5">
@@ -284,43 +277,44 @@ const NotificationDetailsPage = () => {
                     className="size-20 shrink-0 rounded-md border border-line object-cover"
                   />
                 )}
-                <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                  {metaEntries.map(([key, value]) => (
-                    <div key={key} className="min-w-0">
-                      <dt className="text-xs text-gray-500">
-                        {META_LABELS[key] ?? key}
-                      </dt>
-                      <dd className="mt-0.5 break-words text-gray-900">
-                        {String(value)}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
+                <DescriptionList
+                  cols={2}
+                  className="min-w-0 flex-1"
+                  items={metaEntries.map(([key, value]) => ({
+                    key,
+                    label: META_LABELS[key] ?? key,
+                    value: String(value),
+                  }))}
+                />
               </div>
             </Panel>
           )}
         </div>
 
-        {/* read receipts */}
-        <Panel title="Read receipts" flush>
-          <ReceiptGroup
-            title="Read by"
-            emptyLabel="Nobody yet."
-            people={item.readBy.map((entry) => ({
-              person: entry.user,
-              note: `${entry.user.role ?? ""} · ${formatDateTime(entry.readAt)}`,
-            }))}
-            selfId={userDetails?._id}
-          />
-          <ReceiptGroup
-            title="Not read yet"
-            emptyLabel="Every admin has read this."
-            people={item.notReadBy.map((person) => ({
-              person,
-              note: person.role ?? "",
-            }))}
-          />
-        </Panel>
+        <div className="min-w-0 space-y-5">
+          <Panel title="Details">
+            <DescriptionList layout="inline" items={facts} />
+          </Panel>
+          <Panel title="Read receipts" flush>
+            <ReceiptGroup
+              title="Read by"
+              emptyLabel="Nobody yet."
+              people={item.readBy.map((entry) => ({
+                person: entry.user,
+                note: `${entry.user.role ?? ""} · ${formatDateTime(entry.readAt)}`,
+              }))}
+              selfId={userDetails?._id}
+            />
+            <ReceiptGroup
+              title="Not read yet"
+              emptyLabel="Every admin has read this."
+              people={item.notReadBy.map((person) => ({
+                person,
+                note: person.role ?? "",
+              }))}
+            />
+          </Panel>
+        </div>
       </div>
     </div>
   );

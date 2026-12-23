@@ -1,18 +1,18 @@
 import {
-  adminListPageClass,
-  adminTableWrapClass,
-} from "@/Components/ReusableComponents/AdminTable/AdminTable";
-import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
-import {
   Button,
+  Combobox,
   EmptyState,
   ErrorState,
+  FilterBar,
+  formatTaka,
+  NumberField,
   PageHeader,
   Segmented,
+  TableFrame,
+  TableScroll,
   TableSkeleton,
-  Toolbar,
+  Thumb,
 } from "@/Components/ui";
-import { AWS_IMAGE_URL } from "@/environment/environment";
 import {
   SingleBrand,
   SingleCategory,
@@ -32,6 +32,8 @@ import { RxDragHandleDots2 } from "react-icons/rx";
 
 import {
   DndContext,
+  DragEndEvent,
+  KeyboardSensor,
   PointerSensor,
   closestCenter,
   useSensor,
@@ -40,6 +42,7 @@ import {
 import {
   SortableContext,
   arrayMove,
+  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
@@ -91,54 +94,37 @@ const SortableProductRow = ({
     <li
       ref={setNodeRef}
       style={style}
-      className="mb-0 flex items-center gap-3 border-b border-line bg-surface px-3 py-2 last:border-b-0"
+      className="relative m-0 flex items-center gap-3 border-b border-line bg-surface px-3 py-2 last:border-b-0"
     >
       {/* Drag handle */}
       <div
         {...listeners}
         {...attributes}
         aria-label={`Drag ${product.name}`}
-        className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-gray-400 select-none hover:bg-gray-100 hover:text-gray-700 active:cursor-grabbing"
+        className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-gray-500 select-none hover:bg-gray-100 hover:text-gray-700 active:cursor-grabbing"
         title="Drag to reorder"
       >
         <RxDragHandleDots2 aria-hidden className="size-4.5" />
       </div>
 
       {/* Position: type a number and press Enter to move */}
-      <div className="w-14 shrink-0">
-        <input
-          type="number"
-          min={1}
-          max={total}
-          value={positionValue}
-          onChange={(e) => setPositionValue(e.target.value)}
-          onBlur={commitPosition}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          }}
-          aria-label={`Position of ${product.name}`}
-          title="Type a position and press Enter to move"
-          className={getFieldClass(
-            false,
-            "text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-          )}
-        />
-      </div>
+      <NumberField
+        className="w-14 shrink-0"
+        inputClassName="text-center"
+        inputMode="numeric"
+        min={1}
+        max={total}
+        value={positionValue}
+        onChange={(event) => setPositionValue(event.target.value)}
+        onBlur={commitPosition}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+        }}
+        aria-label={`Position of ${product.name}`}
+        title="Type a position and press Enter to move"
+      />
 
-      <div className="size-10 shrink-0 overflow-hidden rounded-md border border-line bg-gray-50">
-        {product.mainImageUrl ? (
-          <img
-            src={`${AWS_IMAGE_URL}/${product.mainImageUrl}`}
-            alt=""
-            className="size-full object-cover"
-            loading="lazy"
-          />
-        ) : (
-          <div className="flex size-full items-center justify-center text-gray-400">
-            <FiImage aria-hidden />
-          </div>
-        )}
-      </div>
+      <Thumb src={product.mainImageUrl} className="size-10" />
 
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-gray-900">
@@ -152,7 +138,7 @@ const SortableProductRow = ({
       </div>
 
       <p className="shrink-0 text-sm text-gray-900 tabular-nums">
-        ৳{product.price}
+        {formatTaka(product.price, 2)}
       </p>
     </li>
   );
@@ -205,9 +191,10 @@ const ProductSortingPage = () => {
     brand: sortType === "brand" ? selectedSlug : "",
     productCategory: sortType === "category" ? selectedSlug : "",
     sortBy: serialField,
+    stock: "",
     size: MAX_PRODUCTS,
     page: 1,
-  } as any);
+  });
 
   const { data: products, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
@@ -233,11 +220,11 @@ const ProductSortingPage = () => {
 
   const reorderMutation = useMutation(bulkUpdateSerialApi, {
     onSuccess: () => {
-      toast.success("Product order updated successfully");
+      toast.success("Product order saved");
       setHasChanged(false);
       refetch();
     },
-    onError: () => toast.error("Failed to update product order"),
+    onError: () => toast.error("The product order could not be saved"),
   });
 
   const handleSaveOrder = () => {
@@ -254,9 +241,14 @@ const ProductSortingPage = () => {
 
   /* -------------------- DRAG & DROP -------------------- */
 
-  const sensors = useSensors(useSensor(PointerSensor));
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
 
-  const handleDragEnd = (event: any) => {
+  const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
 
@@ -288,7 +280,7 @@ const ProductSortingPage = () => {
   const typeLabel = sortType === "brand" ? "brand" : "category";
 
   return (
-    <div className={`${adminListPageClass} max-lg:h-auto`}>
+    <div className="flex h-full min-h-0 flex-col max-sm:h-auto">
       <PageHeader
         title="Product sorting"
         description="Drag products, or type a position and press Enter, to set the order they appear in."
@@ -305,13 +297,13 @@ const ProductSortingPage = () => {
               disabled={!hasChanged}
               loading={reorderMutation.isLoading}
             >
-              {reorderMutation.isLoading ? "Saving..." : "Save order"}
+              Save order
             </Button>
           </>
         }
       />
 
-      <Toolbar>
+      <FilterBar>
         <Segmented
           label="Sort by"
           value={sortType}
@@ -321,34 +313,30 @@ const ProductSortingPage = () => {
           ]}
           onChange={handleTypeChange}
         />
-        <div className="w-full sm:w-64">
-          <select
-            aria-label={`Select ${typeLabel}`}
-            value={selectedSlug}
-            onChange={(e) => setSelectedSlug(e.target.value)}
-            className={getFieldClass(false, "cursor-pointer px-2.5")}
-          >
-            <option value="">Select {typeLabel}</option>
-            {options.map((option: { label: string; value: string }) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Combobox
+          filter
+          size="sm"
+          aria-label={`Choose a ${typeLabel}`}
+          placeholder={`Choose a ${typeLabel}`}
+          value={selectedSlug}
+          options={options}
+          onChange={setSelectedSlug}
+          className="w-full sm:w-64"
+        />
         {selectedSlug && !isLoading ? (
           <p className="text-xs text-gray-500">
             {sortedProducts.length} products in {selectedLabel} (max{" "}
             {MAX_PRODUCTS})
           </p>
         ) : null}
-      </Toolbar>
+      </FilterBar>
 
-      <div className={adminTableWrapClass}>
+      <TableFrame fill>
+        <TableScroll fill>
         {!selectedSlug ? (
           <EmptyState
             icon={<FiMove />}
-            title={`Select a ${typeLabel}`}
+            title={`Choose a ${typeLabel}`}
             message="Its products load here in their current order."
           />
         ) : isLoading ? (
@@ -388,7 +376,8 @@ const ProductSortingPage = () => {
             message={`This ${typeLabel} has no products to sort.`}
           />
         )}
-      </div>
+        </TableScroll>
+      </TableFrame>
     </div>
   );
 };

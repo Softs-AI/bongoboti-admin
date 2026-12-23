@@ -31,16 +31,15 @@ const AboutUs = () => {
     }
   };
   return (
-    <div>
-      <CommonContentUpdateComponent
-        label="About Us"
-        handleUpdate={handleUpdate}
-        previousValue={data?.result?.content ?? ""}
-        isLoading={isLoading || isUploading}
-        isError={isError}
-        onRetry={refetch}
-      />
-    </div>
+    <CommonContentUpdateComponent
+      label="About us"
+      handleUpdate={handleUpdate}
+      previousValue={data?.result?.content ?? ""}
+      isLoading={isLoading}
+      isSaving={isUploading}
+      isError={isError}
+      onRetry={refetch}
+    />
   );
 };
 

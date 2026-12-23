@@ -1,14 +1,20 @@
 import { ROUTES } from "@/Routes";
 import { AdminSingleUserDetails } from "@/Types/adminUserTypes";
 import {
-  Badge,
-  Button,
+  Avatar,
+  CellFigure,
+  Column,
+  DataTable,
   EmptyState,
-  ErrorState,
+  FilterBar,
+  FilterSelect,
+  formatNumber,
+  formatTaka,
+  IconButton,
   PageHeader,
+  SearchField,
   StatStrip,
-  TableSkeleton,
-  Toolbar,
+  formatDay,
 } from "@/Components/ui";
 import {
   adminSuspendUserApi,
@@ -22,28 +28,12 @@ import toast from "react-hot-toast";
 import {
   FiCheckCircle,
   FiCopy,
-  FiEye,
   FiHash,
   FiPhone,
   FiSlash,
   FiUser,
 } from "react-icons/fi";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import {
-  AdminListFooter,
-  AdminTable,
-  AdminTableWrap,
-  adminListPageClass,
-  adminRowClass,
-  adminTd,
-  adminTdRight,
-  adminTh,
-  adminThRight,
-} from "../ReusableComponents/AdminTable/AdminTable";
-import {
-  SearchField,
-  SelectField,
-} from "../ReusableComponents/FilterControls/FilterControls";
 import RowActionMenu from "../ReusableComponents/RowActionMenu/RowActionMenu";
 import { parseIp } from "../UserDetails/CustomerProfile/customerProfileUtils";
 import { confirmationModal } from "../utils/commonModal";
@@ -69,17 +59,7 @@ const SORTS = [
   { value: "mostCancelled", label: "Most cancellations" },
 ];
 
-const taka = (value?: number) =>
-  `৳${Number(value ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
-
-const formatDate = (value?: Date | string) =>
-  value
-    ? new Date(value).toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
-    : "";
+const formatDate = (value?: Date | string) => (value ? formatDay(value) : "");
 
 /** Delivered share of the orders that reached an outcome. */
 const successRate = (user: AdminSingleUserDetails) => {
@@ -92,6 +72,10 @@ const successRate = (user: AdminSingleUserDetails) => {
 };
 
 /** Non-zero order outcomes in words, e.g. "2 delivered, 1 cancelled". */
+/** "–" until the figure is known, so a failed request never reads as zero. */
+const figure = (value?: number) =>
+  value === undefined ? "–" : formatNumber(value);
+
 const orderOutcomes = (user: AdminSingleUserDetails) =>
   [
     [user.totalCompletedOrderCount, "delivered"],
@@ -100,7 +84,7 @@ const orderOutcomes = (user: AdminSingleUserDetails) =>
     [user.totalReturnedOrderCount, "returned"],
   ]
     .filter(([count]) => Number(count))
-    .map(([count, label]) => `${count} ${label}`)
+    .map(([count, label]) => `${formatNumber(count)} ${label}`)
     .join(", ");
 
 const UsersOverview = () => {
@@ -132,6 +116,7 @@ const UsersOverview = () => {
     data: users,
     isLoading,
     isError,
+    isPreviousData,
     refetch,
   } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
@@ -216,28 +201,249 @@ const UsersOverview = () => {
   const totalCount = users?.totalCount ?? 0;
   const minRedeemPoints = stats?.minRedeemPoints ?? 100;
 
+  const columns: Column<AdminSingleUserDetails>[] = [
+    {
+      key: "customer",
+      header: "Customer",
+      sticky: "left",
+      cell: (user) => (
+        <div className="flex items-center gap-2.5">
+          <Avatar name={user.name} picture={user.profilePicture} />
+          <div className="max-w-45 min-w-0">
+            <Link
+              to={ROUTES.USERS.VIEW(user._id)}
+              title={user.name}
+              className="block truncate rounded-sm font-medium text-gray-900 underline-offset-2 hover:text-brand-600 hover:underline"
+            >
+              {user.name || "Unnamed"}
+            </Link>
+            {/* One line either way, so a blocked customer keeps the row height. */}
+            {user.isSuspended || user.isIpSuspended ? (
+              <p
+                className="text-xs font-medium whitespace-nowrap text-red-700"
+                title={`Joined ${formatDate(user.createdAt)}`}
+              >
+                {user.isSuspended && user.isIpSuspended
+                  ? "Mobile and IP blocked"
+                  : user.isSuspended
+                    ? "Mobile blocked"
+                    : "IP blocked"}
+              </p>
+            ) : (
+              <p className="text-xs whitespace-nowrap text-gray-500">
+                Joined {formatDate(user.createdAt)}
+              </p>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "contact",
+      header: "Contact",
+      cell: (user) =>
+        user.mobileNumber || user.email ? (
+          <>
+            {user.mobileNumber ? (
+              <span className="flex items-center gap-0.5 text-gray-900 tabular-nums">
+                {user.mobileNumber}
+                <IconButton
+                  label="Copy phone"
+                  className="-my-1.5"
+                  onClick={() => copy(user.mobileNumber, "Phone")}
+                >
+                  <FiCopy aria-hidden className="size-3" />
+                </IconButton>
+              </span>
+            ) : null}
+            {user.email ? (
+              <p
+                title={user.email}
+                className="max-w-36 truncate text-xs text-gray-500"
+              >
+                {user.email}
+              </p>
+            ) : null}
+          </>
+        ) : null,
+    },
+    {
+      key: "address",
+      header: "Address",
+      cell: (user) => {
+        const ip = parseIp(user.userIpAddress);
+        const address = [user.district, user.deliveryAddress]
+          .filter(Boolean)
+          .join(", ");
+        return (
+          <>
+            <p className="max-w-36 truncate" title={address}>
+              {address || <span className="text-gray-500">No address</span>}
+            </p>
+            {ip ? (
+              <p className="max-w-36 truncate text-xs text-gray-500">IP {ip}</p>
+            ) : null}
+          </>
+        );
+      },
+    },
+    {
+      key: "referral",
+      header: "Referral",
+      cell: (user) =>
+        user.referralCode || user.referredBy ? (
+          <>
+            {user.referralCode}
+            {user.referredBy ? (
+              <Link
+                to={ROUTES.USERS.VIEW(user.referredBy._id)}
+                className="block max-w-28 truncate text-xs text-gray-500 hover:text-brand-600 hover:underline"
+                title={`Used code ${user.referralCodeUsed}`}
+              >
+                Referred by {user.referredBy.name}
+              </Link>
+            ) : null}
+          </>
+        ) : null,
+    },
+    {
+      key: "points",
+      header: "Points",
+      align: "right",
+      cell: (user) => {
+        const points = Number(user.walletPoints ?? 0);
+        return (
+          <CellFigure
+            value={formatNumber(points)}
+            meta={
+              points >= minRedeemPoints ? (
+                <span className="text-emerald-700">Can redeem</span>
+              ) : undefined
+            }
+          />
+        );
+      },
+    },
+    {
+      key: "orders",
+      header: "Orders",
+      align: "right",
+      cell: (user) => (
+        <CellFigure
+          value={
+            <>
+              {formatNumber(user.totalOrderCount)}
+              {Number(user.totalOrderCount) ? (
+                <span className="text-gray-500">
+                  {" "}
+                  ({formatTaka(user.totalOrderAmount)})
+                </span>
+              ) : null}
+            </>
+          }
+          meta={
+            <span
+              className="block max-w-32 truncate"
+              title={orderOutcomes(user)}
+            >
+              {orderOutcomes(user)}
+            </span>
+          }
+        />
+      ),
+    },
+    {
+      key: "spent",
+      header: "Spent",
+      align: "right",
+      cell: (user) => {
+        const rate = successRate(user);
+        return (
+          <CellFigure
+            strong
+            value={formatTaka(user.totalCompletedOrderAmount)}
+            meta={
+              rate === null ? undefined : (
+                <span
+                  className={
+                    rate >= 70
+                      ? "text-emerald-700"
+                      : rate >= 40
+                        ? "text-amber-800"
+                        : "text-red-700"
+                  }
+                >
+                  {rate}% success
+                </span>
+              )
+            }
+          />
+        );
+      },
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      sticky: "right",
+      width: 56,
+      cell: (user) => (
+        <RowActionMenu
+          label={`Actions for ${user.name || "customer"}`}
+          groups={[
+            [
+              {
+                key: "referral",
+                label: "Copy referral code",
+                icon: <FiCopy />,
+                hidden: !user.referralCode,
+                onClick: () => copy(user.referralCode ?? "", "Referral code"),
+              },
+            ],
+            [
+              {
+                key: "mobile",
+                label: user.isSuspended ? "Unblock mobile" : "Block mobile",
+                icon: user.isSuspended ? <FiCheckCircle /> : <FiSlash />,
+                danger: !user.isSuspended,
+                onClick: () => handleSuspendUser(user._id, !user.isSuspended),
+              },
+              {
+                key: "ip",
+                label: user.isIpSuspended ? "Unblock IP" : "Block IP",
+                icon: user.isIpSuspended ? <FiCheckCircle /> : <FiSlash />,
+                danger: !user.isIpSuspended,
+                onClick: () => handleSuspendIP(user._id, !user.isIpSuspended),
+              },
+            ],
+          ]}
+        />
+      ),
+    },
+  ];
+
   return (
-    <div className={`${adminListPageClass} max-md:h-auto`}>
-      <PageHeader title="Customers" count={totalCount.toLocaleString()} />
+    <div className="flex h-full min-h-0 flex-col">
+      <PageHeader title="Customers" count={users?.totalCount} />
 
       <StatStrip
-        className="mb-4"
+        className="mb-3"
         items={[
           {
             key: "total",
             label: "All customers",
-            value: (stats?.totalCustomers ?? 0).toLocaleString(),
-            hint: `${stats?.suspendedCustomers ?? 0} suspended`,
+            value: figure(stats?.totalCustomers),
+            hint: stats && `${formatNumber(stats.suspendedCustomers)} suspended`,
           },
           {
             key: "new",
             label: "New this month",
-            value: (stats?.newThisMonth ?? 0).toLocaleString(),
+            value: figure(stats?.newThisMonth),
           },
           {
             key: "ordering",
             label: "Placed an order",
-            value: (stats?.orderingCustomers ?? 0).toLocaleString(),
+            value: figure(stats?.orderingCustomers),
             hint: stats?.totalCustomers
               ? `${Math.round(
                   (stats.orderingCustomers / stats.totalCustomers) * 100,
@@ -247,77 +453,83 @@ const UsersOverview = () => {
           {
             key: "repeat",
             label: "Repeat buyers",
-            value: (stats?.repeatCustomers ?? 0).toLocaleString(),
+            value: figure(stats?.repeatCustomers),
             hint: "2+ delivered orders",
           },
           {
             key: "referred",
             label: "Joined by referral",
-            value: (stats?.referredCustomers ?? 0).toLocaleString(),
+            value: figure(stats?.referredCustomers),
           },
           {
             key: "points",
             label: "Points outstanding",
-            value: (stats?.pointsOutstanding ?? 0).toLocaleString(),
-            hint: `${stats?.customersCanRedeem ?? 0} can redeem (${minRedeemPoints}+)`,
+            value: figure(stats?.pointsOutstanding),
+            hint:
+              stats &&
+              `${formatNumber(stats.customersCanRedeem)} can redeem (${minRedeemPoints}+)`,
           },
         ]}
       />
 
-      <Toolbar>
+      <FilterBar
+        onClear={hasFilters ? () => navigate(ROUTES.USERS.HOME) : undefined}
+      >
         <SearchField
-          icon={FiPhone}
+          icon={<FiPhone />}
+          inputMode="tel"
           placeholder="Phone number"
           value={phoneNumber}
           onSubmit={(value) => goTo({ phoneNumber: value })}
           className="w-full sm:w-44"
         />
         <SearchField
-          icon={FiUser}
+          icon={<FiUser />}
           placeholder="Customer name"
           value={name}
           onSubmit={(value) => goTo({ name: value })}
           className="w-full sm:w-44"
         />
         <SearchField
-          icon={FiHash}
+          icon={<FiHash />}
           placeholder="Referral code"
           value={referralCode}
           onSubmit={(value) => goTo({ referralCode: value })}
           className="w-full sm:w-44"
         />
-        <SelectField
+        <FilterSelect
           value={segment === "all" ? "" : segment}
           allLabel="All customers"
           options={SEGMENTS}
           onChange={(value) => goTo({ segment: value || "all" })}
         />
-        <SelectField
+        <FilterSelect
           value={sort === "newest" ? "" : sort}
           allLabel="Newest first"
           options={SORTS}
           onChange={(value) => goTo({ sort: value || "newest" })}
         />
-        {hasFilters ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate(ROUTES.USERS.HOME)}
-          >
-            Clear filters
-          </Button>
-        ) : null}
-      </Toolbar>
+      </FilterBar>
 
-      <AdminTableWrap>
-        {isLoading ? (
-          <TableSkeleton rows={10} />
-        ) : isError ? (
-          <ErrorState
-            message="Customers could not be loaded."
-            onRetry={() => refetch()}
-          />
-        ) : !users?.results?.length ? (
+      <DataTable
+        fill
+        label="Customers"
+        rows={users?.results ?? []}
+        rowKey={(user) => user._id}
+        columns={columns}
+        loading={isLoading}
+        fetching={isPreviousData}
+        error={isError ? "Customers could not be loaded." : undefined}
+        onRetry={() => refetch()}
+        minWidth={1040}
+        pagination={{
+          page,
+          pageSize: PAGE_SIZE,
+          total: totalCount,
+          totalPages: Number(users?.totalPage) || 1,
+          onPageChange: (nextPage) => goTo({ page: nextPage }),
+        }}
+        empty={
           <EmptyState
             title={hasFilters ? "No matching customers" : "No customers yet"}
             message={
@@ -326,282 +538,10 @@ const UsersOverview = () => {
                 : "People who sign up on the store will be listed here."
             }
           />
-        ) : (
-          <AdminTable minWidth="min-w-[1040px]">
-            <thead>
-              <tr>
-                <th className={`${adminTh} w-10`}>#</th>
-                <th className={adminTh}>Customer</th>
-                <th className={adminTh}>Contact</th>
-                <th className={adminTh}>Address</th>
-                <th className={adminTh}>Referral</th>
-                <th className={adminThRight}>Points</th>
-                <th className={adminThRight}>Orders</th>
-                <th className={adminThRight}>Spent</th>
-                <th className={adminThRight}>Success</th>
-                <th className={adminTh}>Status</th>
-                <th className={`${adminTh} w-12`}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.results.map((user: AdminSingleUserDetails, index) => {
-                const ip = parseIp(user.userIpAddress);
-                const rate = successRate(user);
-                const points = Number(user.walletPoints ?? 0);
-                const outcomes = orderOutcomes(user);
-                const address = [user.district, user.deliveryAddress]
-                  .filter(Boolean)
-                  .join(", ");
-
-                return (
-                  <tr key={user._id} className={adminRowClass()}>
-                    <td className={`${adminTd} text-xs text-gray-500`}>
-                      {(page - 1) * PAGE_SIZE + index + 1}
-                    </td>
-
-                    <td className={adminTd}>
-                      <Link
-                        to={ROUTES.USERS.VIEW(user._id)}
-                        className="group flex items-center gap-2.5"
-                      >
-                        {user.profilePicture ? (
-                          <img
-                            src={user.profilePicture}
-                            alt=""
-                            className="size-8 shrink-0 rounded-full object-cover"
-                          />
-                        ) : (
-                          <span
-                            aria-hidden
-                            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-medium text-gray-600 uppercase"
-                          >
-                            {user.name?.trim()?.[0] ?? <FiUser />}
-                          </span>
-                        )}
-                        <span className="min-w-0">
-                          <span
-                            title={user.name}
-                            className="block max-w-[180px] truncate font-medium text-gray-900 group-hover:text-brand-600 group-hover:underline"
-                          >
-                            {user.name || "Unnamed"}
-                          </span>
-                          <span className="block text-xs text-gray-500">
-                            Joined {formatDate(user.createdAt)}
-                          </span>
-                        </span>
-                      </Link>
-                    </td>
-
-                    <td className={adminTd}>
-                      {user.mobileNumber ? (
-                        <CopyValue
-                          value={user.mobileNumber}
-                          label="phone"
-                          onCopy={() => copy(user.mobileNumber, "Phone")}
-                        />
-                      ) : (
-                        "–"
-                      )}
-                      {user.email ? (
-                        <p
-                          title={user.email}
-                          className="max-w-[200px] truncate text-xs text-gray-500"
-                        >
-                          {user.email}
-                        </p>
-                      ) : null}
-                    </td>
-
-                    <td className={adminTd}>
-                      <p className="max-w-[220px] truncate" title={address}>
-                        {address || (
-                          <span className="text-gray-500">No address</span>
-                        )}
-                      </p>
-                      {ip ? (
-                        <p className="max-w-[220px] truncate text-xs text-gray-500">
-                          IP {ip}
-                        </p>
-                      ) : null}
-                    </td>
-
-                    <td className={adminTd}>
-                      {user.referralCode ? (
-                        <CopyValue
-                          value={user.referralCode}
-                          label="referral code"
-                          onCopy={() =>
-                            copy(user.referralCode ?? "", "Referral code")
-                          }
-                        />
-                      ) : (
-                        <span className="text-gray-500">–</span>
-                      )}
-                      {user.referredBy ? (
-                        <Link
-                          to={ROUTES.USERS.VIEW(user.referredBy._id)}
-                          className="block max-w-[160px] truncate text-xs text-gray-500 hover:text-brand-600 hover:underline"
-                          title={`Used code ${user.referralCodeUsed}`}
-                        >
-                          Referred by {user.referredBy.name}
-                        </Link>
-                      ) : null}
-                    </td>
-
-                    <td className={adminTdRight}>
-                      <span className={points ? "text-gray-900" : "text-gray-500"}>
-                        {points.toLocaleString()}
-                      </span>
-                      {points >= minRedeemPoints ? (
-                        <p className="text-xs text-emerald-700">Can redeem</p>
-                      ) : null}
-                    </td>
-
-                    <td className={adminTdRight}>
-                      <p className="text-gray-900">
-                        {user.totalOrderCount ?? 0}
-                        {Number(user.totalOrderCount) ? (
-                          <span className="text-gray-500">
-                            {" "}
-                            ({taka(user.totalOrderAmount)})
-                          </span>
-                        ) : null}
-                      </p>
-                      {outcomes ? (
-                        <p className="text-xs text-gray-500">{outcomes}</p>
-                      ) : null}
-                    </td>
-
-                    <td className={adminTdRight}>
-                      <p className="font-medium text-gray-900">
-                        {taka(user.totalCompletedOrderAmount)}
-                      </p>
-                      {Number(user.totalCompletedOrderCount) > 1 ? (
-                        <p className="text-xs text-gray-500">Repeat buyer</p>
-                      ) : null}
-                    </td>
-
-                    <td className={adminTdRight}>
-                      {rate === null ? (
-                        <span className="text-gray-500">–</span>
-                      ) : (
-                        <span
-                          className={
-                            rate >= 70
-                              ? "text-emerald-700"
-                              : rate >= 40
-                                ? "text-amber-800"
-                                : "text-red-700"
-                          }
-                        >
-                          {rate}%
-                        </span>
-                      )}
-                    </td>
-
-                    <td className={adminTd}>
-                      {user.isSuspended || user.isIpSuspended ? (
-                        <div className="flex flex-col items-start gap-1">
-                          {user.isSuspended ? (
-                            <Badge tone="danger">Mobile blocked</Badge>
-                          ) : null}
-                          {user.isIpSuspended ? (
-                            <Badge tone="danger">IP blocked</Badge>
-                          ) : null}
-                        </div>
-                      ) : (
-                        <span className="text-gray-500">Active</span>
-                      )}
-                    </td>
-
-                    <td className={adminTdRight}>
-                      <RowActionMenu
-                        label={`Actions for ${user.name || "customer"}`}
-                        groups={[
-                          [
-                            {
-                              key: "view",
-                              label: "See details",
-                              icon: <FiEye />,
-                              to: ROUTES.USERS.VIEW(user._id),
-                            },
-                          ],
-                          [
-                            {
-                              key: "mobile",
-                              label: user.isSuspended
-                                ? "Unblock mobile"
-                                : "Block mobile",
-                              icon: user.isSuspended ? (
-                                <FiCheckCircle />
-                              ) : (
-                                <FiSlash />
-                              ),
-                              danger: !user.isSuspended,
-                              onClick: () =>
-                                handleSuspendUser(user._id, !user.isSuspended),
-                            },
-                            {
-                              key: "ip",
-                              label: user.isIpSuspended
-                                ? "Unblock IP"
-                                : "Block IP",
-                              icon: user.isIpSuspended ? (
-                                <FiCheckCircle />
-                              ) : (
-                                <FiSlash />
-                              ),
-                              danger: !user.isIpSuspended,
-                              onClick: () =>
-                                handleSuspendIP(user._id, !user.isIpSuspended),
-                            },
-                          ],
-                        ]}
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </AdminTable>
-        )}
-      </AdminTableWrap>
-
-      <AdminListFooter
-        totalCount={totalCount}
-        page={page}
-        pageSize={PAGE_SIZE}
-        totalPages={Number(users?.totalPage) || 1}
-        onPageChange={(nextPage) => goTo({ page: nextPage })}
-        emptyLabel="No customers"
+        }
       />
     </div>
   );
 };
-
-const CopyValue = ({
-  value,
-  label,
-  onCopy,
-}: {
-  value: string;
-  label: string;
-  onCopy: () => void;
-}) => (
-  <button
-    type="button"
-    onClick={onCopy}
-    title={`Copy ${label}`}
-    className="group inline-flex items-center gap-1.5 text-gray-900 tabular-nums hover:text-brand-600"
-  >
-    {value}
-    <FiCopy
-      aria-hidden
-      className="size-3 text-gray-400 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-    />
-  </button>
-);
 
 export default UsersOverview;

@@ -1,21 +1,21 @@
-import { BASE_URL_ADMIN } from "@/environment/environment";
-import axios from "axios";
-import { ReactNode, useEffect, useState } from "react";
-import toast from "react-hot-toast";
-import AdminFormModal, {
-  FormActions,
-  FormField,
+import {
+  FormDialog,
+  FormGrid,
   FormSection,
-} from "./AdminFormModal";
+  TextAreaField,
+  TextField,
+} from "@/Components/ui";
+import { BASE_URL_ADMIN } from "@/environment/environment";
+import { SingleBrand } from "@/services/adminBannerBrandAndXategoryServices";
+import axios from "axios";
+import { useCallback, useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import AdminImageSelector from "./AdminImageSelector";
+import { toNameSlug, uploadToFolder } from "./catalogueForm";
 import CustomTextEditorTwo from "./CustomTextEditorTwo";
-import { getFieldClass } from "./formFieldStyles";
-import SeoFieldMeter from "./SeoFieldMeter";
+import SeoFields from "./SeoFields";
+import { RecordDialogProps } from "./useRecordDialog";
 
-/**
- * Add/edit modal for occasions and fabrics. Same look as the brand
- * modal (details → SEO → description); only the labels and API path differ.
- */
 export interface TaxonomyFormConfig {
   /** "Occasion" / "Fabric" */
   singular: string;
@@ -23,85 +23,83 @@ export interface TaxonomyFormConfig {
   apiPath: string;
   /** S3 folder for the image */
   folderName: string;
-  icon: ReactNode;
   namePlaceholder: string;
   briefPlaceholder: string;
 }
 
-interface Props {
+interface Props extends RecordDialogProps<SingleBrand> {
   config: TaxonomyFormConfig;
-  type: string;
-  handleUpdateBanners: () => void;
-  handleClose: () => void;
-  editBrandData?: any;
 }
 
-const toSlug = (value: string) =>
-  value
-    ?.replace(/ /g, "-")
-    ?.replace(/[^a-zA-Z0-9-]/g, "")
-    ?.toLowerCase()
-    ?.replace("--", "-");
+const EMPTY_FORM = {
+  imageUrl: "",
+  name: "",
+  brief: "",
+  description: "",
+  metaTitle: "",
+  metaDescription: "",
+  keywords: "",
+};
 
+/** Add/edit dialog for occasions and fabrics; only labels and API path differ. */
 const TaxonomyFormModal = ({
   config,
+  open,
+  onClose,
+  onSaved,
   type,
-  handleUpdateBanners,
-  handleClose,
-  editBrandData,
+  record,
 }: Props) => {
+  const { apiPath, singular, folderName } = config;
   const isEdit = type === "edit";
-  const lower = config.singular.toLowerCase();
+  const lower = singular.toLowerCase();
+  const recordId = isEdit ? record?.id : undefined;
 
-  const [currentFile, setCurrentFile] = useState<any>("");
+  const [form, setForm] = useState(EMPTY_FORM);
   const [isSaving, setIsSaving] = useState(false);
-  const [isFetching, setIsFetching] = useState(false);
-  const [name, setName] = useState("");
-  const [brief, setBrief] = useState("");
-  const [description, setDescription] = useState("");
-  const [metaTitle, setMetaTitle] = useState("");
-  const [metaDescription, setMetaDescription] = useState("");
-  const [keywords, setKeywords] = useState("");
+  const [status, setStatus] = useState<"loading" | "error" | "ready">(
+    recordId ? "loading" : "ready",
+  );
+  const change = (values: Partial<typeof EMPTY_FORM>) =>
+    setForm((current) => ({ ...current, ...values }));
+
+  const load = useCallback(async () => {
+    if (!recordId) return;
+    setStatus("loading");
+    try {
+      const res = await axios.get(
+        `${BASE_URL_ADMIN}/${apiPath}/get-single/${recordId}`,
+      );
+      const data = res.data?.result;
+      setForm({
+        imageUrl: data?.imageUrl ?? "",
+        name: data?.name ?? "",
+        brief: data?.brief ?? "",
+        description: data?.description ?? "",
+        metaTitle: data?.metaTitle ?? "",
+        metaDescription: data?.metaDescription ?? "",
+        keywords: data?.keywords ?? "",
+      });
+      setStatus("ready");
+    } catch {
+      toast.error(`Failed to load ${lower} data`);
+      setStatus("error");
+    }
+  }, [recordId, apiPath, lower]);
 
   useEffect(() => {
-    if (!isEdit || !editBrandData?.id) return;
-    setIsFetching(true);
-    axios
-      .get(`${BASE_URL_ADMIN}/${config.apiPath}/get-single/${editBrandData.id}`)
-      .then((res) => {
-        const data = res.data?.result;
-        setName(data?.name ?? "");
-        setBrief(data?.brief ?? "");
-        setDescription(data?.description ?? "");
-        setMetaTitle(data?.metaTitle ?? "");
-        setMetaDescription(data?.metaDescription ?? "");
-        setKeywords(data?.keywords ?? "");
-        setCurrentFile(data?.imageUrl ?? "");
-      })
-      .catch(() => toast.error(`Failed to load ${lower} data`))
-      .finally(() => setIsFetching(false));
-  }, [isEdit, editBrandData?.id, config.apiPath, lower]);
+    load();
+  }, [load]);
 
-  const handleUploadImageFile = async (file: any) => {
+  const handleImage = async (file: File | null) => {
+    if (!file?.name) {
+      toast.error("Invalid file");
+      return;
+    }
     try {
-      if (!file?.name) {
-        toast.error("Invalid file");
-        return;
-      }
-      const res = await axios.post(`${BASE_URL_ADMIN}/aws/upload-others`, {
-        folderName: config.folderName,
-        filename: file.name,
-        extension: "png",
-        contentType: file.type,
-      });
-      await fetch(res.data.signed_url, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      setCurrentFile(res.data?.key);
+      change({ imageUrl: await uploadToFolder(file, folderName) });
       toast.success("Image uploaded");
-    } catch (error) {
+    } catch {
       toast.error("Error uploading image");
     }
   };
@@ -109,29 +107,24 @@ const TaxonomyFormModal = ({
   const handleSubmit = async () => {
     setIsSaving(true);
     const payload = {
-      imageUrl: currentFile || null,
-      name,
-      slug: toSlug(name),
-      brief: brief ?? "",
-      description: description ?? "",
-      metaTitle: metaTitle ?? "",
-      metaDescription: metaDescription ?? "",
-      keywords: keywords ?? "",
+      ...form,
+      imageUrl: form.imageUrl || null,
+      slug: toNameSlug(form.name),
     };
     try {
       if (isEdit) {
         await axios.patch(
-          `${BASE_URL_ADMIN}/${config.apiPath}/update/${editBrandData?.id}`,
-          payload
+          `${BASE_URL_ADMIN}/${apiPath}/update/${record?.id}`,
+          payload,
         );
-        toast.success(`${config.singular} updated successfully`);
+        toast.success(`${singular} updated successfully`);
       } else {
-        await axios.post(`${BASE_URL_ADMIN}/${config.apiPath}/add-new`, payload);
-        toast.success(`${config.singular} added successfully`);
+        await axios.post(`${BASE_URL_ADMIN}/${apiPath}/add-new`, payload);
+        toast.success(`${singular} added successfully`);
       }
-      handleUpdateBanners();
-      handleClose();
-    } catch (error) {
+      onSaved();
+      onClose();
+    } catch {
       toast.error(`Failed to save the ${lower}`);
     } finally {
       setIsSaving(false);
@@ -139,130 +132,69 @@ const TaxonomyFormModal = ({
   };
 
   return (
-    <AdminFormModal
-      title={isEdit ? `Update ${lower}` : `Add new ${lower}`}
-      subtitle={
-        isEdit
-          ? name || `Edit this ${lower}'s details and SEO.`
-          : `Create a ${lower} with its image, brief and SEO details.`
-      }
-      onClose={handleClose}
-      footer={
-        <FormActions
-          onCancel={handleClose}
-          onSave={handleSubmit}
-          isSaving={isSaving}
-          disabled={isFetching || name.trim().length === 0}
-          saveLabel={isEdit ? `Update ${lower}` : `Save ${lower}`}
-        />
-      }
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      size="xl"
+      title={isEdit ? `Edit ${lower}` : `Add ${lower}`}
+      description={isEdit ? record?.name : undefined}
+      submitLabel={`Save ${lower}`}
+      onSubmit={handleSubmit}
+      saving={isSaving}
+      loading={status === "loading"}
+      loadError={status === "error" && `The ${lower} could not be loaded.`}
+      onRetry={load}
+      submitDisabled={!form.name.trim()}
     >
-      <div className="relative space-y-5">
-        {isFetching && (
-          <div className="absolute inset-0 z-10 flex items-start justify-center bg-white/70 pt-24">
-            <div
-              role="status"
-              aria-label="Loading"
-              className="size-6 animate-spin rounded-full border-2 border-gray-200 border-t-brand-600"
-            />
-          </div>
-        )}
-
-        <FormSection title={`${config.singular} details`}>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-            <div className="md:col-span-3">
-              <AdminImageSelector
-                label="Image"
-                newImage={currentFile}
-                previousImage={isEdit ? (currentFile ?? "") : ""}
-                setNewImage={handleUploadImageFile}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 md:col-span-9">
-              <FormField
-                label={`${config.singular} name`}
-                required
-                hint={name ? `URL slug: ${toSlug(name)}` : undefined}
-              >
-                <input
-                  type="text"
-                  value={name}
-                  className={getFieldClass(false, "px-3")}
-                  placeholder={config.namePlaceholder}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </FormField>
-              <FormField
-                label="Brief"
-                hint="A short summary shown at the top of its page."
-              >
-                <textarea
-                  value={brief}
-                  className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
-                  placeholder={config.briefPlaceholder}
-                  onChange={(e) => setBrief(e.target.value)}
-                />
-              </FormField>
-            </div>
-          </div>
-        </FormSection>
-
-        <FormSection
-          title="SEO"
-          subtitle={`Optional, but improves how this ${lower} appears in search.`}
-        >
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div className="md:col-span-2">
-              <FormField label="Meta title">
-                <input
-                  type="text"
-                  value={metaTitle}
-                  className={getFieldClass(false, "px-3")}
-                  placeholder="Enter meta title"
-                  onChange={(e) => setMetaTitle(e.target.value)}
-                />
-                <SeoFieldMeter kind="title" value={metaTitle} showWordCount />
-              </FormField>
-            </div>
-
-            <FormField label="Meta description">
-              <textarea
-                className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
-                value={metaDescription}
-                placeholder="One or two sentences shown in search results"
-                onChange={(e) => setMetaDescription(e.target.value)}
-              />
-              <SeoFieldMeter
-                kind="description"
-                value={metaDescription}
-                showWordCount
-              />
-            </FormField>
-
-            <FormField label="Keywords">
-              <textarea
-                className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
-                value={keywords}
-                placeholder="wedding, eid, puja"
-                onChange={(e) => setKeywords(e.target.value)}
-              />
-              <SeoFieldMeter kind="keywords" value={keywords} />
-            </FormField>
-          </div>
-        </FormSection>
-
-        <FormSection title={`${config.singular} description`}>
-          <CustomTextEditorTwo
-            placeholder="Write your content here"
-            value={description || ""}
-            handleChange={(value) => setDescription(value)}
-            label=""
-            height={200}
+      <FormSection title={`${singular} details`}>
+        <FormGrid cols={1}>
+          <TextField
+            label={`${singular} name`}
+            required
+            helper={
+              form.name
+                ? `Website address: ${toNameSlug(form.name)}`
+                : undefined
+            }
+            value={form.name}
+            placeholder={config.namePlaceholder}
+            onChange={(event) => change({ name: event.target.value })}
           />
-        </FormSection>
-      </div>
-    </AdminFormModal>
+          <TextAreaField
+            label="Brief"
+            helper="A short summary shown at the top of its page."
+            value={form.brief}
+            placeholder={config.briefPlaceholder}
+            onChange={(event) => change({ brief: event.target.value })}
+          />
+          <AdminImageSelector
+            label="Image"
+            newImage={form.imageUrl}
+            previousImage={isEdit ? form.imageUrl : ""}
+            setNewImage={handleImage}
+          />
+        </FormGrid>
+      </FormSection>
+      <FormSection
+        title="Search results"
+        description={`Optional. How the ${lower} appears on Google.`}
+      >
+        <SeoFields
+          values={form}
+          onChange={change}
+          withImageAlt={false}
+          keywordsPlaceholder="wedding, eid, puja"
+        />
+      </FormSection>
+      <FormSection title="Description">
+        <CustomTextEditorTwo
+          label=""
+          placeholder={`Write about the ${lower}`}
+          value={form.description}
+          handleChange={(description) => change({ description })}
+        />
+      </FormSection>
+    </FormDialog>
   );
 };
 

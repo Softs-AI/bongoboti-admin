@@ -32,6 +32,7 @@ export const Delta = ({
   value: number;
   invert?: boolean;
 }) => {
+  if (!Number.isFinite(value)) return null;
   const flat = Math.abs(value) < 0.05;
   const good = invert ? value < 0 : value > 0;
   return (
@@ -55,10 +56,15 @@ export const StatStrip = ({
   className?: string;
 }) => (
   <div
-    className={`grid shrink-0 gap-px overflow-hidden rounded-lg border border-line bg-line ${
-      COLUMNS[Math.min(items.length, 8)] ?? COLUMNS[4]
-    } ${className}`}
+    className={`shrink-0 overflow-hidden rounded-lg border border-line bg-surface shadow-panel ${className}`}
   >
+    {/* Cells draw their own right and bottom hairline, and the outer ones fall
+        under the frame, so a short last row stays plain white. */}
+    <div
+      className={`-mr-px -mb-px grid ${
+        COLUMNS[Math.min(items.length, 8)] ?? COLUMNS[4]
+      }`}
+    >
     {items.map((item) => {
       const body = (
         <>
@@ -74,14 +80,14 @@ export const StatStrip = ({
             ) : null}
           </span>
           {item.hint ? (
-            <span className="block truncate text-xs text-gray-500 tabular-nums">
+            <span className="block text-xs text-gray-500 tabular-nums">
               {item.hint}
             </span>
           ) : null}
         </>
       );
-      const cell = `min-w-0 px-4 py-3 text-left ${
-        item.active ? "bg-brand-50 shadow-[inset_0_-2px_0] shadow-brand-600" : "bg-surface"
+      const cell = `min-w-0 border-r border-b border-line px-4 py-3 text-left ${
+        item.active ? "bg-brand-50 shadow-[inset_0_-2px_0] shadow-brand-600" : ""
       }`;
       return item.onClick ? (
         <button
@@ -99,5 +105,6 @@ export const StatStrip = ({
         </div>
       );
     })}
+    </div>
   </div>
 );

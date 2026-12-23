@@ -1,20 +1,17 @@
-import { getApiErrorMessage } from "@/utils/apiError";
 import {
   Button,
+  buttonClass,
+  Dialog,
   EmptyState,
   ErrorState,
-  IconButton,
+  FilterBar,
+  FilterSelect,
   PageHeader,
+  Panel,
   Skeleton,
-  Toolbar,
+  formatDay,
 } from "@/Components/ui";
-import {
-  SearchField,
-  SelectField,
-} from "@/Components/ReusableComponents/FilterControls/FilterControls";
-import Modal from "@/Components/ReusableComponents/Modal/Modal";
 import { AWS_IMAGE_URL } from "@/environment/environment";
-import { ROUTES } from "@/Routes";
 import {
   getAwsFilesOfAFolder,
   SingleFileOfAws,
@@ -27,7 +24,6 @@ import {
   FiFileText,
   FiMusic,
   FiPlay,
-  FiX,
 } from "react-icons/fi";
 import { useParams } from "react-router-dom";
 
@@ -90,7 +86,7 @@ const FilePreview = ({ file }: { file: SingleFileOfAws }) => {
 const MediaCenterFilesOfSingleFolder = () => {
   const { folderName } = useParams();
   const [selectedFile, setSelectedFile] = useState<SingleFileOfAws | null>(
-    null
+    null,
   );
   const [isViewerOpen, setIsViewerOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -99,7 +95,7 @@ const MediaCenterFilesOfSingleFolder = () => {
 
   const { api, getKey } = getAwsFilesOfAFolder(folderName as string);
 
-  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: getKey(),
     queryFn: api,
     refetchOnWindowFocus: false,
@@ -111,14 +107,13 @@ const MediaCenterFilesOfSingleFolder = () => {
   const files = allFiles.filter(
     (file) =>
       (!type || file.type === type) &&
-      fileName(file.Key).toLowerCase().includes(search.toLowerCase())
+      fileName(file.Key).toLowerCase().includes(search.toLowerCase()),
   );
   const types = [...new Set(allFiles.map((file) => file.type))];
 
   return (
     <div>
       <PageHeader
-        back={{ to: ROUTES.MEDIA_CENTER, label: "Media center" }}
         title={folderName}
         count={isPending || isError ? undefined : `${allFiles.length} files`}
       />
@@ -130,28 +125,39 @@ const MediaCenterFilesOfSingleFolder = () => {
           ))}
         </div>
       ) : isError ? (
-        <ErrorState
-          message={getApiErrorMessage(error, "Failed to load files.")}
-          onRetry={refetch}
-        />
+        <Panel flush>
+          <ErrorState
+            message="The files could not be loaded."
+            onRetry={refetch}
+          />
+        </Panel>
       ) : !allFiles.length ? (
-        <div className="rounded-lg border border-line bg-surface">
+        <Panel>
           <EmptyState icon={<FiFile />} title="This folder is empty" />
-        </div>
+        </Panel>
       ) : (
         <>
-          <Toolbar>
-            <SearchField
-              placeholder="Search by file name"
-              value={search}
-              onSubmit={(value) => {
+          <FilterBar
+            search={{
+              placeholder: "Search by file name",
+              value: search,
+              onSubmit: (value) => {
                 setSearch(value);
                 setVisibleCount(PAGE_STEP);
-              }}
-              className="w-full sm:w-64"
-            />
+              },
+            }}
+            onClear={
+              search || type
+                ? () => {
+                    setSearch("");
+                    setType("");
+                    setVisibleCount(PAGE_STEP);
+                  }
+                : undefined
+            }
+          >
             {types.length > 1 ? (
-              <SelectField
+              <FilterSelect
                 value={type}
                 allLabel="All types"
                 options={types.map((value) => ({
@@ -162,15 +168,17 @@ const MediaCenterFilesOfSingleFolder = () => {
                   setType(value);
                   setVisibleCount(PAGE_STEP);
                 }}
-                className="w-36"
               />
             ) : null}
             {search || type ? (
-              <span className="text-xs text-gray-500 tabular-nums">
+              <span
+                role="status"
+                className="text-xs text-gray-500 tabular-nums"
+              >
                 {files.length} matching
               </span>
             ) : null}
-          </Toolbar>
+          </FilterBar>
 
           {files.length ? (
             <ul className={GRID}>
@@ -182,7 +190,7 @@ const MediaCenterFilesOfSingleFolder = () => {
                       setSelectedFile(file);
                       setIsViewerOpen(true);
                     }}
-                    className="group block w-full text-left"
+                    className="group block w-full rounded-lg text-left"
                   >
                     <span className="relative block aspect-square overflow-hidden rounded-lg border border-line bg-gray-100 transition-colors group-hover:border-gray-400">
                       <FilePreview file={file} />
@@ -195,20 +203,20 @@ const MediaCenterFilesOfSingleFolder = () => {
                     </span>
                     <span className="block text-xs text-gray-500 tabular-nums">
                       {fileSize(file.Size)},{" "}
-                      {new Date(file.LastModified).toLocaleDateString()}
+                      {formatDay(file.LastModified)}
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <div className="rounded-lg border border-line bg-surface">
+            <Panel>
               <EmptyState
                 icon={<FiFile />}
                 title="No files match"
                 message="Try another name or file type."
               />
-            </div>
+            </Panel>
           )}
 
           {files.length > visibleCount ? (
@@ -225,57 +233,59 @@ const MediaCenterFilesOfSingleFolder = () => {
         </>
       )}
 
-      <Modal
-        dismissible
-        label={selectedFile ? fileName(selectedFile.Key) : "File preview"}
-        showModal={isViewerOpen}
-        setShowModal={setIsViewerOpen}
+      <Dialog
+        open={isViewerOpen && Boolean(selectedFile)}
+        onClose={() => setIsViewerOpen(false)}
+        size="lg"
+        flush
+        title={
+          <span className="break-all">
+            {selectedFile ? fileName(selectedFile.Key) : ""}
+          </span>
+        }
+        description={selectedFile ? fileSize(selectedFile.Size) : undefined}
+        footer={
+          selectedFile ? (
+            <a
+              href={fileUrl(selectedFile.Key)}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonClass("secondary")}
+            >
+              <FiExternalLink aria-hidden /> Open in a new tab
+            </a>
+          ) : undefined
+        }
       >
         {selectedFile ? (
-          <div className="flex max-h-[90dvh] w-[95vw] max-w-3xl flex-col overflow-hidden rounded-2xl bg-white">
-            <header className="flex items-center gap-1 border-b border-line py-2 pr-2 pl-4">
-              <p className="mr-auto min-w-0 truncate text-sm font-semibold text-gray-900">
-                {fileName(selectedFile.Key)}
+          <div className="flex min-h-48 items-center justify-center bg-gray-50 p-4">
+            {selectedFile.type === "image" || selectedFile.type === "gif" ? (
+              <img
+                src={fileUrl(selectedFile.Key)}
+                alt={fileName(selectedFile.Key)}
+                className="max-h-[68dvh] max-w-full object-contain"
+              />
+            ) : selectedFile.type === "video" ? (
+              <video
+                src={fileUrl(selectedFile.Key)}
+                controls
+                autoPlay
+                className="max-h-[68dvh] max-w-full"
+              />
+            ) : selectedFile.type === "audio" ? (
+              <audio
+                src={fileUrl(selectedFile.Key)}
+                controls
+                className="max-w-full"
+              />
+            ) : (
+              <p className="text-sm text-gray-500">
+                No preview for this file type. Open it in a new tab.
               </p>
-              <a
-                href={fileUrl(selectedFile.Key)}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Open file in a new tab"
-                title="Open file in a new tab"
-                className="flex size-8 shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
-              >
-                <FiExternalLink aria-hidden className="size-4" />
-              </a>
-              <IconButton label="Close" onClick={() => setIsViewerOpen(false)}>
-                <FiX className="size-4" />
-              </IconButton>
-            </header>
-            <div className="flex min-h-48 flex-1 items-center justify-center overflow-auto bg-gray-50 p-4">
-              {selectedFile.type === "image" || selectedFile.type === "gif" ? (
-                <img
-                  src={fileUrl(selectedFile.Key)}
-                  alt={fileName(selectedFile.Key)}
-                  className="max-h-[72vh] max-w-full object-contain"
-                />
-              ) : selectedFile.type === "video" ? (
-                <video
-                  src={fileUrl(selectedFile.Key)}
-                  controls
-                  autoPlay
-                  className="max-h-[72vh] max-w-full"
-                />
-              ) : selectedFile.type === "audio" ? (
-                <audio src={fileUrl(selectedFile.Key)} controls />
-              ) : (
-                <p className="text-sm text-gray-500">
-                  No preview for this file type. Open it in a new tab.
-                </p>
-              )}
-            </div>
+            )}
           </div>
         ) : null}
-      </Modal>
+      </Dialog>
     </div>
   );
 };

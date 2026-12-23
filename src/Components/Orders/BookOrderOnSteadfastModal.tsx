@@ -1,26 +1,13 @@
-import { ContextDataType, DataContext } from "@/Context/DataProvider";
-import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { BASE_URL_ADMIN } from "@/environment/environment";
-import { Document, pdf } from "@react-pdf/renderer";
-import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useFormik } from "formik";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import * as Yup from "yup";
-import SinglePage from "../ReusableComponents/PDF/SinglePage";
-import { SingleCourier } from "@/services/courierServices";
-import {
-  BookingFooter,
-  Field,
-  Section,
-  SelectField,
-  TextAreaField,
-} from "./CourierBookingFields";
-import {
-  bookingBodyClass,
-  bookingFormClass,
-} from "./courierBookingStyles";
+import { SelectField, TextAreaField, TextField } from "../ui";
+import CourierBookingLayout, { BookingSection } from "./CourierBookingLayout";
+import { bookingField, CourierFormProps } from "./courierBookingHelpers";
+import { useBookedOrder } from "./useBookedOrder";
 
 const validationSchema = Yup.object().shape({
   invoice: Yup.string().required("Invoice is required"),
@@ -50,13 +37,8 @@ const BookOrderOnSteadfastModal = ({
   orderDetails,
   handleClose,
   selectedCourier,
-}: {
-  orderDetails?: AdminSingleOrderDetails;
-  handleClose: () => void;
-  selectedCourier: SingleCourier;
-}) => {
-  const queryClient = useQueryClient();
-  const { userDetails }: ContextDataType = useContext(DataContext);
+}: CourierFormProps) => {
+  const finishBooking = useBookedOrder(handleClose);
   const [isBooking, setIsBooking] = useState(false);
 
   const productSummary = useMemo(() => {
@@ -119,19 +101,7 @@ const BookOrderOnSteadfastModal = ({
         );
 
         toast.success("Order booked successfully");
-        const blob = await pdf(
-          <Document>
-            <SinglePage
-              orderDetails={response?.data?.result}
-              userDetails={userDetails}
-            />
-          </Document>,
-        ).toBlob();
-
-        const url = URL.createObjectURL(blob);
-        window.open(url);
-        queryClient.invalidateQueries();
-        handleClose();
+        await finishBooking(response?.data?.result);
       } catch (error) {
         console.log(error);
         toast.error("Error on booking");
@@ -159,112 +129,89 @@ const BookOrderOnSteadfastModal = ({
   }, [orderDetails, productSummary.description, productSummary.totalLot]);
 
   return (
-    <form
+    <CourierBookingLayout
+      orderDetails={orderDetails}
       onSubmit={formik.handleSubmit}
-      className={bookingFormClass}
+      onClose={handleClose}
+      isBooking={isBooking}
+      submitLabel="Book on Steadfast"
     >
-      <div className={bookingBodyClass}>
+      <BookingSection title="Recipient">
+        <TextField
+          label="Recipient name"
+          required
+          {...bookingField(formik, "recipient_name")}
+        />
+        <TextField
+          label="Phone"
+          required
+          inputMode="numeric"
+          {...bookingField(formik, "recipient_phone")}
+        />
+        <TextAreaField
+          label="Delivery address"
+          required
+          rows={3}
+          className="sm:col-span-full"
+          {...bookingField(formik, "recipient_address")}
+        />
+        <TextField
+          label="Alternative phone"
+          inputMode="numeric"
+          placeholder="Optional"
+          {...bookingField(formik, "alternative_phone")}
+        />
+        <TextField
+          label="Email"
+          inputMode="email"
+          placeholder="Optional"
+          {...bookingField(formik, "recipient_email")}
+        />
+      </BookingSection>
 
-        <Section title="Recipient">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field
-              label="Invoice / Order ID"
-              value={formik.values.invoice}
-              onChange={(v) => formik.setFieldValue("invoice", v)}
-              error={formik.touched.invoice && formik.errors.invoice}
-            />
-            <Field
-              label="Recipient name"
-              value={formik.values.recipient_name}
-              onChange={(v) => formik.setFieldValue("recipient_name", v)}
-              error={formik.touched.recipient_name && formik.errors.recipient_name}
-            />
-            <Field
-              label="Phone"
-              value={formik.values.recipient_phone}
-              onChange={(v) => formik.setFieldValue("recipient_phone", v)}
-              inputMode="numeric"
-              error={formik.touched.recipient_phone && formik.errors.recipient_phone}
-            />
-            <Field
-              label="Alternative phone"
-              value={formik.values.alternative_phone}
-              onChange={(v) => formik.setFieldValue("alternative_phone", v)}
-              inputMode="numeric"
-              placeholder="Optional"
-              error={formik.touched.alternative_phone && formik.errors.alternative_phone}
-            />
-            <Field
-              label="Email"
-              value={formik.values.recipient_email}
-              onChange={(v) => formik.setFieldValue("recipient_email", v)}
-              placeholder="Optional"
-              error={formik.touched.recipient_email && formik.errors.recipient_email}
-            />
-            <Field
-              label="COD amount (৳)"
-              value={String(formik.values.cod_amount)}
-              onChange={(v) => formik.setFieldValue("cod_amount", v)}
-              inputMode="numeric"
-              error={formik.touched.cod_amount && formik.errors.cod_amount}
-            />
-            <div className="sm:col-span-2">
-              <TextAreaField
-                label="Delivery address"
-                value={formik.values.recipient_address}
-                onChange={(v) => formik.setFieldValue("recipient_address", v)}
-                error={formik.touched.recipient_address && formik.errors.recipient_address}
-              />
-            </div>
-          </div>
-        </Section>
-
-        <Section title="Parcel">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field
-              label="Quantity"
-              value={String(formik.values.total_lot)}
-              onChange={(v) => formik.setFieldValue("total_lot", v)}
-              inputMode="numeric"
-              error={formik.touched.total_lot && formik.errors.total_lot}
-            />
-            <SelectField
-              label="Delivery type"
-              value={String(formik.values.delivery_type)}
-              onChange={(v) => formik.setFieldValue("delivery_type", v)}
-              options={[
-                { value: "0", label: "Home Delivery" },
-                { value: "1", label: "Point Delivery / Hub Pick Up" },
-              ]}
-              error={formik.touched.delivery_type && formik.errors.delivery_type}
-            />
-            <div className="sm:col-span-2">
-              <TextAreaField
-                label="Note"
-                value={formik.values.note}
-                onChange={(v) => formik.setFieldValue("note", v)}
-                placeholder="Optional"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <TextAreaField
-                label="Item description"
-                value={formik.values.item_description}
-                onChange={(v) => formik.setFieldValue("item_description", v)}
-                helperText="Auto-filled from products. You can edit this."
-              />
-            </div>
-          </div>
-        </Section>
-
-      </div>
-
-      <BookingFooter
-        onClose={handleClose}
-        isBooking={isBooking}
-        submitLabel="Book on Steadfast"
-      />
-    </form>
+      <BookingSection title="Parcel">
+        <TextField
+          label="Amount to collect"
+          required
+          trailing="৳"
+          inputMode="numeric"
+          {...bookingField(formik, "cod_amount")}
+        />
+        <SelectField
+          label="Delivery type"
+          required
+          options={[
+            { value: "0", label: "Home delivery" },
+            { value: "1", label: "Point delivery or hub pick-up" },
+          ]}
+          {...bookingField(formik, "delivery_type")}
+        />
+        <TextField
+          label="Quantity"
+          inputMode="numeric"
+          {...bookingField(formik, "total_lot")}
+        />
+        <TextField
+          label="Invoice or order ID"
+          required
+          {...bookingField(formik, "invoice")}
+        />
+        <TextAreaField
+          label="Note"
+          rows={2}
+          className="sm:col-span-full"
+          placeholder="Optional"
+          {...bookingField(formik, "note")}
+        />
+        <TextAreaField
+          label="Item description"
+          rows={3}
+          className="sm:col-span-full"
+          helper="Filled in from the order. You can edit it."
+          {...bookingField(formik, "item_description")}
+        />
+      </BookingSection>
+    </CourierBookingLayout>
   );
 };
 

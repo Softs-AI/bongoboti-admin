@@ -1,594 +1,122 @@
-import AdminToggleField from "@/Components/ReusableComponents/AdminToggleField";
 import {
-  fieldHelperClass,
-  fieldLabelClass,
-  getFieldClass,
-} from "@/Components/ReusableComponents/formFieldStyles";
-import {
+  Alert,
   Button,
   buttonClass,
-  IconButton,
+  ColorField,
+  ErrorState,
+  Field,
+  FormFooter,
+  FormGrid,
+  FormSection,
+  PageHeader,
   Panel,
+  SelectField,
   Skeleton,
+  Switch,
+  TextAreaField,
+  TextField,
 } from "@/Components/ui";
-import {
-  AWS_IMAGE_URL,
-  BASE_URL_ADMIN,
-  CLIENT_SIDE_URL,
-} from "@/environment/environment";
+import { BASE_URL_ADMIN, CLIENT_SIDE_URL } from "@/environment/environment";
 import { ROUTES } from "@/Routes";
-import {
-  getAdminProductListApi,
-  getAdminSingleProductDetailsApi,
-} from "@/services/adminProductsServices";
 import {
   adminAddNewLandingPageProductApi,
   adminUpdateLandingPageProductApi,
   getLandingPageSingleProductDetailsApi,
 } from "@/services/adminLandingPageProductServices";
+import { getAdminSingleProductDetailsApi } from "@/services/adminProductsServices";
 import { generateLandingPageWithAi } from "@/services/aiLandingPageServices";
-import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import {
   LandingPageContent,
   LandingTestimonial,
   LandingTextItem,
 } from "@/Types/LandingPageProductsTypes";
-import { LANDING_ICON_OPTIONS } from "@/utils/landingIconOptions";
+import { getApiErrorMessage } from "@/utils/apiError";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import axios from "axios";
-import { ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import {
-  FiArrowLeft,
-  FiExternalLink,
-  FiImage,
-  FiPlus,
-  FiSearch,
-  FiTrash2,
-  FiUpload,
-  FiX,
-  FiZap,
-} from "react-icons/fi";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { FiExternalLink, FiPlus, FiZap } from "react-icons/fi";
+import { useLocation, useNavigate } from "react-router-dom";
 import AddOnPickerModal from "./AddOnPickerModal";
+import {
+  ACCENT_COLORS,
+  EMPTY_CONTENT,
+  NEW_DESIGN,
+  PickedProduct,
+  ProductSource,
+  toPicked,
+  toSlug,
+} from "./landingContent";
+import {
+  ImageField,
+  ItemsEditor,
+  ProductRow,
+  ProductSearch,
+} from "./LandingFields";
 
 /**
  * Create / edit a landing page (design 8).
  *
- * Pick a product, press "Create with AI" and every text section is written in
+ * Pick a product, press "Generate page" and every text section is written in
  * Bangla from the product's data; edit anything, add images, choose add-on
  * products for the order form, save. Legacy pages (designs 1–7) open here too:
  * their old fields are left untouched, and the Design picker switches them to
  * the new layout when the admin is ready.
  */
 
-const NEW_DESIGN = 8;
-
-/* ------------------------------------------------------------------------ */
-/* types & defaults                                                          */
-/* ------------------------------------------------------------------------ */
-
-interface PickedProduct {
-  _id: string;
-  id: string;
-  name: string;
-  slug: string;
-  size?: string;
-  price: number;
-  discountPrice: number;
-  mainImageUrl: string;
-  isAvailable?: boolean;
-  variantCount?: number;
-}
-
-const EMPTY_CONTENT: LandingPageContent = {
-  accentColor: "#1f5a35",
-  announcements: [],
-  heroBadge: "",
-  heroDescription: "",
-  ratingText: "",
-  ctaLabel: "",
-  stats: [],
-  problemsTitle: "",
-  problemsSubtitle: "",
-  problems: [],
-  benefitsTitle: "",
-  benefitsSubtitle: "",
-  benefits: [],
-  ingredientsTitle: "",
-  ingredientsSubtitle: "",
-  ingredients: [],
-  beforeAfterTitle: "",
-  beforeAfterSubtitle: "",
-  beforeImage: "",
-  afterImage: "",
-  beforeLabel: "",
-  afterLabel: "",
-  testimonialsTitle: "",
-  testimonialsSubtitle: "",
-  testimonials: [],
-  showcaseImage: "",
-  showcaseSubtitle: "",
-  guaranteeTitle: "",
-  guaranteeText: "",
-  faqTitle: "",
-  orderTitle: "",
-  orderSubtitle: "",
-  showVariants: true,
-  addOnTitle: "",
-};
-
-const toSlug = (value: string) =>
-  value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-
-const toPicked = (p: any): PickedProduct => ({
-  _id: p?._id,
-  id: p?.id,
-  name: p?.name,
-  slug: p?.slug,
-  size: p?.size,
-  price: Number(p?.price ?? 0),
-  discountPrice: Number(p?.discountPrice ?? 0),
-  mainImageUrl: p?.mainImageUrl,
-  isAvailable: p?.isAvailable,
-  variantCount: Array.isArray(p?.variants) ? p.variants.length : undefined,
-});
-
-const imageSrc = (key?: string) =>
-  !key ? "" : key.startsWith("http") ? key : `${AWS_IMAGE_URL}/${key}`;
-
-const saveErrorMessage = (error: unknown, fallback: string) =>
-  (axios.isAxiosError(error) && error.response?.data?.message) || fallback;
-
-/* ------------------------------------------------------------------------ */
-/* small building blocks                                                     */
-/* ------------------------------------------------------------------------ */
-
-const inputClass = getFieldClass(false, "px-3 [textarea]:py-2");
-
-/** One section of the form. `id` is the target of the contents list. */
-const Card = ({
-  title,
-  subtitle,
-  action,
-  children,
-  id,
-}: {
-  title: string;
-  subtitle?: string;
-  action?: ReactNode;
-  children: ReactNode;
-  id?: string;
-}) => (
-  <Panel
-    id={id}
-    title={title}
-    description={subtitle}
-    actions={action}
-    className="scroll-mt-28"
-  >
-    {children}
-  </Panel>
-);
-
-/** Sections in the order customers meet them on the page. */
+/** Setup first, then the sections in the order customers meet them. */
 const SECTIONS = [
   ["product", "Product"],
+  ["ai", "Create with AI"],
+  ["design", "Design"],
   ["hero", "Hero"],
-  ["top-bar", "Top bar and trust stats"],
+  ["top-bar", "Top bar and stats"],
   ["problems", "Problems it solves"],
-  ["benefits", "How it works and ingredients"],
+  ["benefits", "How it works"],
+  ["ingredients", "Ingredients"],
   ["before-after", "Before and after"],
   ["reviews", "Customer reviews"],
-  ["offer", "Offer card and guarantee"],
+  ["offer", "Offer and guarantee"],
   ["faq", "FAQ"],
+  ["order-form", "Order form"],
 ];
 
-const TextField = ({
-  label,
-  value,
-  onChange,
-  placeholder,
-  hint,
-  multiline,
-  className = "",
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  hint?: string;
-  multiline?: boolean;
-  className?: string;
-}) => {
-  const id = useId();
-  return (
-    <div className={className}>
-      <label htmlFor={id} className={fieldLabelClass}>
-        {label}
-      </label>
-      {multiline ? (
-        <textarea
-          id={id}
-          rows={3}
-          className={`${inputClass} resize-y`}
-          value={value}
-          placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      ) : (
-        <input
-          id={id}
-          type="text"
-          className={inputClass}
-          value={value}
-          placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      )}
-      {hint ? <p className={fieldHelperClass}>{hint}</p> : null}
-    </div>
-  );
-};
+const DESIGN_OPTIONS = [
+  { value: String(NEW_DESIGN), label: "New design (recommended)" },
+  ...[1, 2, 3, 4, 6, 7].map((design) => ({
+    value: String(design),
+    label: `Old design ${design}`,
+  })),
+];
 
-/** Uploads to S3 the same way every admin form does (signed PUT). */
-const uploadImage = async (file: File): Promise<string> => {
-  const res = await axios.post(`${BASE_URL_ADMIN}/aws/upload-one`, {
-    filename: file.name,
-    extension: file.name.split(".").pop() || "png",
-    contentType: file.type,
-  });
-  await fetch(res.data.signed_url, {
-    method: "PUT",
-    headers: { "Content-Type": file.type },
-    body: file,
-  });
-  return res.data?.key;
-};
-
-const ImageField = ({
-  label,
-  value,
-  onChange,
-  hint,
-}: {
-  label: string;
-  value: string;
-  onChange: (key: string) => void;
-  hint?: string;
-}) => {
-  const [busy, setBusy] = useState(false);
-  return (
-    <div>
-      <p className={fieldLabelClass}>{label}</p>
-      <div className="flex items-center gap-3">
-        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-gray-50">
-          {value ? (
-            <img
-              src={imageSrc(value)}
-              alt=""
-              className="size-full object-cover"
-            />
-          ) : (
-            <FiImage aria-hidden className="size-5 text-gray-400" />
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <label
-            className={buttonClass(
-              "secondary",
-              "sm",
-              "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-brand-600",
-            )}
-          >
-            <FiUpload aria-hidden className="size-3.5" />
-            {busy ? "Uploading…" : value ? "Replace" : "Upload"}
-            <input
-              type="file"
-              accept="image/*"
-              aria-label={`${label}: upload image`}
-              className="sr-only"
-              disabled={busy}
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (!file) return;
-                setBusy(true);
-                try {
-                  onChange(await uploadImage(file));
-                  toast.success("Image uploaded");
-                } catch {
-                  toast.error("Upload failed");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            />
-          </label>
-          {value ? (
-            <Button
-              size="sm"
-              variant="danger-soft"
-              aria-label={`${label}: remove image`}
-              onClick={() => onChange("")}
-            >
-              Remove
-            </Button>
-          ) : null}
-        </div>
-      </div>
-      {hint ? <p className={fieldHelperClass}>{hint}</p> : null}
-    </div>
-  );
-};
-
-type FieldSpec<T> = {
-  key: keyof T & string;
-  label: string;
-  kind?: "text" | "textarea" | "icon" | "rating";
-  placeholder?: string;
-};
-
-/** Edits an array of small objects: add, remove, edit each field. */
-function ItemsEditor<T extends object>({
-  items,
-  onChange,
-  fields,
-  newItem,
-  addLabel,
-  max,
-}: {
-  items: T[];
-  onChange: (items: T[]) => void;
-  fields: FieldSpec<T>[];
-  newItem: () => T;
-  addLabel: string;
-  max?: number;
-}) {
-  const update = (index: number, key: keyof T, value: unknown) =>
-    onChange(
-      items.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
-    );
-
-  return (
-    <div className="flex flex-col divide-y divide-line border-t border-line">
-      {items.map((item, index) => (
-        <div key={index} className="flex items-start gap-2 py-3">
-          <span className="mt-2 w-5 shrink-0 text-xs text-gray-500 tabular-nums">
-            {index + 1}
-          </span>
-          <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 md:grid-cols-12">
-            {fields.map((field) => {
-              const value = (item as any)[field.key] ?? "";
-              const span =
-                field.kind === "textarea"
-                  ? "md:col-span-12"
-                  : field.kind === "icon" || field.kind === "rating"
-                    ? "md:col-span-3"
-                    : fields.length > 2
-                      ? "md:col-span-4"
-                      : "md:col-span-12";
-              // A list of single lines is already named by its heading.
-              const isOnlyField = fields.length === 1;
-              const wrap = (control: ReactNode) => (
-                <label key={field.key} className={`block min-w-0 ${span}`}>
-                  <span
-                    className={isOnlyField ? "sr-only" : fieldLabelClass}
-                  >
-                    {field.label}
-                  </span>
-                  {control}
-                </label>
-              );
-              if (field.kind === "icon") {
-                return wrap(
-                  <select
-                    className={inputClass}
-                    value={value || "check"}
-                    onChange={(e) => update(index, field.key, e.target.value)}
-                  >
-                    {LANDING_ICON_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>,
-                );
-              }
-              if (field.kind === "rating") {
-                return wrap(
-                  <select
-                    className={inputClass}
-                    value={value || 5}
-                    onChange={(e) =>
-                      update(index, field.key, Number(e.target.value))
-                    }
-                  >
-                    {[5, 4, 3, 2, 1].map((n) => (
-                      <option key={n} value={n}>
-                        {"★".repeat(n)}
-                      </option>
-                    ))}
-                  </select>,
-                );
-              }
-              return wrap(
-                field.kind === "textarea" ? (
-                  <textarea
-                    rows={2}
-                    className={`${inputClass} resize-y`}
-                    placeholder={field.placeholder}
-                    value={value}
-                    onChange={(e) => update(index, field.key, e.target.value)}
-                  />
-                ) : (
-                  <input
-                    className={inputClass}
-                    placeholder={
-                      field.placeholder ?? (isOnlyField ? field.label : undefined)
-                    }
-                    value={value}
-                    onChange={(e) => update(index, field.key, e.target.value)}
-                  />
-                ),
-              );
-            })}
-          </div>
-          <IconButton
-            label={`Remove item ${index + 1}`}
-            tone="danger"
-            onClick={() => onChange(items.filter((_, i) => i !== index))}
-          >
-            <FiTrash2 className="size-4" />
-          </IconButton>
-        </div>
-      ))}
-      {!max || items.length < max ? (
-        <div className="pt-3">
-          <Button
-            size="sm"
-            icon={<FiPlus aria-hidden />}
-            onClick={() => onChange([...items, newItem()])}
-          >
-            {addLabel}
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  );
+/** The long text fields the AI writes from. */
+interface FullProduct {
+  name?: string;
+  brand?: string;
+  productCategory?: string;
+  size?: string;
+  price?: number;
+  discountPrice?: number;
+  details?: string;
+  productDescription?: string;
+  ingredients?: string;
+  howToUse?: string;
+  occasion?: unknown;
+  fabric?: unknown;
 }
 
-/** Search the catalogue by name or SKU and pick a product. */
-const ProductSearch = ({
-  onPick,
-  excludeIds = [],
-  placeholder,
-}: {
-  onPick: (product: AdminSingleProductType) => void;
-  excludeIds?: string[];
-  placeholder: string;
-}) => {
-  const [term, setTerm] = useState("");
-  const [query, setQuery] = useState("");
+interface ProductReview {
+  reviewerName?: string;
+  reviewMessage?: string;
+  rating?: number | string;
+}
 
-  useEffect(() => {
-    const timer = setTimeout(() => setQuery(term.trim()), 350);
-    return () => clearTimeout(timer);
-  }, [term]);
-
-  const isCode = /^gmk-|^\d+$/i.test(query);
-  const { api, getKey } = getAdminProductListApi({
-    name: isCode ? "" : query,
-    id: isCode ? query : "",
-    size: 8,
-    page: 1,
-  } as any);
-  const { data, isFetching } = useQuery(getKey(), api, {
-    enabled: query.length >= 2,
-    refetchOnWindowFocus: false,
-  });
-  const results = (data?.results ?? []).filter(
-    (p: AdminSingleProductType) => !excludeIds.includes(p._id),
-  );
-
-  return (
-    <div className="relative">
-      <FiSearch
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400"
-      />
-      <input
-        className={getFieldClass(false, "pr-3 pl-9")}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        value={term}
-        onChange={(e) => setTerm(e.target.value)}
-      />
-      {query.length >= 2 ? (
-        <div className="absolute z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-line bg-white shadow-lg">
-          {isFetching ? (
-            <p className="p-3 text-sm text-gray-500">Searching…</p>
-          ) : results.length ? (
-            results.map((p: AdminSingleProductType) => (
-              <button
-                type="button"
-                key={p._id}
-                onClick={() => {
-                  onPick(p);
-                  setTerm("");
-                  setQuery("");
-                }}
-                className="flex w-full cursor-pointer items-center gap-2.5 border-b border-line px-3 py-2 text-left transition-colors last:border-0 hover:bg-gray-50 focus-visible:-outline-offset-2"
-              >
-                <img
-                  src={imageSrc(p.mainImageUrl)}
-                  alt=""
-                  className="size-9 shrink-0 rounded-md border border-line object-cover"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="line-clamp-1 text-[13px] font-medium text-gray-900">
-                    {p.name}
-                  </span>
-                  <span className="text-xs text-gray-500">
-                    {p.id} · ৳{p.discountPrice || p.price}
-                    {p.isAvailable === false ? " · out of stock" : ""}
-                  </span>
-                </span>
-              </button>
-            ))
-          ) : (
-            <p className="p-3 text-sm text-gray-500">No products found</p>
-          )}
-        </div>
-      ) : null}
-    </div>
-  );
-};
-
-const ProductRow = ({
-  product,
-  onRemove,
-  extra,
-}: {
-  product: PickedProduct;
-  onRemove?: () => void;
-  extra?: ReactNode;
-}) => (
-  <div className="flex items-center gap-3 py-1">
-    <img
-      src={imageSrc(product.mainImageUrl)}
-      alt=""
-      className="size-10 shrink-0 rounded-md border border-line object-cover"
-    />
-    <div className="min-w-0 flex-1">
-      <p className="line-clamp-1 text-[13px] font-medium text-gray-900">
-        {product.name}
-      </p>
-      <p className="text-xs text-gray-500">
-        {product.id} · ৳{product.discountPrice || product.price}
-        {product.isAvailable === false ? (
-          <span className="text-red-700"> · out of stock</span>
-        ) : null}
-      </p>
-      {extra}
-    </div>
-    {onRemove ? (
-      <IconButton label={`Remove ${product.name}`} onClick={onRemove}>
-        <FiX className="size-4" />
-      </IconButton>
-    ) : null}
-  </div>
-);
-
-/* ------------------------------------------------------------------------ */
-/* the editor                                                                */
-/* ------------------------------------------------------------------------ */
+/** Parts of the page copy that are one line or paragraph. */
+type CopyKey = {
+  [K in keyof LandingPageContent]: LandingPageContent[K] extends string
+    ? K
+    : never;
+}[keyof LandingPageContent];
 
 interface Props {
   type: "new" | "edit";
@@ -622,14 +150,17 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
     value: LandingPageContent[K],
   ) => setContent((current) => ({ ...current, [key]: value }));
 
-  /* ---------------------------- load (edit) ---------------------------- */
   const { api: pageApi, getKey: pageKey } =
     getLandingPageSingleProductDetailsApi(landingSlug);
-  const { isLoading: pageLoading } = useQuery(pageKey(), pageApi, {
+  const {
+    isLoading: pageLoading,
+    isError: pageFailed,
+    refetch: reloadPage,
+  } = useQuery(pageKey(), pageApi, {
     enabled: type === "edit" && Boolean(landingSlug),
     refetchOnWindowFocus: false,
     onSuccess: (data) => {
-      const page: any = data?.result;
+      const page = data?.result;
       if (!page) return;
       if (page.productDetails) setProduct(toPicked(page.productDetails));
       setTitle(page.title ?? "");
@@ -638,7 +169,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
       setImageUrl(page.imageUrl ?? "");
       setSelectedTheme(Number(page.selectedTheme) || 1);
       setFaqs(
-        (page.generalQuestions ?? []).map((q: any) => ({
+        (page.generalQuestions ?? []).map((q) => ({
           question: q.question ?? "",
           answer: q.answer ?? "",
         })),
@@ -648,19 +179,19 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
     },
   });
 
-  /* ----------------- preset product (from the products table) ----------------- */
+  // Preset product, from the products table.
   const { api: presetApi, getKey: presetKey } =
     getAdminSingleProductDetailsApi(presetProductCode);
   useQuery(presetKey(), presetApi, {
     enabled: type === "new" && Boolean(presetProductCode),
     refetchOnWindowFocus: false,
-    onSuccess: (data: any) => {
+    onSuccess: (data) => {
       if (data?.result) pickProduct(data.result);
     },
   });
 
-  const pickProduct = (p: any) => {
-    const picked = toPicked(p);
+  const pickProduct = (source: ProductSource) => {
+    const picked = toPicked(source);
     setProduct(picked);
     setTitle((current) => current || picked.name);
     if (!slugTouched) setSlug(toSlug(picked.slug || picked.name));
@@ -671,20 +202,20 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
     if (!slugTouched && title && !product) setSlug(toSlug(title));
   }, [title, slugTouched, product]);
 
-  /* -------------------------------- AI -------------------------------- */
   const runAi = async () => {
     if (!product) return toast.error("Pick a product first");
     setAiBusy(true);
     const toastId = toast.loading("Writing your landing page…");
     try {
       // The list endpoint omits the long text fields the AI needs.
-      const full: any = (
-        await axios.get(`${BASE_URL_ADMIN}/products/single/${product.id}`)
-      ).data?.result;
-      const asList = (v: any) =>
-        Array.isArray(v)
-          ? v
-          : String(v ?? "")
+      const { data } = await axios.get<{ result?: FullProduct }>(
+        `${BASE_URL_ADMIN}/products/single/${product.id}`,
+      );
+      const full = data?.result;
+      const asList = (value: unknown): string[] =>
+        Array.isArray(value)
+          ? value
+          : String(value ?? "")
               .split(",")
               .map((s) => s.trim())
               .filter(Boolean);
@@ -739,28 +270,27 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
         addOnTitle: ai.addOnTitle,
       }));
       toast.success("Done — review the copy, then save", { id: toastId });
-    } catch (error: any) {
-      toast.error(error?.message ?? "AI generation failed", { id: toastId });
+    } catch (error) {
+      toast.error((error as Error)?.message ?? "AI generation failed", { id: toastId });
     } finally {
       setAiBusy(false);
     }
   };
 
-  /* ------------------------------ reviews ------------------------------ */
   const importReviews = async () => {
     if (!product) return toast.error("Pick a product first");
     setImportingReviews(true);
     try {
-      const res = await axios.get(`${BASE_URL_ADMIN}/review/get-all`, {
+      const res = await axios.get<{ reviews?: ProductReview[] }>(`${BASE_URL_ADMIN}/review/get-all`, {
         params: { productId: product._id, isApproved: true, size: 12, page: 1 },
       });
       const reviews: LandingTestimonial[] = (res.data?.reviews ?? [])
-        .filter((r: any) => r?.reviewMessage?.trim())
+        .filter((r) => r?.reviewMessage?.trim())
         .slice(0, 6)
-        .map((r: any) => ({
+        .map((r) => ({
           name: r.reviewerName ?? "",
           location: "",
-          text: r.reviewMessage,
+          text: r.reviewMessage ?? "",
           rating: Math.max(1, Math.min(5, Number(r.rating) || 5)),
         }));
       if (!reviews.length) {
@@ -776,7 +306,6 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
     }
   };
 
-  /* -------------------------------- save -------------------------------- */
   const { api: createApi } = adminAddNewLandingPageProductApi();
   const { mutateAsync: createPage } = useMutation(createApi);
   const { api: updateApi } = adminUpdateLandingPageProductApi(landingSlug);
@@ -816,7 +345,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
         navigate(ROUTES.PRODUCTS.LANDING_EDIT(payload.slug), { replace: true });
       }
     } catch (error) {
-      toast.error(saveErrorMessage(error, "Couldn't save the landing page"));
+      toast.error(getApiErrorMessage(error, "Couldn't save the landing page"));
     } finally {
       setSaving(false);
     }
@@ -826,253 +355,293 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
   const isLegacy = selectedTheme !== NEW_DESIGN;
   const addOnIds = useMemo(() => addOns.map((a) => a._id), [addOns]);
 
-  if (type === "edit" && pageLoading) {
+  const isNew = type === "new";
+  const isLoadingPage = !isNew && pageLoading;
+  const isBlocked = isLoadingPage || (!isNew && pageFailed);
+
+  /** Binds a field to one text of the page copy. */
+  const copy = (key: CopyKey) => ({
+    value: content[key],
+    onChange: (event: { target: { value: string } }) =>
+      set(key, event.target.value),
+  });
+
+  const header = (
+    <PageHeader
+      title={isNew ? "New landing page" : title || "Edit landing page"}
+      description={
+        isBlocked ? undefined : (
+          <span className="break-all">/landingpage/{toSlug(slug) || "…"}</span>
+        )
+      }
+      actions={
+        isNew || isBlocked ? undefined : (
+          <a
+            href={liveUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonClass("secondary", "md")}
+          >
+            <FiExternalLink aria-hidden /> View page
+          </a>
+        )
+      }
+    />
+  );
+
+  if (isBlocked)
     return (
-      <div role="status" aria-label="Loading" className="space-y-4">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-40 w-full" />
-        <Skeleton className="h-72 w-full" />
+      <div className="mx-auto w-full max-w-6xl">
+        {header}
+        {isLoadingPage ? (
+          <div role="status" aria-label="Loading" className="space-y-4">
+            <Skeleton className="h-40 w-full rounded-lg" />
+            <Skeleton className="h-72 w-full rounded-lg" />
+          </div>
+        ) : (
+          <Panel>
+            <ErrorState
+              message="The landing page could not be loaded."
+              onRetry={reloadPage}
+            />
+          </Panel>
+        )}
       </div>
     );
-  }
 
-  /* -------------------------------- UI -------------------------------- */
   return (
-    <div className="pb-10">
-      <div className="sticky -top-4 z-20 -mx-4 -mt-4 mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-3 lg:-top-6 lg:-mx-6 lg:-mt-6 lg:px-6">
-        <div className="min-w-0 flex-1 basis-60">
-          <Link
-            to={ROUTES.PRODUCTS.LANDING("1")}
-            className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-900"
-          >
-            <FiArrowLeft aria-hidden className="size-3.5" /> Landing pages
-          </Link>
-          <h1 className="truncate text-lg font-semibold text-gray-900">
-            {type === "new" ? "New landing page" : title || "Edit landing page"}
-          </h1>
-          <p className="truncate text-xs text-gray-500">
-            /landingpage/{toSlug(slug) || "…"}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {type === "edit" ? (
-            <a
-              href={liveUrl}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonClass("secondary", "md")}
-            >
-              <FiExternalLink aria-hidden className="size-3.5" /> View page
-            </a>
-          ) : null}
-          <Button
-            variant="primary"
-            onClick={handleSave}
-            disabled={saving || !canSave}
-          >
-            {saving ? "Saving…" : type === "new" ? "Create page" : "Save changes"}
-          </Button>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-6xl">
+      {header}
 
       {isLegacy ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <span>
-            This page uses the old design {selectedTheme}. The sections below
-            only appear on the new design.
-          </span>
-          <Button size="sm" onClick={() => setSelectedTheme(NEW_DESIGN)}>
-            Switch to the new design
-          </Button>
-        </div>
+        <Alert
+          tone="warning"
+          className="mb-5"
+          title={`This page uses the old design ${selectedTheme}`}
+          action={
+            <Button size="sm" onClick={() => setSelectedTheme(NEW_DESIGN)}>
+              Switch to the new design
+            </Button>
+          }
+        >
+          The sections below only appear on the new design.
+        </Alert>
       ) : null}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        {/* ------------------------------- main column ------------------------------- */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card
-            id="product" title="Product"
-            subtitle="The product this page sells. Its variants appear in the order form automatically."
-          >
-            {product ? (
-              <ProductRow
-                product={product}
-                extra={
-                  product.variantCount ? (
-                    <p className="text-xs text-gray-500">
-                      {product.variantCount} other variant
-                      {product.variantCount === 1 ? "" : "s"} will be selectable
-                    </p>
-                  ) : null
-                }
-              />
-            ) : null}
-            <div className={product ? "mt-3" : ""}>
-              <ProductSearch
-                onPick={pickProduct}
-                placeholder={
-                  product
-                    ? "Change product: search name or SKU"
-                    : "Search product by name or SKU (e.g. GMK-P1553)"
-                }
-              />
-            </div>
-          </Card>
+      <div className="grid items-start gap-8 lg:grid-cols-[11rem_minmax(0,1fr)]">
+        <nav
+          aria-label="Page sections"
+          className="sticky top-0 hidden lg:block"
+        >
+          <ul className="m-0 list-none p-0">
+            {SECTIONS.map(([id, label]) => (
+              <li key={id} className="m-0">
+                <a
+                  href={`#${id}`}
+                  className="block rounded-md px-2.5 py-1.5 text-ui text-gray-600 transition-colors duration-150 hover:bg-gray-200/60 hover:text-gray-900"
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
 
-          {/* AI creator */}
-          <Card
-            title="Create with AI"
-            subtitle="Writes every section in Bangla from the product's details: headline, problems, benefits, ingredients, FAQ and more. It replaces the current copy; images, add-ons and reviews stay as they are."
+        <Panel>
+          <FormSection
+            id="product"
+            title="Product"
+            description="The product this page sells. Its variants appear in the order form automatically."
           >
-            <TextField
+            {product ? <ProductRow product={product} /> : null}
+            <ProductSearch
+              label={product ? "Change product" : "Find product"}
+              required={!product}
+              onPick={pickProduct}
+              placeholder="Search by name or SKU"
+            />
+          </FormSection>
+
+          <FormSection
+            id="ai"
+            title="Create with AI"
+            description="Writes every section in Bangla from the product's details. It replaces the current copy; images, add-ons and reviews stay as they are."
+          >
+            <TextAreaField
               label="Notes for the AI (optional)"
               value={aiNotes}
-              onChange={setAiNotes}
-              multiline
-              placeholder="e.g. Eid offer: free delivery this week. Target: wedding guests, first-time buyers. Friendly tone."
+              onChange={(event) => setAiNotes(event.target.value)}
+              placeholder="e.g. Eid offer: free delivery this week. For wedding guests and first-time buyers. Friendly tone."
             />
-            <Button
-              className="mt-3"
-              icon={<FiZap aria-hidden />}
-              onClick={runAi}
-              loading={aiBusy}
-              disabled={aiBusy || !product}
-            >
-              {aiBusy ? "Writing…" : "Generate page"}
-            </Button>
-          </Card>
+            <div>
+              <Button
+                icon={<FiZap />}
+                onClick={runAi}
+                loading={aiBusy}
+                disabled={!product}
+              >
+                Generate page
+              </Button>
+            </div>
+          </FormSection>
 
-          <Card
-            id="hero" title="Hero"
-            subtitle="The first screen customers see."
+          <FormSection
+            id="design"
+            title="Design"
+            description="Empty sections are hidden on the page, so only fill what you have."
           >
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormGrid>
+              <SelectField
+                label="Layout"
+                value={String(selectedTheme)}
+                options={DESIGN_OPTIONS}
+                placeholder={`Old design ${selectedTheme}`}
+                onChange={(event) =>
+                  setSelectedTheme(Number(event.target.value))
+                }
+              />
+              <ColorField
+                label="Brand colour"
+                value={content.accentColor}
+                fallback={EMPTY_CONTENT.accentColor}
+                presets={ACCENT_COLORS}
+                onChange={(color) => set("accentColor", color)}
+              />
+            </FormGrid>
+          </FormSection>
+
+          <FormSection
+            id="hero"
+            title="Hero"
+            description="The first screen customers see."
+          >
+            <FormGrid>
               <TextField
-                label="Page title (headline)"
+                label="Page title"
+                required
                 value={title}
-                onChange={setTitle}
+                onChange={(event) => setTitle(event.target.value)}
                 placeholder="Dhakai Jamdani Saree"
               />
               <TextField
                 label="Page link"
+                required
                 value={slug}
-                onChange={(v) => {
+                onChange={(event) => {
                   setSlugTouched(true);
-                  setSlug(v);
+                  setSlug(event.target.value);
                 }}
-                hint={`bongoboti.com/landingpage/${toSlug(slug) || "…"}`}
+                helper={
+                  <span className="break-all">
+                    bongoboti.com/landingpage/{toSlug(slug) || "…"}
+                  </span>
+                }
               />
               <TextField
-                label="Highlight line (under the title)"
+                label="Highlight line"
+                helper="Shown under the title."
                 value={punchLine}
-                onChange={setPunchLine}
+                onChange={(event) => setPunchLine(event.target.value)}
                 placeholder="ক্লিনজিং এর সাথে পান গ্লাস স্কিন এর গ্লো!"
               />
               <TextField
                 label="Badge"
-                value={content.heroBadge}
-                onChange={(v) => set("heroBadge", v)}
+                {...copy("heroBadge")}
                 placeholder="অরিজিনাল কোরিয়ান ক্লিনজার"
               />
-              <TextField
-                className="md:col-span-2"
+              <TextAreaField
+                className="sm:col-span-full"
                 label="Short description"
-                value={content.heroDescription}
-                onChange={(v) => set("heroDescription", v)}
-                multiline
+                {...copy("heroDescription")}
               />
               <TextField
                 label="Rating line"
-                value={content.ratingText}
-                onChange={(v) => set("ratingText", v)}
+                {...copy("ratingText")}
                 placeholder="৫.০ — বেস্ট সেলিং কোরিয়ান ক্লিনজার"
               />
               <TextField
                 label="Order button label"
-                value={content.ctaLabel}
-                onChange={(v) => set("ctaLabel", v)}
+                {...copy("ctaLabel")}
                 placeholder="এখনই অর্ডার করুন"
               />
               <ImageField
                 label="Hero image"
                 value={imageUrl}
                 onChange={setImageUrl}
-                hint="Leave empty to use the product photo."
+                helper="Leave empty to use the product photo."
               />
-            </div>
-          </Card>
+            </FormGrid>
+          </FormSection>
 
-          <Card id="top-bar" title="Top bar & trust stats">
-            <h3 className={fieldLabelClass}>Announcement bar</h3>
+          <FormSection id="top-bar" title="Top bar and stats">
             <ItemsEditor<{ text: string }>
+              title="Announcement bar"
               items={content.announcements.map((text) => ({ text }))}
               onChange={(items) =>
                 set(
                   "announcements",
-                  items.map((i) => i.text),
+                  items.map((item) => item.text),
                 )
               }
-              fields={[{ key: "text", label: "e.g. ১০০% অরিজিনাল কোরিয়ান প্রোডাক্ট" }]}
+              fields={[
+                { key: "text", label: "e.g. ১০০% অরিজিনাল কোরিয়ান প্রোডাক্ট" },
+              ]}
               newItem={() => ({ text: "" })}
               addLabel="Add line"
               max={5}
             />
-            <h3 className={`${fieldLabelClass} mt-6`}>Stats band (4 work best)</h3>
             <ItemsEditor
+              title="Stats band (4 work best)"
               items={content.stats}
               onChange={(items) => set("stats", items)}
               fields={[
                 { key: "icon", label: "Icon", kind: "icon" },
-                { key: "value", label: "Value (e.g. ১০০%)" },
-                { key: "label", label: "Label (e.g. অরিজিনাল কোরিয়ান)" },
+                { key: "value", label: "Value", placeholder: "১০০%" },
+                { key: "label", label: "Label", placeholder: "অরিজিনাল কোরিয়ান" },
               ]}
               newItem={() => ({ icon: "star", value: "", label: "" })}
               addLabel="Add stat"
               max={4}
             />
-          </Card>
+          </FormSection>
 
-          <Card id="problems" title="Problems it solves">
-            <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormSection id="problems" title="Problems it solves">
+            <FormGrid>
               <TextField
                 label="Section title"
-                value={content.problemsTitle}
-                onChange={(v) => set("problemsTitle", v)}
+                {...copy("problemsTitle")}
                 placeholder="ত্বকের এই সমস্যাগুলো কি আপনারও?"
               />
-              <TextField
-                label="Subtitle"
-                value={content.problemsSubtitle}
-                onChange={(v) => set("problemsSubtitle", v)}
-              />
-            </div>
+              <TextField label="Subtitle" {...copy("problemsSubtitle")} />
+            </FormGrid>
             <ItemsEditor<LandingTextItem>
+              title="Problems"
               items={content.problems}
               onChange={(items) => set("problems", items)}
               fields={[
                 { key: "title", label: "Problem" },
-                { key: "description", label: "One line about it", kind: "textarea" },
+                {
+                  key: "description",
+                  label: "One line about it",
+                  kind: "textarea",
+                },
               ]}
               newItem={() => ({ title: "", description: "" })}
               addLabel="Add problem"
             />
-          </Card>
+          </FormSection>
 
-          <Card id="benefits" title="How it works & ingredients">
-            <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormSection id="benefits" title="How it works">
+            <FormGrid>
               <TextField
-                label="Benefits title"
-                value={content.benefitsTitle}
-                onChange={(v) => set("benefitsTitle", v)}
+                label="Section title"
+                {...copy("benefitsTitle")}
                 placeholder="যেভাবে কাজ করে"
               />
-              <TextField
-                label="Subtitle"
-                value={content.benefitsSubtitle}
-                onChange={(v) => set("benefitsSubtitle", v)}
-              />
-            </div>
+              <TextField label="Subtitle" {...copy("benefitsSubtitle")} />
+            </FormGrid>
             <ItemsEditor<LandingTextItem>
+              title="Benefits"
               items={content.benefits}
               onChange={(items) => set("benefits", items)}
               fields={[
@@ -1083,20 +652,19 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               newItem={() => ({ icon: "sparkle", title: "", description: "" })}
               addLabel="Add benefit"
             />
-            <div className="mt-6 mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          </FormSection>
+
+          <FormSection id="ingredients" title="Ingredients">
+            <FormGrid>
               <TextField
-                label="Ingredients title"
-                value={content.ingredientsTitle}
-                onChange={(v) => set("ingredientsTitle", v)}
+                label="Section title"
+                {...copy("ingredientsTitle")}
                 placeholder="যা যা আছে ভেতরে"
               />
-              <TextField
-                label="Subtitle"
-                value={content.ingredientsSubtitle}
-                onChange={(v) => set("ingredientsSubtitle", v)}
-              />
-            </div>
+              <TextField label="Subtitle" {...copy("ingredientsSubtitle")} />
+            </FormGrid>
             <ItemsEditor<LandingTextItem>
+              title="Ingredients"
               items={content.ingredients}
               onChange={(items) => set("ingredients", items)}
               fields={[
@@ -1106,76 +674,68 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               newItem={() => ({ title: "", description: "" })}
               addLabel="Add ingredient"
             />
-          </Card>
+          </FormSection>
 
-          <Card
-            id="before-after" title="Before & after"
-            subtitle="Shown as a drag-to-compare slider. Both images are needed; use real customer photos."
+          <FormSection
+            id="before-after"
+            title="Before and after"
+            description="Shown as a drag-to-compare slider. Both images are needed; use real customer photos."
           >
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormGrid>
               <TextField
                 label="Section title"
-                value={content.beforeAfterTitle}
-                onChange={(v) => set("beforeAfterTitle", v)}
+                {...copy("beforeAfterTitle")}
                 placeholder="ব্যবহারের আগে ও পরে"
               />
-              <TextField
-                label="Subtitle"
-                value={content.beforeAfterSubtitle}
-                onChange={(v) => set("beforeAfterSubtitle", v)}
-              />
+              <TextField label="Subtitle" {...copy("beforeAfterSubtitle")} />
               <ImageField
                 label="Before image"
                 value={content.beforeImage}
-                onChange={(v) => set("beforeImage", v)}
+                onChange={(key) => set("beforeImage", key)}
               />
               <ImageField
                 label="After image"
                 value={content.afterImage}
-                onChange={(v) => set("afterImage", v)}
+                onChange={(key) => set("afterImage", key)}
               />
               <TextField
                 label="Before label"
-                value={content.beforeLabel}
-                onChange={(v) => set("beforeLabel", v)}
+                {...copy("beforeLabel")}
                 placeholder="ব্যবহারের আগে"
               />
               <TextField
                 label="After label"
-                value={content.afterLabel}
-                onChange={(v) => set("afterLabel", v)}
+                {...copy("afterLabel")}
                 placeholder="গ্লাস স্কিন গ্লো"
               />
-            </div>
-          </Card>
+            </FormGrid>
+          </FormSection>
 
-          <Card
-            id="reviews" title="Customer reviews"
-            subtitle="Import the product's real, approved reviews, then edit or trim as needed."
-            action={
+          <FormSection
+            id="reviews"
+            title="Customer reviews"
+            description="Import the product's real, approved reviews, then edit or trim as needed."
+            aside={
               <Button
                 size="sm"
                 onClick={importReviews}
-                disabled={importingReviews || !product}
+                loading={importingReviews}
+                disabled={!product}
               >
-                {importingReviews ? "Importing…" : "Import reviews"}
+                Import reviews
               </Button>
             }
           >
-            <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormGrid>
               <TextField
                 label="Section title"
-                value={content.testimonialsTitle}
-                onChange={(v) => set("testimonialsTitle", v)}
+                {...copy("testimonialsTitle")}
                 placeholder="ক্রেতাদের অভিজ্ঞতা"
               />
-              <TextField
-                label="Subtitle"
-                value={content.testimonialsSubtitle}
-                onChange={(v) => set("testimonialsSubtitle", v)}
-              />
-            </div>
+              <TextField label="Subtitle" {...copy("testimonialsSubtitle")} />
+            </FormGrid>
             <ItemsEditor<LandingTestimonial>
+              title="Reviews"
               items={content.testimonials}
               onChange={(items) => set("testimonials", items)}
               fields={[
@@ -1188,46 +748,42 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               addLabel="Add review"
               max={6}
             />
-          </Card>
+          </FormSection>
 
-          <Card id="offer" title="Offer card & guarantee">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FormSection id="offer" title="Offer and guarantee">
+            <FormGrid>
               <ImageField
                 label="Offer card image"
                 value={content.showcaseImage}
-                onChange={(v) => set("showcaseImage", v)}
-                hint="A lifestyle or range photo. Empty uses the product photo."
+                onChange={(key) => set("showcaseImage", key)}
+                helper="A lifestyle or range photo. Empty uses the product photo."
               />
-              <TextField
+              <TextAreaField
                 label="Offer card line"
-                value={content.showcaseSubtitle}
-                onChange={(v) => set("showcaseSubtitle", v)}
-                multiline
+                {...copy("showcaseSubtitle")}
               />
               <TextField
+                className="sm:col-span-full"
                 label="Guarantee title"
-                value={content.guaranteeTitle}
-                onChange={(v) => set("guaranteeTitle", v)}
+                {...copy("guaranteeTitle")}
                 placeholder="১০০% অরিজিনাল প্রোডাক্টের নিশ্চয়তা"
               />
-              <TextField
+              <TextAreaField
+                className="sm:col-span-full"
                 label="Guarantee text"
-                value={content.guaranteeText}
-                onChange={(v) => set("guaranteeText", v)}
-                multiline
+                {...copy("guaranteeText")}
               />
-            </div>
-          </Card>
+            </FormGrid>
+          </FormSection>
 
-          <Card id="faq" title="FAQ">
+          <FormSection id="faq" title="FAQ">
             <TextField
-              className="mb-3"
               label="Section title"
-              value={content.faqTitle}
-              onChange={(v) => set("faqTitle", v)}
+              {...copy("faqTitle")}
               placeholder="সাধারণ কিছু প্রশ্ন"
             />
             <ItemsEditor<{ question: string; answer: string }>
+              title="Questions"
               items={faqs}
               onChange={setFaqs}
               fields={[
@@ -1237,166 +793,95 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               newItem={() => ({ question: "", answer: "" })}
               addLabel="Add question"
             />
-          </Card>
-        </div>
+          </FormSection>
 
-        {/* ------------------------------- side column ------------------------------- */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <nav aria-label="Page sections" className="hidden xl:block">
-            <h2 className="mb-1.5 text-xs font-medium text-gray-700">
-              Sections, in page order
-            </h2>
-            <ul className="m-0 list-none border-l border-line">
-              {SECTIONS.map(([id, label]) => (
-                <li key={id} className="m-0">
-                  <a
-                    href={`#${id}`}
-                    className="block py-1 pl-3 text-[13px] text-gray-500 transition-colors hover:text-gray-900"
-                  >
-                    {label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <Card title="Design">
-            <label htmlFor="landing-layout" className={fieldLabelClass}>
-              Layout
-            </label>
-            <select
-              id="landing-layout"
-              className={inputClass}
-              value={selectedTheme}
-              onChange={(e) => setSelectedTheme(Number(e.target.value))}
-            >
-              <option value={NEW_DESIGN}>New design (recommended)</option>
-              {[1, 2, 3, 4, 6, 7].map((n) => (
-                <option key={n} value={n}>
-                  Old design {n}
-                </option>
-              ))}
-            </select>
-            <p className={`${fieldLabelClass} mt-4`}>Brand colour</p>
-            <div className="flex items-center gap-2">
-              <input
-                type="color"
-                aria-label="Brand colour picker"
-                value={content.accentColor || "#1f5a35"}
-                onChange={(e) => set("accentColor", e.target.value)}
-                className="h-9 w-12 shrink-0 cursor-pointer rounded-md border border-gray-300 bg-white p-1"
-              />
-              <input
-                aria-label="Brand colour hex code"
-                className={inputClass}
-                value={content.accentColor}
-                onChange={(e) => set("accentColor", e.target.value)}
-              />
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {["#1f5a35", "#700c25", "#9d174d", "#1e3a8a", "#0f766e", "#111827"].map(
-                (color) => (
-                  <button
-                    type="button"
-                    key={color}
-                    title={color}
-                    aria-label={`Use colour ${color}`}
-                    aria-pressed={content.accentColor === color}
-                    onClick={() => set("accentColor", color)}
-                    className="size-6 cursor-pointer rounded-full border-2 border-white ring-1 ring-gray-300 aria-pressed:ring-2 aria-pressed:ring-gray-900"
-                    style={{ background: color }}
-                  />
-                ),
-              )}
-            </div>
-          </Card>
-
-          <Card
+          <FormSection
+            id="order-form"
             title="Order form"
-            subtitle="Customers can buy the main product (any variant) plus add-ons in one order."
+            description="Customers can buy the main product and add-ons in one order. Delivery charge, cash on delivery and bKash are added automatically."
           >
-            <div className="flex flex-col gap-3">
-              <AdminToggleField
-                label="Show variants"
-                description="Let customers pick a size/variant"
-                checked={content.showVariants !== false}
-                onChange={(v) => set("showVariants", v)}
-              />
+            <Switch
+              label="Show variants"
+              description="Let customers pick a size or variant"
+              checked={content.showVariants !== false}
+              onChange={(checked) => set("showVariants", checked)}
+            />
+            <FormGrid>
               <TextField
                 label="Form title"
-                value={content.orderTitle}
-                onChange={(v) => set("orderTitle", v)}
+                {...copy("orderTitle")}
                 placeholder="অর্ডার করতে নিচের ফর্মটি পূরণ করুন"
               />
-              <TextField
-                label="Form subtitle"
-                value={content.orderSubtitle}
-                onChange={(v) => set("orderSubtitle", v)}
-              />
+              <TextField label="Form subtitle" {...copy("orderSubtitle")} />
               <TextField
                 label="Add-ons heading"
-                value={content.addOnTitle}
-                onChange={(v) => set("addOnTitle", v)}
+                {...copy("addOnTitle")}
                 placeholder="সাথে নিতে পারেন"
               />
-
-              <div>
-                <h3 className={fieldLabelClass}>
-                  Add-on products ({addOns.length})
-                </h3>
-                <Button
-                  size="sm"
-                  icon={<FiPlus aria-hidden />}
-                  onClick={() => setAddOnPickerOpen(true)}
-                >
-                  {addOns.length ? "Add or remove products" : "Add products"}
-                </Button>
-                <div className="mt-2 flex flex-col gap-2">
+            </FormGrid>
+            <Field
+              group
+              label={`Add-on products (${addOns.length})`}
+              helper="Out-of-stock add-ons are hidden from customers automatically."
+            >
+              {addOns.length ? (
+                <ul className="m-0 mb-3 list-none divide-y divide-line rounded-md border border-line p-0">
                   {addOns.map((addOn) => (
-                    <ProductRow
-                      key={addOn._id}
-                      product={addOn}
-                      onRemove={() =>
-                        setAddOns((current) =>
-                          current.filter((a) => a._id !== addOn._id),
-                        )
-                      }
-                    />
+                    <li key={addOn._id} className="m-0 px-3 py-2">
+                      <ProductRow
+                        product={addOn}
+                        onRemove={() =>
+                          setAddOns((current) =>
+                            current.filter((a) => a._id !== addOn._id),
+                          )
+                        }
+                      />
+                    </li>
                   ))}
-                  {!addOns.length ? (
-                    <p className="text-xs text-gray-500">
-                      No add-ons yet. Out-of-stock add-ons are hidden from
-                      customers automatically.
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          <AddOnPickerModal
-            open={addOnPickerOpen}
-            onClose={() => setAddOnPickerOpen(false)}
-            selectedIds={addOnIds}
-            mainProductId={product?._id}
-            onToggle={(picked, add) =>
-              setAddOns((current) =>
-                add
-                  ? current.some((a) => a._id === picked._id)
-                    ? current
-                    : [...current, toPicked(picked)]
-                  : current.filter((a) => a._id !== picked._id),
-              )
-            }
-          />
-
-          <p className="text-xs text-gray-500">
-            Tip: empty sections are hidden on the page, so you only fill what you
-            have. Delivery charge and cash on delivery / bKash are added to the
-            form automatically.
-          </p>
-        </div>
+                </ul>
+              ) : null}
+              <Button
+                size="sm"
+                icon={<FiPlus />}
+                onClick={() => setAddOnPickerOpen(true)}
+              >
+                {addOns.length ? "Add or remove products" : "Add products"}
+              </Button>
+            </Field>
+          </FormSection>
+        </Panel>
       </div>
+
+      <FormFooter
+        status={
+          canSave ? undefined : "Pick a product and fill in the title and link."
+        }
+      >
+        <Button
+          variant="primary"
+          onClick={handleSave}
+          loading={saving}
+          disabled={!canSave}
+        >
+          {isNew ? "Create page" : "Save changes"}
+        </Button>
+      </FormFooter>
+
+      <AddOnPickerModal
+        open={addOnPickerOpen}
+        onClose={() => setAddOnPickerOpen(false)}
+        selectedIds={addOnIds}
+        mainProductId={product?._id}
+        onToggle={(picked, add) =>
+          setAddOns((current) =>
+            add
+              ? current.some((a) => a._id === picked._id)
+                ? current
+                : [...current, toPicked(picked)]
+              : current.filter((a) => a._id !== picked._id),
+          )
+        }
+      />
     </div>
   );
 };

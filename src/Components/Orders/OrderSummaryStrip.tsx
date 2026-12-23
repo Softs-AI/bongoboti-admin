@@ -1,28 +1,53 @@
-import { Skeleton, Tabs } from "@/Components/ui";
+import {
+  Button,
+  formatCompact,
+  formatNumber,
+  formatTaka,
+  Menu,
+  Skeleton,
+  Tabs,
+} from "@/Components/ui";
+import { orderStatusList } from "@/Components/utils/filterOptionData";
 import { AdminOrderListSummary } from "@/services/adminOrdersServices";
-
-const compactTaka = (value: number) => {
-  const n = Number(value || 0);
-  if (n >= 10000000) return `৳${(n / 10000000).toFixed(1)}Cr`;
-  if (n >= 100000) return `৳${(n / 100000).toFixed(1)}L`;
-  if (n >= 1000) return `৳${(n / 1000).toFixed(1)}K`;
-  return `৳${Math.round(n)}`;
-};
+import { FiChevronDown } from "react-icons/fi";
 
 interface Props {
   summary?: AdminOrderListSummary;
+  /** The counts could not be loaded; the statuses still filter. */
+  isError?: boolean;
   activeStatus: string;
   onSelect: (status: string) => void;
 }
 
+interface StatusEntry {
+  status: string;
+  count?: number;
+  amount?: number;
+}
+
+/** Statuses worked through every day. The menu lists all of them. */
+const MAIN_STATUSES = [
+  "Pending",
+  "Confirmed",
+  "Packaging",
+  "Parcel Sent",
+  "Delivered",
+  "Cancelled",
+];
+
 /**
- * Status tabs with the count and amount for the list's current filters.
- * Choosing the active status again clears it.
+ * Status tabs with counts for the list's current filters, and a menu with
+ * every status and its amount. Choosing the active status again clears it.
  */
-const OrderSummaryStrip = ({ summary, activeStatus, onSelect }: Props) => {
-  if (!summary) {
+const OrderSummaryStrip = ({
+  summary,
+  isError = false,
+  activeStatus,
+  onSelect,
+}: Props) => {
+  if (!summary && !isError) {
     return (
-      <div className="mb-3 flex h-[37px] items-center gap-5 border-b border-line">
+      <div className="mb-3 flex h-10 shrink-0 items-center gap-5 border-b border-line">
         <Skeleton className="h-3.5 w-16" />
         <Skeleton className="h-3.5 w-24" />
         <Skeleton className="h-3.5 w-24" />
@@ -30,53 +55,95 @@ const OrderSummaryStrip = ({ summary, activeStatus, onSelect }: Props) => {
     );
   }
 
-  const total = summary.total;
-  const tab = (value: string, label: string, count: number, amount: number) => ({
-    value,
-    label: (
-      <span
-        title={`${label}: ${count.toLocaleString()} orders, ৳${Math.round(
-          amount,
-        ).toLocaleString()}`}
-      >
-        {label}{" "}
-        <span className="text-gray-900 tabular-nums">
-          {count.toLocaleString()}
-        </span>{" "}
-        <span className="text-xs font-normal text-gray-500 tabular-nums">
-          {compactTaka(amount)}
-        </span>
-      </span>
-    ),
-  });
+  const all: StatusEntry = {
+    status: "",
+    count: summary?.total.count,
+    amount: summary?.total.amount,
+  };
+  const statuses: StatusEntry[] =
+    summary?.statuses ??
+    orderStatusList.map((option) => ({ status: String(option.value) }));
+  const select = (status: string) =>
+    onSelect(status && status === activeStatus ? "" : status);
 
-  const percent = (count: number) =>
-    total.count ? Math.round((count / total.count) * 100) : 0;
-  const delivered =
-    summary.statuses.find((s) => s.status === "Delivered")?.count ?? 0;
-  const cancelled = summary.statuses
-    .filter((s) => ["Cancelled", "Duplicate Order"].includes(s.status))
-    .reduce((n, s) => n + s.count, 0);
+  const inTabs = [
+    all,
+    ...statuses.filter(
+      ({ status }) => MAIN_STATUSES.includes(status) || status === activeStatus,
+    ),
+  ];
+  // A status from the address may have no orders under these filters.
+  if (!inTabs.some(({ status }) => status === activeStatus))
+    inTabs.push({ status: activeStatus, count: 0, amount: 0 });
+
+  const share = (names: string[]) => {
+    if (!summary?.total.count) return 0;
+    const count = summary.statuses
+      .filter(({ status }) => names.includes(status))
+      .reduce((sum, entry) => sum + entry.count, 0);
+    return Math.round((count / summary.total.count) * 100);
+  };
 
   return (
-    <div className="mb-3 flex items-end border-b border-line">
+    <div className="mb-3 flex shrink-0 items-center gap-4 border-b border-line">
       <Tabs
         label="Order status"
-        className="min-w-0 flex-1 border-b-0! [scrollbar-width:none]"
-        value={activeStatus || ""}
-        onChange={(status) =>
-          onSelect(status && status === activeStatus ? "" : status)
-        }
-        options={[
-          tab("", "All", total.count, total.amount),
-          ...summary.statuses.map((s) =>
-            tab(s.status, s.status || "Unknown", s.count, s.amount),
+        className="flex-1 border-b-0!"
+        value={activeStatus}
+        onChange={select}
+        options={inTabs.map(({ status, count, amount }) => ({
+          value: status,
+          label: (
+            <span
+              title={
+                count === undefined
+                  ? undefined
+                  : `${formatNumber(count)} orders, ${formatTaka(amount)}`
+              }
+            >
+              {status || "All"}
+              {count === undefined ? null : (
+                <span className="ml-1.5 font-normal text-gray-500 tabular-nums">
+                  {formatNumber(count)}
+                </span>
+              )}
+            </span>
           ),
-        ]}
+        }))}
       />
-      <p className="hidden shrink-0 py-2.5 pl-6 text-xs text-gray-500 tabular-nums lg:block">
-        {percent(delivered)}% delivered, {percent(cancelled)}% cancelled
-      </p>
+      {summary ? (
+        <p className="hidden shrink-0 text-xs text-gray-500 tabular-nums 2xl:block">
+          {share(["Delivered"])}% delivered,{" "}
+          {share(["Cancelled", "Duplicate Order"])}% cancelled
+        </p>
+      ) : null}
+      <Menu
+        width="w-72"
+        title={summary ? "Orders and amount" : "Counts could not be loaded"}
+        items={[all, ...statuses].map(({ status, count, amount }) => ({
+          key: status || "all",
+          label: status || "All",
+          active: status === activeStatus,
+          aside:
+            count === undefined
+              ? undefined
+              : `${formatNumber(count)}, ৳${formatCompact(amount)}`,
+          onClick: () => onSelect(status),
+        }))}
+        trigger={
+          <Button
+            size="sm"
+            variant="ghost"
+            className="shrink-0"
+            iconEnd={<FiChevronDown aria-hidden />}
+          >
+            <span className="max-sm:sr-only">All statuses</span>
+            <span aria-hidden className="sm:hidden">
+              More
+            </span>
+          </Button>
+        }
+      />
     </div>
   );
 };

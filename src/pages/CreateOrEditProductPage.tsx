@@ -1,9 +1,9 @@
-import AddOrEditProduct from "@/Components/ProductsPageComponents/AddOrEditProductModal";
+import ProductEditor from "@/Components/ProductsPageComponents/ProductEditor/ProductEditor";
 import { useParams } from "react-router-dom";
 
 const CreateOrEditProductPage = ({ type }: { type: string }) => {
   const { productId } = useParams();
-  return <AddOrEditProduct type={type} productId={productId ?? ""} />;
+  return <ProductEditor type={type} productId={productId ?? ""} />;
 };
 
 export default CreateOrEditProductPage;

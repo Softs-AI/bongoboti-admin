@@ -56,10 +56,10 @@ const AffiliateDashboard = () => {
   };
 
   return (
-    <div className="pb-6">
+    <div>
       <PageHeader
         title="Affiliate dashboard"
-        description="Payments can be requested once the withdrawable amount reaches ৳5,000."
+        description="Payments can be requested once the withdrawable amount reaches ৳5,000"
         actions={
           <Button
             variant="primary"
@@ -71,7 +71,7 @@ const AffiliateDashboard = () => {
         }
       />
       {hasNoRecord ? (
-        <Panel>
+        <Panel flush>
           <EmptyState
             icon={<FiUsers />}
             title="This account has no affiliate earnings"

@@ -14,8 +14,7 @@ const SettingsPage = () => {
   const activeTab = searchParams.get("tab") === "offers" ? "offers" : "shop";
 
   return (
-    // The save bar sticks to the edge of the scroll area, past its padding.
-    <div className="pb-8">
+    <div>
       <PageHeader
         title="Settings"
         description="How your store looks, sells and gets found."
@@ -25,7 +24,7 @@ const SettingsPage = () => {
         value={activeTab}
         options={TABS}
         onChange={(tab) => setSearchParams({ tab })}
-        className="overflow-y-hidden"
+        className="mb-6"
       />
 
       {activeTab === "offers" ? (

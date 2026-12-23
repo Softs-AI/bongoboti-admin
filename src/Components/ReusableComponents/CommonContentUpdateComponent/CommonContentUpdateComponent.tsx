@@ -1,4 +1,11 @@
-import { Button, ErrorState, PageHeader, Panel } from "@/Components/ui";
+import {
+  Button,
+  ErrorState,
+  PageHeader,
+  Panel,
+  Skeleton,
+} from "@/Components/ui";
+import { FORM_PAGE_CLASS } from "@/Components/SettingsUI/SettingsUI";
 import { useEffect, useState } from "react";
 
 import CustomTextEditorTwo from "../CustomTextEditorTwo";
@@ -8,6 +15,7 @@ interface Props {
   handleUpdate: (content: string) => void;
   previousValue: string;
   isLoading: boolean;
+  isSaving: boolean;
   /** The saved text could not be read, so saving would overwrite it unseen. */
   isError: boolean;
   onRetry: () => void;
@@ -18,6 +26,7 @@ const CommonContentUpdateComponent = ({
   handleUpdate,
   previousValue,
   isLoading,
+  isSaving,
   isError,
   onRetry,
 }: Props) => {
@@ -30,7 +39,7 @@ const CommonContentUpdateComponent = ({
 
   if (isError) {
     return (
-      <div className="mx-auto w-full max-w-5xl">
+      <div className={FORM_PAGE_CLASS}>
         <PageHeader title={label} />
         <Panel>
           <ErrorState
@@ -43,26 +52,40 @@ const CommonContentUpdateComponent = ({
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className={FORM_PAGE_CLASS}>
       <PageHeader
         title={label}
         description="Shown on the public website as soon as it is saved."
         actions={
           <Button
             variant="primary"
-            loading={isLoading}
+            disabled={isLoading}
+            loading={isSaving}
             onClick={() => handleUpdate(content)}
           >
             Save changes
           </Button>
         }
       />
-      <CustomTextEditorTwo
-        placeholder={`Enter ${label}`}
-        value={content}
-        handleChange={(value) => setContent(value)}
-        label=""
-      />
+      {isLoading ? (
+        <div role="status" aria-label={`Loading ${label}`}>
+          <Skeleton className="h-96 w-full" />
+        </div>
+      ) : (
+        <div
+          // Jodit keeps its placeholder over text that was set from outside.
+          className={`[&_.jodit-wysiwyg]:min-h-96! ${
+            content ? "[&_.jodit-placeholder]:hidden!" : ""
+          }`}
+        >
+          <CustomTextEditorTwo
+            placeholder={`Enter ${label}`}
+            value={content}
+            handleChange={(value) => setContent(value)}
+            label=""
+          />
+        </div>
+      )}
     </div>
   );
 };

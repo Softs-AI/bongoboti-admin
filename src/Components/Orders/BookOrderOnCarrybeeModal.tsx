@@ -1,36 +1,34 @@
-import { ContextDataType, DataContext } from "@/Context/DataProvider";
-import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import {
-  CarrybeeSuggestion,
   getCarrybeeAreasApi,
   getCarrybeeCitiesApi,
   getCarrybeeStoresApi,
   getCarrybeeZonesApi,
   resolveCarrybeeAddressApi,
   searchCarrybeeAreasApi,
-  SingleCourier,
 } from "@/services/courierServices";
-import { Document, pdf } from "@react-pdf/renderer";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useFormik } from "formik";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import * as Yup from "yup";
-import SinglePage from "../ReusableComponents/PDF/SinglePage";
-import { Button } from "../ui";
 import {
-  BookingFooter,
-  Field,
-  Section,
+  Alert,
+  Button,
+  Checkbox,
+  Combobox,
   SelectField,
   TextAreaField,
-} from "./CourierBookingFields";
+  TextField,
+} from "../ui";
+import CourierBookingLayout, { BookingSection } from "./CourierBookingLayout";
 import {
-  bookingBodyClass,
-  bookingFormClass,
-} from "./courierBookingStyles";
+  bookingField,
+  CourierFormProps,
+  getBookingErrorMessage,
+} from "./courierBookingHelpers";
+import { useBookedOrder } from "./useBookedOrder";
 
 /**
  * Booking an order on Carrybee — the same shape as the RedX form, with
@@ -79,9 +77,6 @@ const validationSchema = Yup.object().shape({
   special_instruction: Yup.string().max(254, "At most 254 characters"),
 });
 
-const getErrorMessage = (error: any) =>
-  error?.response?.data?.message || "Error on booking";
-
 /** Strips +880/880 and spaces so the form starts from 01XXXXXXXXX. */
 const toLocalPhone = (value?: string) => {
   let digits = String(value ?? "").replace(/\D/g, "");
@@ -93,17 +88,11 @@ const BookOrderOnCarrybeeModal = ({
   orderDetails,
   handleClose,
   selectedCourier,
-}: {
-  orderDetails?: AdminSingleOrderDetails;
-  handleClose: () => void;
-  selectedCourier: SingleCourier;
-}) => {
-  const queryClient = useQueryClient();
-  const { userDetails }: ContextDataType = useContext(DataContext);
+}: CourierFormProps) => {
+  const finishBooking = useBookedOrder(handleClose);
   const [isBooking, setIsBooking] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const courierId = selectedCourier._id;
 
@@ -156,21 +145,10 @@ const BookOrderOnCarrybeeModal = ({
         );
 
         toast.success("Order booked on Carrybee");
-        const blob = await pdf(
-          <Document>
-            <SinglePage
-              orderDetails={response?.data?.result}
-              userDetails={userDetails}
-            />
-          </Document>,
-        ).toBlob();
-
-        window.open(URL.createObjectURL(blob));
-        queryClient.invalidateQueries();
-        handleClose();
+        await finishBooking(response?.data?.result);
       } catch (error) {
         console.log(error);
-        toast.error(getErrorMessage(error));
+        toast.error(getBookingErrorMessage(error));
       } finally {
         setIsBooking(false);
       }
@@ -224,19 +202,13 @@ const BookOrderOnCarrybeeModal = ({
     [storesData],
   );
 
-  // Type-ahead: wait for a pause in typing before asking Carrybee.
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 400);
-    return () => window.clearTimeout(timer);
-  }, [search]);
-
-  const suggestApi = searchCarrybeeAreasApi(courierId, debouncedSearch);
+  const suggestApi = searchCarrybeeAreasApi(courierId, search);
   const { data: suggestData, isFetching: isSuggesting } = useQuery(
     suggestApi.getKey(),
     suggestApi.api,
-    { refetchOnWindowFocus: false, enabled: debouncedSearch.length >= 3 },
+    { refetchOnWindowFocus: false, enabled: search.length >= 3 },
   );
-  const suggestions = debouncedSearch.length >= 3 ? suggestData?.results ?? [] : [];
+  const suggestions = search.length >= 3 ? suggestData?.results ?? [] : [];
 
   /* ── Prefill ───────────────────────────────────────────────────────── */
 
@@ -287,10 +259,9 @@ const BookOrderOnCarrybeeModal = ({
     formik.setFieldValue("area_id", area || 0);
   };
 
-  const pickSuggestion = (item: CarrybeeSuggestion) => {
-    setLocation(item.city_id, item.zone_id, item.area_id);
-    setSearch("");
-    setDebouncedSearch("");
+  const pickSuggestion = (key: string) => {
+    const [city, zone, area] = key.split("-").map(Number);
+    setLocation(city, zone, area);
   };
 
   const detectFromAddress = async () => {
@@ -310,257 +281,225 @@ const BookOrderOnCarrybeeModal = ({
         toast.error("Carrybee could not read a location from this address");
       }
     } catch (error) {
-      toast.error(getErrorMessage(error));
+      toast.error(getBookingErrorMessage(error));
     } finally {
       setIsResolving(false);
     }
   };
 
-  const fieldError = (key: keyof typeof formik.values) =>
-    (formik.touched[key] || formik.submitCount > 0) && (formik.errors[key] as string | undefined);
-
   return (
-    <form onSubmit={formik.handleSubmit} className={bookingFormClass}>
-      <div className={bookingBodyClass}>
-        <Section title="Recipient">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field
-              label="Order ID"
-              value={formik.values.merchant_order_id}
-              onChange={(v) => formik.setFieldValue("merchant_order_id", v)}
-              error={fieldError("merchant_order_id")}
-            />
-            <Field
-              label="Recipient name"
-              value={formik.values.recipient_name}
-              onChange={(v) => formik.setFieldValue("recipient_name", v)}
-              error={fieldError("recipient_name")}
-            />
-            <Field
-              label="Phone"
-              value={formik.values.recipient_phone}
-              onChange={(v) => formik.setFieldValue("recipient_phone", v.replace(/\D/g, ""))}
-              inputMode="numeric"
-              error={fieldError("recipient_phone")}
-            />
-            <Field
-              label="Secondary phone"
-              value={formik.values.recipient_secondary_phone}
-              onChange={(v) =>
-                formik.setFieldValue("recipient_secondary_phone", v.replace(/\D/g, ""))
-              }
-              inputMode="numeric"
-              placeholder="Optional"
-              error={fieldError("recipient_secondary_phone")}
-            />
-            <Field
-              label="COD amount (৳)"
-              value={String(formik.values.collectable_amount)}
-              onChange={(v) => formik.setFieldValue("collectable_amount", v)}
-              inputMode="numeric"
-              error={fieldError("collectable_amount")}
-            />
-            <div className="sm:col-span-2">
-              <TextAreaField
-                label="Delivery address"
-                value={formik.values.recipient_address}
-                onChange={(v) => formik.setFieldValue("recipient_address", v)}
-                error={fieldError("recipient_address")}
-              />
-            </div>
-          </div>
-        </Section>
+    <CourierBookingLayout
+      orderDetails={orderDetails}
+      onSubmit={formik.handleSubmit}
+      onClose={handleClose}
+      isBooking={isBooking}
+      submitLabel="Book on Carrybee"
+    >
+      <BookingSection title="Recipient">
+        <TextField
+          label="Recipient name"
+          required
+          {...bookingField(formik, "recipient_name")}
+        />
+        <TextField
+          label="Phone"
+          required
+          inputMode="numeric"
+          {...bookingField(formik, "recipient_phone")}
+          onChange={(event) =>
+            formik.setFieldValue(
+              "recipient_phone",
+              event.target.value.replace(/\D/g, ""),
+            )
+          }
+        />
+        <TextAreaField
+          label="Delivery address"
+          required
+          rows={3}
+          className="sm:col-span-full"
+          {...bookingField(formik, "recipient_address")}
+        />
+        <TextField
+          label="Secondary phone"
+          inputMode="numeric"
+          placeholder="Optional"
+          {...bookingField(formik, "recipient_secondary_phone")}
+          onChange={(event) =>
+            formik.setFieldValue(
+              "recipient_secondary_phone",
+              event.target.value.replace(/\D/g, ""),
+            )
+          }
+        />
+      </BookingSection>
 
-        <Section title="Location">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="relative sm:col-span-2">
-              <Field
-                label="Find area"
-                value={search}
-                onChange={setSearch}
-                placeholder={
-                  orderDetails?.district
-                    ? `Type an area, zone or city (customer district: ${orderDetails.district})`
-                    : "Type an area, zone or city (3+ letters)"
-                }
-              />
-              {search.trim().length >= 3 ? (
-                <div className="absolute left-0 right-0 z-10 mt-1 max-h-56 overflow-y-auto rounded-lg bg-white shadow-popover">
-                  {isSuggesting && !suggestions.length ? (
-                    <p className="px-3 py-2 text-xs text-gray-500">Searching…</p>
-                  ) : suggestions.length ? (
-                    suggestions.map((item) => (
-                      <button
-                        type="button"
-                        key={`${item.city_id}-${item.zone_id}-${item.area_id}`}
-                        onClick={() => pickSuggestion(item)}
-                        className="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50 focus-visible:-outline-offset-2"
-                      >
-                        <span className="font-medium text-gray-800">{item.area_name}</span>
-                        <span className="text-gray-500">
-                          {" "}
-                          — {item.zone_name}, {item.city_name}
-                        </span>
-                      </button>
-                    ))
-                  ) : (
-                    <p className="px-3 py-2 text-xs text-gray-500">No matching area</p>
-                  )}
-                </div>
-              ) : null}
-            </div>
+      <BookingSection title="Location">
+        <Combobox
+          label="Find area"
+          className="sm:col-span-full"
+          placeholder="Type an area, zone or city (3 or more letters)"
+          helper={
+            orderDetails?.district
+              ? `Customer district: ${orderDetails.district}`
+              : "Fills in the city, zone and area below."
+          }
+          value=""
+          options={suggestions.map((item) => ({
+            value: `${item.city_id}-${item.zone_id}-${item.area_id}`,
+            label: item.area_name,
+            description: `${item.zone_name}, ${item.city_name}`,
+          }))}
+          onSearch={setSearch}
+          loading={isSuggesting && !suggestions.length}
+          emptyText={
+            search.length < 3 ? "Type 3 or more letters" : "No matching area"
+          }
+          onChange={pickSuggestion}
+        />
+        <Combobox
+          label="City"
+          placeholder="Choose a city"
+          loading={isCitiesLoading}
+          clearable
+          value={String(cityId || "")}
+          options={cities.map((city) => ({
+            value: String(city.id),
+            label: city.name,
+          }))}
+          onChange={(value) => setLocation(Number(value), 0, 0)}
+        />
+        <Combobox
+          label="Zone"
+          placeholder={cityId ? "Choose a zone" : "Choose a city first"}
+          disabled={!cityId}
+          loading={isZonesLoading}
+          clearable
+          value={String(zoneId || "")}
+          options={zones.map((zone) => ({
+            value: String(zone.id),
+            label: zone.name,
+          }))}
+          onChange={(value) => setLocation(cityId, Number(value), 0)}
+        />
+        <Combobox
+          label="Area"
+          placeholder={zoneId ? "Any area" : "Choose a zone first"}
+          disabled={!zoneId}
+          loading={isAreasLoading}
+          clearable
+          value={String(formik.values.area_id || "")}
+          options={areas.map((area) => ({
+            value: String(area.id),
+            label: area.name,
+          }))}
+          onChange={(value) =>
+            formik.setFieldValue("area_id", Number(value) || 0)
+          }
+        />
+        <Button
+          className="self-end"
+          onClick={detectFromAddress}
+          loading={isResolving}
+        >
+          Read city and zone from address
+        </Button>
+        {!cityId || !zoneId ? (
+          <Alert tone="warning" className="sm:col-span-full">
+            No city or zone chosen. Carrybee will be asked to read it from the
+            address when you book.
+          </Alert>
+        ) : null}
+      </BookingSection>
 
-            <SelectField
-              label="City"
-              value={String(cityId || "")}
-              onChange={(v) => setLocation(Number(v), 0, 0)}
-              options={[
-                { value: "", label: isCitiesLoading ? "Loading..." : "Select city" },
-                ...cities.map((city) => ({ value: String(city.id), label: city.name })),
-              ]}
-            />
-            <SelectField
-              label="Zone"
-              value={String(zoneId || "")}
-              onChange={(v) => setLocation(cityId, Number(v), 0)}
-              disabled={!cityId}
-              options={[
-                {
-                  value: "",
-                  label: !cityId ? "Select a city first" : isZonesLoading ? "Loading..." : "Select zone",
-                },
-                ...zones.map((zone) => ({ value: String(zone.id), label: zone.name })),
-              ]}
-            />
-            <SelectField
-              label="Area (optional)"
-              value={String(formik.values.area_id || "")}
-              onChange={(v) => formik.setFieldValue("area_id", Number(v) || 0)}
-              disabled={!zoneId}
-              options={[
-                {
-                  value: "",
-                  label: !zoneId ? "Select a zone first" : isAreasLoading ? "Loading..." : "Any area",
-                },
-                ...areas.map((area) => ({ value: String(area.id), label: area.name })),
-              ]}
-            />
-            <div className="flex items-end">
-              <Button
-                className="w-full"
-                onClick={detectFromAddress}
-                loading={isResolving}
-              >
-                {isResolving
-                  ? "Reading address..."
-                  : "Detect city and zone from address"}
-              </Button>
-            </div>
-            {!cityId || !zoneId ? (
-              <p className="text-xs text-amber-800 sm:col-span-2">
-                No city or zone picked. Carrybee will be asked to read it from the
-                address when you book.
-              </p>
-            ) : null}
-          </div>
-        </Section>
-
-        <Section title="Pickup and parcel">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <SelectField
-                label="Pickup store"
-                value={formik.values.store_id}
-                onChange={(v) => formik.setFieldValue("store_id", v)}
-                options={[
-                  {
-                    value: "",
-                    label: isStoresLoading
-                      ? "Loading..."
-                      : stores.length
-                        ? "Select pickup store"
-                        : "No store found — create one in Carrybee",
-                  },
-                  ...stores.map((store) => ({
-                    value: String(store.id),
-                    label: `${store.name}${store.is_default_pickup_store ? " (default)" : ""}${
-                      store.is_approved === false ? " — not approved yet" : ""
-                    }`,
-                  })),
-                ]}
-                error={fieldError("store_id")}
-              />
-            </div>
-            <SelectField
-              label="Delivery type"
-              value={String(formik.values.delivery_type)}
-              onChange={(v) => formik.setFieldValue("delivery_type", Number(v))}
-              options={[
-                { value: "1", label: "Normal" },
-                { value: "2", label: "Express" },
-              ]}
-            />
-            <SelectField
-              label="Product type"
-              value={String(formik.values.product_type)}
-              onChange={(v) => formik.setFieldValue("product_type", Number(v))}
-              options={[
-                { value: "1", label: "Parcel" },
-                { value: "2", label: "Book" },
-                { value: "3", label: "Document" },
-              ]}
-            />
-            <Field
-              label="Weight (grams)"
-              value={String(formik.values.item_weight)}
-              onChange={(v) => formik.setFieldValue("item_weight", v)}
-              inputMode="numeric"
-              error={fieldError("item_weight")}
-            />
-            <Field
-              label="Quantity"
-              value={String(formik.values.item_quantity)}
-              onChange={(v) => formik.setFieldValue("item_quantity", v)}
-              inputMode="numeric"
-              error={fieldError("item_quantity")}
-            />
-            <label className="flex items-center gap-2 text-sm font-medium text-gray-700 sm:col-span-2">
-              <input
-                type="checkbox"
-                checked={formik.values.is_closed_box}
-                onChange={(e) => formik.setFieldValue("is_closed_box", e.target.checked)}
-                className="size-4 accent-brand-600"
-              />
-              Closed box (customer cannot open the parcel before paying)
-            </label>
-            <div className="sm:col-span-2">
-              <TextAreaField
-                label="Product description"
-                value={formik.values.product_description}
-                onChange={(v) => formik.setFieldValue("product_description", v)}
-                placeholder="Optional"
-                error={fieldError("product_description")}
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <TextAreaField
-                label="Special instruction"
-                value={formik.values.special_instruction}
-                onChange={(v) => formik.setFieldValue("special_instruction", v)}
-                placeholder="Optional"
-                error={fieldError("special_instruction")}
-              />
-            </div>
-          </div>
-        </Section>
-      </div>
-
-      <BookingFooter
-        onClose={handleClose}
-        isBooking={isBooking}
-        submitLabel="Book on Carrybee"
-      />
-    </form>
+      <BookingSection title="Parcel">
+        <TextField
+          label="Amount to collect"
+          required
+          trailing="৳"
+          inputMode="numeric"
+          {...bookingField(formik, "collectable_amount")}
+        />
+        <SelectField
+          label="Pickup store"
+          required
+          options={[
+            {
+              value: "",
+              label: isStoresLoading
+                ? "Loading…"
+                : stores.length
+                  ? "Choose a pickup store"
+                  : "No store found. Create one in Carrybee",
+            },
+            ...stores.map((store) => ({
+              value: String(store.id),
+              label: `${store.name}${store.is_default_pickup_store ? " (default)" : ""}${
+                store.is_approved === false ? ", not approved yet" : ""
+              }`,
+            })),
+          ]}
+          {...bookingField(formik, "store_id")}
+        />
+        <SelectField
+          label="Delivery type"
+          options={[
+            { value: "1", label: "Normal" },
+            { value: "2", label: "Express" },
+          ]}
+          {...bookingField(formik, "delivery_type")}
+        />
+        <SelectField
+          label="Product type"
+          options={[
+            { value: "1", label: "Parcel" },
+            { value: "2", label: "Book" },
+            { value: "3", label: "Document" },
+          ]}
+          {...bookingField(formik, "product_type")}
+        />
+        <TextField
+          label="Weight"
+          required
+          trailing="grams"
+          inputMode="numeric"
+          {...bookingField(formik, "item_weight")}
+        />
+        <TextField
+          label="Quantity"
+          inputMode="numeric"
+          {...bookingField(formik, "item_quantity")}
+        />
+        <TextField
+          label="Order ID"
+          required
+          {...bookingField(formik, "merchant_order_id")}
+        />
+        <Checkbox
+          className="sm:col-span-full"
+          label="Closed box"
+          description="The customer can't open the parcel before paying."
+          checked={formik.values.is_closed_box}
+          onChange={(event) =>
+            formik.setFieldValue("is_closed_box", event.target.checked)
+          }
+        />
+        <TextAreaField
+          label="Product description"
+          rows={2}
+          className="sm:col-span-full"
+          placeholder="Optional"
+          {...bookingField(formik, "product_description")}
+        />
+        <TextAreaField
+          label="Special instruction"
+          rows={2}
+          className="sm:col-span-full"
+          placeholder="Optional"
+          {...bookingField(formik, "special_instruction")}
+        />
+      </BookingSection>
+    </CourierBookingLayout>
   );
 };
 

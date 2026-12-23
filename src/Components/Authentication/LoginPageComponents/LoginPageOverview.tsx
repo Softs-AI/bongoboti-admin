@@ -1,17 +1,13 @@
-import {
-  fieldLabelClass,
-  getFieldClass,
-} from "@/Components/ReusableComponents/formFieldStyles";
-import { Button, IconButton } from "@/Components/ui";
+import { Alert, Button, PasswordField, TextField } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import { ROUTES } from "@/Routes";
 import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import Cookies from "js-cookie";
-import { useContext, useEffect, useState } from "react";
+import { FormEvent, useContext, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { FiAlertCircle, FiEye, FiEyeOff } from "react-icons/fi";
+import { getApiErrorMessage } from "@/utils/apiError";
 import { getClientDeviceInfo } from "@/utils/clientDeviceInfo";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthLayout from "../AuthLayout";
@@ -28,7 +24,6 @@ const LoginPageOverview = () => {
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [error, setError] = useState("");
   const redirectUrl = searchParams.get("redirect") || "";
-  const [showPassword, setShowPassword] = useState<boolean>(false);
 
   useEffect(() => {
     if (userDetails?.name) {
@@ -40,10 +35,11 @@ const LoginPageOverview = () => {
             : ROUTES.HOME,
       );
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `navigate` changes on every route
   }, [userDetails]);
 
-  const handleSubmit = async (e: any) => {
-    e.preventDefault();
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
     setIsLoggingIn(true);
     setError("");
 
@@ -75,12 +71,12 @@ const LoginPageOverview = () => {
               ? ROUTES.ORDERS.HOME
               : ROUTES.HOME,
       );
-    } catch (caught: any) {
+    } catch (caught) {
       // Surface what the server actually said instead of a generic string.
-      const message =
-        caught?.response?.data?.message ||
-        caught?.message ||
-        "Invalid username or password";
+      const message = getApiErrorMessage(
+        caught,
+        (caught as Error)?.message || "Invalid username or password",
+      );
       setError(message);
       toast.error(message);
       setIsLoggingIn(false);
@@ -91,97 +87,54 @@ const LoginPageOverview = () => {
 
   return (
     <AuthLayout>
-      <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
+      <h1 className="text-title font-semibold text-gray-900">
         Log in to the admin panel
       </h1>
       <p className="mt-1 text-sm text-gray-500">
         Use the username and password you were given.
       </p>
 
-      <form className="mt-8 flex flex-col gap-4" onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="username" className={fieldLabelClass}>
-            Username
-          </label>
-          <input
-            type="text"
-            id="username"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder="Enter your username"
-            value={username}
-            aria-describedby={error ? "login-error" : undefined}
-            className={getFieldClass(
-              false,
-              "not-[textarea]:h-10 px-3 max-sm:text-base",
-            )}
-            onChange={(e) => {
-              setUsername(e.target.value);
-              if (error) setError("");
-            }}
-          />
-        </div>
+      <form className="mt-8 flex flex-col gap-5" onSubmit={handleSubmit}>
+        <TextField
+          label="Username"
+          size="lg"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="Enter your username"
+          value={username}
+          onChange={(event) => {
+            setUsername(event.target.value);
+            if (error) setError("");
+          }}
+        />
+        <PasswordField
+          label="Password"
+          size="lg"
+          placeholder="Enter your password"
+          value={password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            if (error) setError("");
+          }}
+        />
 
-        <div>
-          <label htmlFor="password" className={fieldLabelClass}>
-            Password
-          </label>
-          <div className="relative">
-            <input
-              type={showPassword ? "text" : "password"}
-              id="password"
-              autoComplete="current-password"
-              placeholder="Enter your password"
-              value={password}
-              aria-describedby={error ? "login-error" : undefined}
-              className={getFieldClass(
-                false,
-                "not-[textarea]:h-10 pr-11 pl-3 max-sm:text-base",
-              )}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (error) setError("");
-              }}
-            />
-            <IconButton
-              label={showPassword ? "Hide password" : "Show password"}
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute top-1 right-1"
-            >
-              {showPassword ? (
-                <FiEyeOff aria-hidden className="size-4" />
-              ) : (
-                <FiEye aria-hidden className="size-4" />
-              )}
-            </IconButton>
-          </div>
-        </div>
-
-        {error ? (
-          <p
-            id="login-error"
-            role="alert"
-            className="flex items-start gap-2 text-sm text-red-700"
-          >
-            <FiAlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
-            {error}
-          </p>
-        ) : null}
+        {error ? <Alert tone="danger">{error}</Alert> : null}
 
         <Button
           type="submit"
           variant="primary"
+          size="lg"
           disabled={isSubmitDisabled}
           loading={isLoggingIn}
-          className="mt-2 h-10 w-full"
+          className="w-full"
         >
           {isLoggingIn ? "Logging in…" : "Log in"}
         </Button>
 
         <Link
           to={ROUTES.FORGOT_PASSWORD}
-          className="self-center rounded text-xs text-gray-500 hover:text-gray-900"
+          className="self-center rounded-sm text-ui text-gray-500 transition-colors duration-150 hover:text-gray-900"
         >
           Forgot your password?
         </Link>

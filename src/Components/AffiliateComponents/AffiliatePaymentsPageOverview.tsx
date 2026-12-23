@@ -1,9 +1,11 @@
 import {
   Badge,
+  CellMain,
+  Column,
+  DataTable,
   EmptyState,
-  ErrorState,
   PageHeader,
-  TableSkeleton,
+  formatDay,
 } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { ROUTES } from "@/Routes";
@@ -14,21 +16,14 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 import toast from "react-hot-toast";
-import { FiCheck, FiEye } from "react-icons/fi";
-import { Link } from "react-router-dom";
-import {
-  AdminTable,
-  AdminTableWrap,
-  adminListPageClass,
-  adminRowClass,
-  adminTd,
-  adminTdRight,
-  adminTh,
-  adminThRight,
-} from "../ReusableComponents/AdminTable/AdminTable";
+import { FiCheck } from "react-icons/fi";
 import RowActionMenu from "../ReusableComponents/RowActionMenu/RowActionMenu";
 import { confirmationModal } from "../utils/commonModal";
 import { paymentTone, taka } from "./affiliateFigures";
+
+type PaymentRow = Awaited<
+  ReturnType<ReturnType<typeof getAffiliatePaymentRequestsApi>["api"]>
+>["results"][number];
 
 const AffiliatePaymentsPageOverview = () => {
   const { userDetails }: ContextDataType = useContext(DataContext);
@@ -78,101 +73,111 @@ const AffiliatePaymentsPageOverview = () => {
     );
   };
 
-  return (
-    <div className={adminListPageClass}>
-      <PageHeader title="Affiliate payments" count={data?.results.length} />
+  const canApprove = (payment: PaymentRow) =>
+    payment.status.toUpperCase() === "PENDING" &&
+    userDetails?.role !== "collaborator";
 
-      <AdminTableWrap>
-        {isLoading ? (
-          <TableSkeleton />
-        ) : isError ? (
-          <ErrorState onRetry={() => refetch()} />
-        ) : !data?.results?.length ? (
+  const columns: Column<PaymentRow>[] = [
+    {
+      key: "affiliate",
+      header: "Affiliate",
+      sticky: "left",
+      cell: (payment) => (
+        <CellMain
+          to={ROUTES.AFFILIATE.PAYMENT_DETAILS(payment._id)}
+          className="max-w-52 sm:max-w-80"
+          title={payment.affiliateUser.name}
+          meta={payment.affiliateUser.email}
+        />
+      ),
+    },
+    {
+      key: "amount",
+      header: "Amount",
+      align: "right",
+      className: "font-medium text-gray-900!",
+      cell: (payment) => taka(payment.amount),
+    },
+    {
+      key: "orders",
+      header: "Orders",
+      align: "right",
+      cell: (payment) => payment.couponOrders.length,
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (payment) => (
+        <Badge dot tone={paymentTone(payment.status)} className="capitalize">
+          {payment.status.toLowerCase()}
+        </Badge>
+      ),
+    },
+    {
+      key: "resolved",
+      header: "Resolved by",
+      cell: (payment) =>
+        payment.resolvedBy?.name ? (
+          <p className="max-w-40 truncate" title={payment.resolvedBy.name}>
+            {payment.resolvedBy.name}
+          </p>
+        ) : null,
+    },
+    {
+      key: "requested",
+      header: "Requested",
+      className: "whitespace-nowrap",
+      cell: (payment) => formatDay(payment.createdAt),
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      sticky: "right",
+      width: 56,
+      cell: (payment) =>
+        canApprove(payment) ? (
+          <RowActionMenu
+            label={`Actions for the request from ${payment.affiliateUser.name}`}
+            groups={[
+              [
+                {
+                  key: "confirm",
+                  label: "Confirm payment",
+                  icon: <FiCheck />,
+                  onClick: () => handleApprovePaymentRequest(payment._id),
+                },
+              ],
+            ]}
+          />
+        ) : (
+          <></>
+        ),
+    },
+  ];
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <PageHeader title="Affiliate payments" count={data?.results?.length} />
+      <DataTable
+        fill
+        label="Affiliate payments"
+        rows={data?.results ?? []}
+        rowKey={(payment) => payment._id}
+        columns={columns}
+        loading={isLoading}
+        error={
+          isError ? "Affiliate payments could not be loaded." : undefined
+        }
+        onRetry={() => refetch()}
+        minWidth={860}
+        empty={
           <EmptyState
             title="No payment requests"
             message="Requests appear here when an affiliate asks to be paid."
           />
-        ) : (
-          <AdminTable minWidth="min-w-[860px]">
-            <thead>
-              <tr>
-                <th className={adminTh}>Affiliate</th>
-                <th className={adminThRight}>Amount</th>
-                <th className={adminThRight}>Orders</th>
-                <th className={adminTh}>Status</th>
-                <th className={adminTh}>Resolved by</th>
-                <th className={adminTh}>Requested</th>
-                <th className={`${adminTh} w-12`}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.results.map((payment) => (
-                <tr key={payment._id} className={adminRowClass()}>
-                  <td className={adminTd}>
-                    <Link
-                      to={ROUTES.AFFILIATE.PAYMENT_DETAILS(payment._id)}
-                      className="font-medium text-gray-900 hover:text-brand-600 hover:underline"
-                    >
-                      {payment.affiliateUser.name}
-                    </Link>
-                    <p className="text-xs text-gray-500">
-                      {payment.affiliateUser.email}
-                    </p>
-                  </td>
-                  <td className={`${adminTdRight} font-medium text-gray-900`}>
-                    {taka(payment.amount)}
-                  </td>
-                  <td className={adminTdRight}>{payment.couponOrders.length}</td>
-                  <td className={adminTd}>
-                    <Badge
-                      tone={paymentTone(payment.status)}
-                      className="capitalize"
-                    >
-                      {payment.status.toLowerCase()}
-                    </Badge>
-                  </td>
-                  <td className={adminTd}>{payment?.resolvedBy?.name ?? "–"}</td>
-                  <td className={`${adminTd} whitespace-nowrap`}>
-                    {new Date(payment.createdAt).toLocaleDateString("en-GB", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </td>
-                  <td className={adminTdRight}>
-                    <RowActionMenu
-                      label={`Actions for the request from ${payment.affiliateUser.name}`}
-                      groups={[
-                        [
-                          {
-                            key: "view",
-                            label: "View details",
-                            icon: <FiEye />,
-                            to: ROUTES.AFFILIATE.PAYMENT_DETAILS(payment._id),
-                          },
-                          {
-                            key: "confirm",
-                            label: "Confirm payment",
-                            icon: <FiCheck />,
-                            hidden: !(
-                              payment.status.toUpperCase() === "PENDING" &&
-                              userDetails?.role !== "collaborator"
-                            ),
-                            onClick: () =>
-                              handleApprovePaymentRequest(payment._id),
-                          },
-                        ],
-                      ]}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </AdminTable>
-        )}
-      </AdminTableWrap>
+        }
+      />
     </div>
   );
 };

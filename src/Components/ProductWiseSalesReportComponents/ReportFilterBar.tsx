@@ -1,7 +1,6 @@
-import { useId } from "react";
+import { SelectField } from "@/Components/ui";
 import DateRangeBar from "../ReusableComponents/ReportsUI/DateRangeBar";
-import { reportControlClass } from "../ReusableComponents/ReportsUI/reportStyles";
-import { Option, orderStatusList } from "../utils/filterOptionData";
+import { orderStatusList } from "../utils/filterOptionData";
 import { ReportFilters, quickRanges } from "./productSalesReportHelpers";
 
 interface Props {
@@ -18,44 +17,26 @@ const ReportFilterBar = ({
   onApply,
   hasPendingChanges,
   isFetching,
-}: Props) => {
-  const statusId = useId();
-
-  return (
-    <DateRangeBar
-      range={draft}
-      onChange={({ startDate, endDate }) =>
-        onChange({ ...draft, startDate, endDate })
-      }
-      quickRanges={quickRanges()}
-      onApply={onApply}
-      hasPendingChanges={hasPendingChanges}
-      isFetching={isFetching}
-    >
-      <div>
-        <label
-          htmlFor={statusId}
-          className="mb-1.5 block text-xs font-medium text-gray-700"
-        >
-          Order status
-        </label>
-        <select
-          id={statusId}
-          name="orderStatus"
-          value={draft.orderStatus}
-          onChange={(e) => onChange({ ...draft, orderStatus: e.target.value })}
-          className={`${reportControlClass} w-48`}
-        >
-          <option value="">All statuses</option>
-          {orderStatusList?.map((option: Option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
-    </DateRangeBar>
-  );
-};
+}: Props) => (
+  <DateRangeBar
+    range={draft}
+    onChange={({ startDate, endDate }) =>
+      onChange({ ...draft, startDate, endDate })
+    }
+    quickRanges={quickRanges()}
+    onApply={onApply}
+    hasPendingChanges={hasPendingChanges}
+    isFetching={isFetching}
+  >
+    <SelectField
+      aria-label="Order status"
+      className="w-full sm:w-48"
+      name="orderStatus"
+      value={draft.orderStatus}
+      onChange={(e) => onChange({ ...draft, orderStatus: e.target.value })}
+      options={[{ value: "", label: "All statuses" }, ...orderStatusList]}
+    />
+  </DateRangeBar>
+);
 
 export default ReportFilterBar;

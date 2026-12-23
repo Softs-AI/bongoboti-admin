@@ -31,16 +31,15 @@ const TermsAndConditions = () => {
     }
   };
   return (
-    <div>
-      <CommonContentUpdateComponent
-        label="Terms & Conditions"
-        handleUpdate={handleUpdate}
-        previousValue={data?.result?.content ?? ""}
-        isLoading={isLoading || isUploading}
-        isError={isError}
-        onRetry={refetch}
-      />
-    </div>
+    <CommonContentUpdateComponent
+      label="Terms and conditions"
+      handleUpdate={handleUpdate}
+      previousValue={data?.result?.content ?? ""}
+      isLoading={isLoading}
+      isSaving={isUploading}
+      isError={isError}
+      onRetry={refetch}
+    />
   );
 };
 

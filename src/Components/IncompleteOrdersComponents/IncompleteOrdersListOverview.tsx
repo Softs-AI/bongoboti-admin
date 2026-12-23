@@ -9,24 +9,20 @@ import {
   SingleIncompleteOrderDetails,
 } from "@/Types/adminOrdersTypes";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { FormEvent, useEffect, useState } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
-import { FiInbox, FiRefreshCw, FiSearch, FiX } from "react-icons/fi";
+import { FiInbox, FiRefreshCw } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
 import AddNoteToIncompleteOrderModal from "../ReusableComponents/AddNoteToIncompleteOrderModal";
-import {
-  AdminListFooter,
-  adminTableWrapClass,
-} from "../ReusableComponents/AdminTable/AdminTable";
-import { getFieldClass } from "../ReusableComponents/formFieldStyles";
-import Modal from "../ReusableComponents/Modal/Modal";
 import FraudCheckModal from "../SingleOrderDetails/FraudCheckModal";
 import {
   Button,
   EmptyState,
   ErrorState,
-  IconButton,
+  FilterBar,
   PageHeader,
+  Pagination,
+  TableFrame,
   TableSkeleton,
   Tabs,
 } from "../ui";
@@ -65,11 +61,6 @@ const IncompleteOrdersListOverview = () => {
   const orderStatus = searchParams.get("status") || "";
   const orderId = searchParams.get("orderId") || "";
   const page = searchParams.get("page") || 1;
-
-  const [searchText, setSearchText] = useState(phoneNumber || name);
-  useEffect(() => {
-    setSearchText(phoneNumber || name);
-  }, [phoneNumber, name]);
 
   const { api, getKey } = getAdminIncompleteOrdersListApi({
     phoneNumber,
@@ -138,9 +129,9 @@ const IncompleteOrdersListOverview = () => {
     );
   };
 
-  const handleSearch = (event: FormEvent) => {
-    event.preventDefault();
-    const value = searchText.trim();
+  /** One box for both: digits are a phone number, anything else a name. */
+  const handleSearch = (text: string) => {
+    const value = text.trim();
     const isPhone = /^[+\d\s-]+$/.test(value);
     handleFilter({
       phoneNumber: isPhone ? value.replace(/[\s-]/g, "") : "",
@@ -173,50 +164,28 @@ const IncompleteOrdersListOverview = () => {
     setIsProcessOrderModalOpen(true);
   };
 
+  const clearSearch = () => handleFilter({ phoneNumber: "", name: "" });
+
   const total = Number(orders?.total ?? 0);
 
   return (
-    <div className="flex h-full min-h-0 flex-col max-lg:h-auto">
+    <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="Incomplete orders"
-        count={total}
-        description="Checkouts that were started but not placed."
+        count={orders ? total : undefined}
+        description="Checkouts that were started but not placed"
         actions={
-          <>
-            <form
-              onSubmit={handleSearch}
-              role="search"
-              className="relative w-64 sm:w-72"
-            >
-              <FiSearch
-                aria-hidden
-                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                type="text"
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                aria-label="Search by phone or name"
-                placeholder="Search phone or name"
-                className={getFieldClass(false, "pr-9 pl-9")}
-              />
-              {phoneNumber || name ? (
-                <button
-                  type="button"
-                  onClick={() => handleFilter({ phoneNumber: "", name: "" })}
-                  aria-label="Clear search"
-                  className="absolute top-1/2 right-1 flex size-7 -translate-y-1/2 items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-                >
-                  <FiX className="size-3.5" />
-                </button>
-              ) : null}
-            </form>
-            <IconButton label="Refresh" size="md" onClick={() => refetch()}>
+          <Button
+            icon={
               <FiRefreshCw
-                className={`size-4 ${isFetching ? "animate-spin" : ""}`}
+                aria-hidden
+                className={isFetching ? "animate-spin" : ""}
               />
-            </IconButton>
-          </>
+            }
+            onClick={() => refetch()}
+          >
+            Refresh
+          </Button>
         }
       />
 
@@ -228,69 +197,73 @@ const IncompleteOrdersListOverview = () => {
         onChange={(status) => handleFilter({ status })}
       />
 
-      <div className={adminTableWrapClass}>
-        {isLoading ? (
-          <TableSkeleton />
-        ) : isError ? (
-          <ErrorState
-            message="Incomplete orders could not be loaded."
-            onRetry={() => refetch()}
-          />
-        ) : orders?.data?.length ? (
-          <div className="divide-y divide-line">
-            {orders.data.map((order: SingleIncompleteOrderDetails, index: number) => (
-              <IncompleteOrderCard
-                key={order._id}
-                order={order}
-                serial={(Number(page) - 1) * PAGE_SIZE + index + 1}
-                isCheckingHistory={checkingOrderId === order._id}
-                onCheckHistory={() => handleCheckHistory(order)}
-                onProcess={() => openProcess(order)}
-                onFraudCheck={() => {
-                  setSelectedOrderForProcess(order);
-                  setIsFraudCheckModalOpen(true);
-                }}
-                onAddNote={() => {
-                  setSelectedOrderForProcess(order);
-                  setIsAddNoteModalOpen(true);
-                }}
-                onCancel={() => handleCancelOrder(order)}
-              />
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            icon={<FiInbox />}
-            title="No incomplete orders here"
-            message="Checkouts that customers leave unfinished appear in this list."
-            action={
-              phoneNumber || name ? (
-                <Button
-                  onClick={() => handleFilter({ phoneNumber: "", name: "" })}
-                >
-                  Clear search
-                </Button>
-              ) : undefined
-            }
-          />
-        )}
-      </div>
-
-      <AdminListFooter
-        totalCount={total}
-        page={Number(page)}
-        pageSize={PAGE_SIZE}
-        totalPages={Number(orders?.pages) || 1}
-        onPageChange={(nextPage: number) =>
-          handleFilter({ page: Number(nextPage) })
-        }
-        emptyLabel="No orders"
+      <FilterBar
+        search={{
+          placeholder: "Phone or name",
+          "aria-label": "Search by phone or name",
+          value: phoneNumber || name,
+          onSubmit: handleSearch,
+          className: "w-full sm:w-72",
+        }}
       />
 
-      <Modal
-        setShowModal={setIsProcessOrderModalOpen}
-        showModal={isProcessOrderModalOpen}
-      >
+      <TableFrame fill>
+        <div className="overflow-y-auto sm:min-h-0 sm:flex-1">
+          {isLoading ? (
+            <TableSkeleton />
+          ) : isError ? (
+            <ErrorState
+              message="Incomplete orders could not be loaded."
+              onRetry={() => refetch()}
+            />
+          ) : orders?.data?.length ? (
+            <div className="divide-y divide-line">
+              {orders.data.map((order: SingleIncompleteOrderDetails, index: number) => (
+                <IncompleteOrderCard
+                  key={order._id}
+                  order={order}
+                  serial={(Number(page) - 1) * PAGE_SIZE + index + 1}
+                  isCheckingHistory={checkingOrderId === order._id}
+                  onCheckHistory={() => handleCheckHistory(order)}
+                  onProcess={() => openProcess(order)}
+                  onFraudCheck={() => {
+                    setSelectedOrderForProcess(order);
+                    setIsFraudCheckModalOpen(true);
+                  }}
+                  onAddNote={() => {
+                    setSelectedOrderForProcess(order);
+                    setIsAddNoteModalOpen(true);
+                  }}
+                  onCancel={() => handleCancelOrder(order)}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              icon={<FiInbox />}
+              title="No incomplete orders here"
+              message="Checkouts that customers leave unfinished appear in this list."
+              action={
+                phoneNumber || name ? (
+                  <Button onClick={clearSearch}>Clear search</Button>
+                ) : undefined
+              }
+            />
+          )}
+        </div>
+        {!isError && (total > 0 || Number(page) > 1) ? (
+          <Pagination
+            className="min-h-12 border-t border-line py-2 pr-3 pl-5"
+            page={Number(page)}
+            pageSize={PAGE_SIZE}
+            total={total}
+            totalPages={Number(orders?.pages) || 1}
+            onPageChange={(nextPage) => handleFilter({ page: nextPage })}
+          />
+        ) : null}
+      </TableFrame>
+
+      {isProcessOrderModalOpen ? (
         <ProcessIncompleteOrderModal
           selectedOrderForProcess={selectedOrderForProcess}
           handleClose={() => {
@@ -299,40 +272,32 @@ const IncompleteOrdersListOverview = () => {
             setIsProcessOrderModalOpen(false);
           }}
         />
-      </Modal>
-      <Modal
-        showModal={isFraudCheckModalOpen}
-        setShowModal={setIsFraudCheckModalOpen}
-      >
+      ) : null}
+      {isFraudCheckModalOpen ? (
         <FraudCheckModal
           phoneNumber={selectedOrderForProcess?.phoneNumber as string}
           handleClose={() => setIsFraudCheckModalOpen(false)}
         />
-      </Modal>
-      <Modal
-        showModal={isAddNoteModalOpen}
-        setShowModal={setIsAddNoteModalOpen}
-      >
+      ) : null}
+      {isAddNoteModalOpen ? (
         <AddNoteToIncompleteOrderModal
           handleClose={() => setIsAddNoteModalOpen(false)}
           orderDetails={selectedOrderForProcess}
           onNoteAdded={() => refetch()}
         />
-      </Modal>
-      <Modal showModal={Boolean(historyOrder)} setShowModal={() => undefined}>
-        {historyOrder ? (
-          <IncompleteOrderHistoryModal
-            incompleteOrder={historyOrder}
-            recentOrder={recentSuccessfulOrder}
-            onClose={() => setHistoryOrder(null)}
-            onProcess={() => {
-              openProcess(historyOrder);
-              setHistoryOrder(null);
-            }}
-            onCancelIncomplete={() => handleCancelOrder(historyOrder)}
-          />
-        ) : null}
-      </Modal>
+      ) : null}
+      {historyOrder ? (
+        <IncompleteOrderHistoryModal
+          incompleteOrder={historyOrder}
+          recentOrder={recentSuccessfulOrder}
+          onClose={() => setHistoryOrder(null)}
+          onProcess={() => {
+            openProcess(historyOrder);
+            setHistoryOrder(null);
+          }}
+          onCancelIncomplete={() => handleCancelOrder(historyOrder)}
+        />
+      ) : null}
     </div>
   );
 };

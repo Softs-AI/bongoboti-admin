@@ -1,16 +1,17 @@
-import { getApiErrorMessage } from "@/utils/apiError";
 import {
   EmptyState,
   ErrorState,
+  FilterBar,
   PageHeader,
+  Panel,
+  SectionHeader,
   Skeleton,
 } from "@/Components/ui";
-import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
 import { ROUTES } from "@/Routes";
 import { getAwsFoldersAndFilesList } from "@/services/awsMediaServices";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { FiFile, FiFolder, FiSearch } from "react-icons/fi";
+import { FiFile, FiFolder } from "react-icons/fi";
 import { Link } from "react-router-dom";
 
 const GRID =
@@ -20,7 +21,7 @@ const MediaCenterPage = () => {
   const [search, setSearch] = useState("");
   const { api, getKey } = getAwsFoldersAndFilesList();
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: getKey(),
     queryFn: api,
     refetchOnWindowFocus: false,
@@ -28,14 +29,15 @@ const MediaCenterPage = () => {
 
   const query = search.trim().toLowerCase();
   const allFolders = data?.folders ?? [];
-  const allFiles: any[] = data?.files ?? [];
+  const allFiles: { name?: string; url?: string; type?: string }[] =
+    data?.files ?? [];
   const folders = allFolders.filter((folder) =>
-    folder.toLowerCase().includes(query)
+    folder.toLowerCase().includes(query),
   );
   const files = allFiles.filter((file) =>
     String(file.name ?? "")
       .toLowerCase()
-      .includes(query)
+      .includes(query),
   );
 
   return (
@@ -47,22 +49,16 @@ const MediaCenterPage = () => {
             ? `${allFolders.length} ${allFolders.length === 1 ? "folder" : "folders"}, ${allFiles.length} ${allFiles.length === 1 ? "file" : "files"}`
             : undefined
         }
-        actions={
-          <div className="relative w-full sm:w-60">
-            <FiSearch
-              aria-hidden
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-400"
-            />
-            <input
-              type="search"
-              aria-label="Search folders and files"
-              placeholder="Search folders and files"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className={getFieldClass(false, "pr-3 pl-9")}
-            />
-          </div>
-        }
+      />
+
+      <FilterBar
+        search={{
+          value: search,
+          onSubmit: setSearch,
+          live: true,
+          placeholder: "Search folders and files",
+          className: "w-full sm:w-72",
+        }}
       />
 
       {isLoading ? (
@@ -72,20 +68,22 @@ const MediaCenterPage = () => {
           ))}
         </div>
       ) : isError ? (
-        <ErrorState
-          message={getApiErrorMessage(error, "Failed to load media.")}
-          onRetry={refetch}
-        />
+        <Panel flush className="mt-5">
+          <ErrorState
+            message="The media could not be loaded."
+            onRetry={refetch}
+          />
+        </Panel>
       ) : (
         <>
-          <h2 className="mb-2 text-sm font-semibold text-gray-900">Folders</h2>
+          <SectionHeader title="Folders" className="mt-5" />
           {folders.length ? (
             <ul className={GRID}>
               {folders.map((folder) => (
                 <li key={folder} className="m-0 min-w-0">
                   <Link
                     to={ROUTES.MEDIA_CENTER_FOLDER(folder)}
-                    className="flex h-12 items-center gap-3 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-gray-900 transition-colors hover:border-gray-300 hover:bg-gray-50"
+                    className="flex h-12 items-center gap-3 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-gray-900 transition-colors duration-150 hover:border-gray-400 hover:bg-gray-50"
                   >
                     <FiFolder
                       aria-hidden
@@ -99,14 +97,12 @@ const MediaCenterPage = () => {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-gray-500">
+            <p className="text-ui text-gray-500">
               {query ? "No folders match your search." : "No folders yet."}
             </p>
           )}
 
-          <h2 className="mt-6 mb-2 text-sm font-semibold text-gray-900">
-            Files
-          </h2>
+          <SectionHeader title="Files" className="mt-6" />
           {files.length ? (
             <ul className={GRID}>
               {files.map((file, index) => (
@@ -119,7 +115,7 @@ const MediaCenterPage = () => {
                       src={file.url}
                       alt=""
                       loading="lazy"
-                      className="size-8 shrink-0 rounded object-cover"
+                      className="size-8 shrink-0 rounded-sm object-cover"
                     />
                   ) : (
                     <FiFile
@@ -137,15 +133,15 @@ const MediaCenterPage = () => {
               ))}
             </ul>
           ) : query ? (
-            <p className="text-sm text-gray-500">No files match your search.</p>
+            <p className="text-ui text-gray-500">No files match your search.</p>
           ) : (
-            <div className="rounded-lg border border-line bg-surface">
+            <Panel>
               <EmptyState
                 icon={<FiFile />}
                 title="No files at this level"
                 message="Open a folder to see what is stored in it."
               />
-            </div>
+            </Panel>
           )}
         </>
       )}

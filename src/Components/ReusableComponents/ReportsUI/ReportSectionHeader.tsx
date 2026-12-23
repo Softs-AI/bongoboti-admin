@@ -12,9 +12,9 @@ const ReportSectionHeader = ({
 }) => (
   <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
     <div className="min-w-0">
-      <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+      <h2 className="text-heading font-semibold text-gray-900">{title}</h2>
       {description ? (
-        <p className="mt-0.5 text-sm text-gray-500">{description}</p>
+        <p className="mt-0.5 text-xs text-gray-500">{description}</p>
       ) : null}
     </div>
     {actions ? (

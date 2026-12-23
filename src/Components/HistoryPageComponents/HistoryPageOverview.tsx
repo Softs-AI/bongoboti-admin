@@ -5,18 +5,21 @@ import { AdminSingleUserDetails } from "@/Types/adminUserTypes";
 import { HistoryDetails } from "@/Types/historyTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
-import Avatar from "@/Components/Navbar/Avatar";
 import {
+  Avatar,
   Button,
+  Combobox,
+  DateField,
   EmptyState,
   ErrorState,
+  FilterBar,
+  FilterSelect,
   PageHeader,
+  Pagination,
+  TableFrame,
   TableSkeleton,
-  Toolbar,
+  formatTimeOfDay,
 } from "@/Components/ui";
-import { AdminListFooter } from "../ReusableComponents/AdminTable/AdminTable";
-import { SelectField } from "../ReusableComponents/FilterControls/FilterControls";
-import { getFieldClass } from "../ReusableComponents/formFieldStyles";
 import HistoryDescription from "./HistoryDescription";
 import { formatDateTime } from "./historyDescriptionUtils";
 
@@ -42,12 +45,6 @@ const isDestructiveAction = (title: string) => {
   return ["delete", "remove", "block"].some((word) => value.includes(word));
 };
 
-const formatTime = (value: string) =>
-  new Intl.DateTimeFormat("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
-
 type DayGroup = {
   label: string;
   /** `index` is the position on the page, for record numbers. */
@@ -56,7 +53,7 @@ type DayGroup = {
 
 /** Splits the page into runs of the same calendar day, in the given order. */
 const groupByDay = (histories: HistoryDetails[]) => {
-  const format = new Intl.DateTimeFormat("en-US", {
+  const format = new Intl.DateTimeFormat("en-GB", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -95,7 +92,7 @@ const getRelativeTime = (value: string) => {
 const HistoryPageOverview = () => {
   const navigate = useNavigate();
   const searchParams = new URLSearchParams(useLocation().search);
-  const page = searchParams.get("page") ?? 1;
+  const page = Number(searchParams.get("page")) || 1;
   const title = searchParams.get("title") || "";
   const userId = searchParams.get("userId") || "";
   const date = searchParams.get("date") || "";
@@ -106,14 +103,18 @@ const HistoryPageOverview = () => {
   });
 
   const { api, getKey } = getAdminHistoryListApi({
-    page: page.toString() ?? "1",
+    page: page.toString(),
     title: title ?? undefined,
     userId: userId ?? undefined,
     date: date ?? undefined,
   });
-  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
-    refetchOnWindowFocus: false,
-  });
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(
+    getKey(),
+    api,
+    {
+      refetchOnWindowFocus: false,
+    },
+  );
 
   const handleFilter = (value: string, type: string) => {
     navigate(
@@ -122,7 +123,7 @@ const HistoryPageOverview = () => {
         title: type === "title" ? value : title,
         userId: type === "userId" ? value : userId,
         date: type === "date" ? value : date,
-      })
+      }),
     );
   };
 
@@ -134,32 +135,36 @@ const HistoryPageOverview = () => {
   const activeFilterCount = [title, userId, date].filter(Boolean).length;
   const histories: HistoryDetails[] = data?.results ?? [];
   const total = data?.total ?? 0;
-  const startIndex = (Number(page) - 1) * PAGE_SIZE;
+  const startIndex = (page - 1) * PAGE_SIZE;
 
   const days = groupByDay(histories);
 
   return (
-    <div className="flex flex-col md:h-full md:min-h-0">
+    <div className="flex flex-col sm:h-full">
       <PageHeader
         title="History"
-        count={isLoading ? undefined : `${total.toLocaleString()} records`}
+        count={isLoading || isError ? undefined : total}
         description="Every action taken by your admin team, newest first."
       />
 
-      <Toolbar>
-        <SelectField
-          allLabel="All admins"
+      <FilterBar onClear={activeFilterCount ? clearFilters : undefined}>
+        <Combobox
+          filter
+          clearable
+          size="sm"
+          aria-label="Admin"
+          placeholder="All admins"
+          className="w-full sm:w-48"
           value={userId}
           options={(users?.results ?? []).map(
             (option: AdminSingleUserDetails) => ({
               value: option._id,
               label: option.name,
-            })
+            }),
           )}
           onChange={(value) => handleFilter(value, "userId")}
-          className="w-full sm:w-44"
         />
-        <SelectField
+        <FilterSelect
           allLabel="All actions"
           value={title}
           options={ACTION_TITLES.map((option) => ({
@@ -167,121 +172,119 @@ const HistoryPageOverview = () => {
             label: option,
           }))}
           onChange={(value) => handleFilter(value, "title")}
-          className="w-full sm:w-52"
+          className="flex-1 sm:w-52 sm:flex-none"
         />
-        <input
-          type="date"
+        <DateField
+          filter
+          clearable
+          size="sm"
           aria-label="Date"
+          placeholder="Any date"
+          className="flex-1 sm:w-40 sm:flex-none"
           value={date}
-          onChange={(event) => handleFilter(event.target.value, "date")}
+          onChange={(value) => handleFilter(value, "date")}
           max={maxDate.toISOString().substring(0, 10)}
-          className={getFieldClass(
-            false,
-            "not-[textarea]:h-8 px-2.5 sm:w-40"
-          )}
         />
-        {activeFilterCount ? (
-          <Button size="sm" variant="ghost" onClick={clearFilters}>
-            Clear filters
-          </Button>
-        ) : null}
-        {isFetching && !isLoading ? (
-          <span role="status" className="text-xs text-gray-500">
-            Updating…
-          </span>
-        ) : null}
-      </Toolbar>
+      </FilterBar>
 
-      <div className="min-h-0 overflow-auto rounded-lg border border-line bg-surface">
-        {isLoading ? (
-          <TableSkeleton />
-        ) : isError ? (
-          <ErrorState
-            message="History could not be loaded."
-            onRetry={() => refetch()}
-          />
-        ) : histories.length ? (
-          days.map((day) => (
-            <section key={day.label} aria-label={day.label}>
-              <h2 className="sticky top-0 z-10 border-b border-line bg-gray-50 px-4 py-2 text-xs font-medium text-gray-700">
-                {day.label}
-              </h2>
-              <ol className="m-0 list-none divide-y divide-line border-b border-line">
-                {day.entries.map(({ history, index }) => (
-                  <li
-                    key={history._id ?? index}
-                    className="m-0 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 px-4 py-3 md:grid-cols-[6.5rem_12rem_minmax(0,1fr)]"
-                  >
-                    <time
-                      dateTime={history.createdAt}
-                      title={`Record ${startIndex + index + 1}, ${formatDateTime(history.createdAt)}`}
-                      className="pt-0.5 text-xs text-gray-500 tabular-nums"
+      <TableFrame fill>
+        <div
+          aria-busy={isFetching || undefined}
+          className={`overflow-auto transition-opacity duration-150 sm:min-h-0 sm:flex-1 ${
+            isFetching && !isLoading ? "opacity-60" : ""
+          }`}
+        >
+          {isLoading ? (
+            <TableSkeleton />
+          ) : isError ? (
+            <ErrorState
+              message="History could not be loaded."
+              onRetry={() => refetch()}
+            />
+          ) : histories.length ? (
+            days.map((day) => (
+              <section key={day.label} aria-label={day.label}>
+                <h2 className="sticky top-0 z-10 flex h-9 items-center border-b border-line bg-gray-50 px-5 text-xs font-medium text-gray-700">
+                  {day.label}
+                </h2>
+                <ol className="m-0 list-none divide-y divide-line border-b border-line">
+                  {day.entries.map(({ history, index }) => (
+                    <li
+                      key={history._id ?? index}
+                      className="m-0 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 px-5 py-3.5 md:grid-cols-[6.5rem_12rem_minmax(0,1fr)]"
                     >
-                      {formatTime(history.createdAt)}
-                      <span className="block">
-                        {getRelativeTime(history.createdAt)}
-                      </span>
-                    </time>
-                    <div className="flex min-w-0 items-start gap-2.5">
-                      <Avatar
-                        name={history.userDetails?.name}
-                        className="size-7 text-2xs"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm leading-5 text-gray-900">
-                          {history.userDetails?.name || "Unknown user"}
-                        </p>
-                        <p className="truncate text-xs text-gray-500 first-letter:uppercase">
-                          {(history.userDetails?.role || "No role").replace(
-                            "-",
-                            " "
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="col-start-2 mt-2 min-w-0 md:col-start-3 md:mt-0">
-                      <p
-                        className={`mb-1 text-sm font-medium ${
-                          isDestructiveAction(history.title)
-                            ? "text-red-700"
-                            : "text-gray-900"
-                        }`}
+                      <time
+                        dateTime={history.createdAt}
+                        title={`Record ${startIndex + index + 1}, ${formatDateTime(history.createdAt)}`}
+                        className="pt-0.5 text-xs text-gray-500 tabular-nums"
                       >
-                        {history.title || "Untitled action"}
-                      </p>
-                      <HistoryDescription descriptions={history.descriptions} />
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ))
-        ) : (
-          <EmptyState
-            title="No history found"
-            message={
-              activeFilterCount
-                ? "No activity matches these filters. Try fewer of them."
-                : "Admin activity will appear here as soon as actions are performed."
-            }
-            action={
-              activeFilterCount ? (
-                <Button onClick={clearFilters}>Clear filters</Button>
-              ) : undefined
-            }
-          />
-        )}
-      </div>
+                        {formatTimeOfDay(history.createdAt)}
+                        <span className="block">
+                          {getRelativeTime(history.createdAt)}
+                        </span>
+                      </time>
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <Avatar name={history.userDetails?.name} />
+                        <div className="min-w-0">
+                          <p className="truncate text-ui text-gray-900">
+                            {history.userDetails?.name || "Unknown user"}
+                          </p>
+                          <p className="truncate text-xs text-gray-500 first-letter:uppercase">
+                            {(history.userDetails?.role || "No role").replace(
+                              "-",
+                              " ",
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="col-start-2 mt-2 min-w-0 md:col-start-3 md:mt-0">
+                        <p
+                          className={`mb-1 text-ui font-medium ${
+                            isDestructiveAction(history.title)
+                              ? "text-red-700"
+                              : "text-gray-900"
+                          }`}
+                        >
+                          {history.title || "Untitled action"}
+                        </p>
+                        <HistoryDescription
+                          descriptions={history.descriptions}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ))
+          ) : (
+            <EmptyState
+              title="No history found"
+              message={
+                activeFilterCount
+                  ? "No activity matches these filters. Try fewer of them."
+                  : "Admin activity will appear here as soon as actions are performed."
+              }
+              action={
+                activeFilterCount ? (
+                  <Button size="sm" onClick={clearFilters}>
+                    Clear all
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
+        </div>
 
-      {total ? (
-        <AdminListFooter
-          totalCount={total}
-          page={Number(page)}
-          pageSize={PAGE_SIZE}
-          totalPages={Math.ceil(total / PAGE_SIZE)}
-          onPageChange={(value) => handleFilter(value.toString(), "page")}
-        />
-      ) : null}
+        {total && !isError ? (
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            onPageChange={(value) => handleFilter(value.toString(), "page")}
+            className="min-h-12 border-t border-line py-2 pr-3 pl-5"
+          />
+        ) : null}
+      </TableFrame>
     </div>
   );
 };

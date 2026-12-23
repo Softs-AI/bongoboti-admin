@@ -3,46 +3,44 @@ import {
   DataContext,
   PathaoCityType,
 } from "@/Context/DataProvider";
-import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import {
   AddressParseResponse,
   ParsedAddress,
 } from "@/Types/pathaoApiResponseTypes";
-import { SingleProductOfOrderOrCheckout } from "@/Types/public-types";
 import { BASE_URL_ADMIN } from "@/environment/environment";
-import { Document, pdf } from "@react-pdf/renderer";
-import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useFormik } from "formik";
 import Cookies from "js-cookie";
 import { useCallback, useContext, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import * as Yup from "yup";
-import { SingleCourier } from "@/services/courierServices";
-import AdminCustomDropdown from "../ReusableComponents/AdminCustomDropdown";
-import Modal from "../ReusableComponents/Modal/Modal";
-import SinglePage from "../ReusableComponents/PDF/SinglePage";
-import { Button } from "../ui";
+import { Button, Combobox, SelectField, TextAreaField, TextField } from "../ui";
+import CourierBookingLayout, { BookingSection } from "./CourierBookingLayout";
 import {
-  BookingFooter,
-  FieldMessage,
-  Section,
-} from "./CourierBookingFields";
-import {
-  bookingBodyClass,
-  bookingControlClass,
-  bookingFormClass,
-  bookingLabelClass,
-} from "./courierBookingStyles";
+  bookingError,
+  bookingField,
+  CourierFormProps,
+  digitsOnly,
+} from "./courierBookingHelpers";
+import { useBookedOrder } from "./useBookedOrder";
 
-const itemTypes = [
-  { id: 1, name: "Document" },
-  { id: 2, name: "Parcel" },
+const ITEM_TYPES = [
+  { value: "1", label: "Document" },
+  { value: "2", label: "Parcel" },
 ];
-const deliveryTypes = [
-  { id: 48, name: "Normal Delivery" },
-  { id: 12, name: "On Demand Delivery" },
+const DELIVERY_TYPES = [
+  { value: "48", label: "Normal delivery" },
+  { value: "12", label: "On demand delivery" },
 ];
+
+interface PathaoZone {
+  zone_id: string | number;
+  zone_name: string;
+}
+interface PathaoArea {
+  area_id: string | number;
+  area_name: string;
+}
 
 const validationSchema = Yup.object().shape({
   name: Yup.string().required("Name is required"),
@@ -61,16 +59,12 @@ const BookOrderOnPathaoModal = ({
   orderDetails,
   handleClose,
   selectedCourier,
-}: {
-  orderDetails?: AdminSingleOrderDetails;
-  handleClose: () => void;
-  selectedCourier: SingleCourier;
-}) => {
-  const queryClient = useQueryClient();
-  const { pathaoCities, userDetails, loadPathaoCities }: ContextDataType =
+}: CourierFormProps) => {
+  const finishBooking = useBookedOrder(handleClose);
+  const { pathaoCities, loadPathaoCities }: ContextDataType =
     useContext(DataContext);
-  const [zones, setZones] = useState<any[]>();
-  const [areas, setAreas] = useState<any[]>();
+  const [zones, setZones] = useState<PathaoZone[]>();
+  const [areas, setAreas] = useState<PathaoArea[]>();
   const [isBooking, setIsBooking] = useState<boolean>(false);
   const [isZonesLoading, setIsZonesLoading] = useState<boolean>(false);
   const [isAreasLoading, setIsAreasLoading] = useState<boolean>(false);
@@ -187,20 +181,8 @@ const BookOrderOnPathaoModal = ({
           orderData,
         );
         toast.success("Order booked successfully");
-        const blob = await pdf(
-          <Document>
-            <SinglePage
-              orderDetails={res?.data?.result}
-              userDetails={userDetails}
-            />
-          </Document>,
-        ).toBlob();
-
-        const url = URL.createObjectURL(blob);
-        window.open(url);
-        queryClient.invalidateQueries();
-        handleClose();
-      } catch (error) {
+        await finishBooking(res?.data?.result);
+      } catch {
         setIsBooking(false);
         toast.error("Error on booking");
       }
@@ -212,12 +194,10 @@ const BookOrderOnPathaoModal = ({
 
     let quantity = 0;
     let description = "";
-    orderDetails.products.map(
-      (single: SingleProductOfOrderOrCheckout, index: number) => {
-        quantity += single.quantity;
-        description += `${index + 1} ) ${single.name} - ${single.discountPrice} \n`;
-      },
-    );
+    orderDetails.products.forEach((single, index) => {
+      quantity += single.quantity;
+      description += `${index + 1} ) ${single.name} - ${single.discountPrice} \n`;
+    });
     formik.setFieldValue("name", orderDetails?.name);
     formik.setFieldValue("phone", orderDetails?.phoneNumber);
     formik.setFieldValue("deliveryAddress", orderDetails?.deliveryAddress);
@@ -296,358 +276,173 @@ const BookOrderOnPathaoModal = ({
     }
   };
 
+  const suggestedLocation = parsedAddress?.district_name
+    ? [
+        parsedAddress.district_name,
+        parsedAddress.zone_name,
+        parsedAddress.area_name,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "";
+  const isAlreadyBooked = Boolean(orderDetails?.courierTracking);
+
   return (
-    <>
-      <form
-        onSubmit={formik.handleSubmit}
-        className={bookingFormClass}
-      >
-        <div className={bookingBodyClass}>
-
-          <Section title="Recipient">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field
-                label="Recipient name"
-                name="name"
-                value={formik.values.name}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                error={formik.touched.name && formik.errors.name}
-              />
-              <Field
-                label="Phone"
-                name="phone"
-                value={formik.values.phone}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                error={formik.touched.phone && formik.errors.phone}
-                numeric
-              />
-              <div className="sm:col-span-2">
-                <TextAreaField
-                  label="Delivery address"
-                  name="deliveryAddress"
-                  value={formik.values.deliveryAddress}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  error={formik.touched.deliveryAddress && formik.errors.deliveryAddress}
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <TextAreaField
-                  label="Note (optional)"
-                  name="note"
-                  value={formik.values.note}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  placeholder="Special instructions for the courier"
-                />
-              </div>
-            </div>
-          </Section>
-
-          <Section title="Location">
-            {/* Address suggestion row */}
-            <div className="mb-4 flex flex-col gap-2 rounded-md bg-gray-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="text-xs text-gray-500">
-                  Suggested from the address
-                </p>
-                <p className="truncate text-sm text-gray-900">
-                  {parsedAddress?.district_name
-                    ? `${parsedAddress.district_name}, ${parsedAddress.zone_name}, ${parsedAddress.area_name}`
-                    : "No suggestion yet"}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Button size="sm" onClick={handleGetAddressParser}>
-                  Read address
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    formik.setFieldValue("city", parsedAddress?.district_id);
-                    formik.setFieldValue("zone", parsedAddress?.zone_id);
-                    formik.setFieldValue("area", parsedAddress?.area_id);
-                  }}
-                  disabled={!parsedAddress?.district_id}
-                >
-                  Apply
-                </Button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-3">
-              <AdminCustomDropdown
-                label="City"
-                name="city"
-                handleChange={formik.handleChange}
-                handleBlur={formik.handleBlur}
-                value={String(formik.values.city ?? "")}
-                options={
-                  pathaoCities?.map((city: PathaoCityType) => ({
-                    label: city.city_name,
-                    value: String(city.city_id),
-                  })) ?? []
-                }
-                placeHolder="Select City"
-                isTouched={formik.touched.city}
-                error={formik.errors.city as string | undefined}
-              />
-              <AdminCustomDropdown
-                label="Zone"
-                name="zone"
-                handleChange={formik.handleChange}
-                handleBlur={formik.handleBlur}
-                value={String(formik.values.zone ?? "")}
-                options={
-                  zones?.map(
-                    (zone: { zone_id: string | number; zone_name: string }) => ({
-                      label: zone.zone_name,
-                      value: String(zone.zone_id),
-                    }),
-                  ) ?? []
-                }
-                placeHolder="Select Zone"
-                isTouched={formik.touched.zone}
-                error={formik.errors.zone as string | undefined}
-              />
-              <AdminCustomDropdown
-                label="Area"
-                name="area"
-                handleChange={formik.handleChange}
-                handleBlur={formik.handleBlur}
-                value={String(formik.values.area ?? "")}
-                options={
-                  areas?.map(
-                    (area: { area_id: string | number; area_name: string }) => ({
-                      label: area.area_name,
-                      value: String(area.area_id),
-                    }),
-                  ) ?? []
-                }
-                placeHolder="Select Area"
-                isTouched={formik.touched.area}
-                error={formik.errors.area as string | undefined}
-              />
-            </div>
-          </Section>
-
-          <Section title="Parcel">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <SelectField
-                label="Delivery type"
-                name="deliveryType"
-                value={String(formik.values.deliveryType)}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                error={formik.touched.deliveryType && formik.errors.deliveryType}
-              >
-                {deliveryTypes.map((d) => (
-                  <option value={d.id} key={d.id}>{d.name}</option>
-                ))}
-              </SelectField>
-              <SelectField
-                label="Item type"
-                name="itemType"
-                value={String(formik.values.itemType)}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                error={formik.touched.itemType && formik.errors.itemType}
-              >
-                {itemTypes.map((t) => (
-                  <option value={t.id} key={t.id}>{t.name}</option>
-                ))}
-              </SelectField>
-              <Field
-                label="Quantity"
-                name="quantity"
-                value={String(formik.values.quantity)}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                error={formik.touched.quantity && formik.errors.quantity}
-                numeric
-              />
-              <Field
-                label="Weight (kg)"
-                name="weight"
-                value={String(formik.values.weight)}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                error={formik.touched.weight && formik.errors.weight}
-                numeric
-              />
-              <div className="sm:col-span-2">
-                <Field
-                  label="COD amount (৳)"
-                  name="amountToCollect"
-                  value={String(formik.values.amountToCollect)}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  error={formik.touched.amountToCollect && formik.errors.amountToCollect}
-                  numeric
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <TextAreaField
-                  label="Product description"
-                  name="description"
-                  value={formik.values.description}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  helperText="Auto-filled from products. You can edit this."
-                />
-              </div>
-            </div>
-          </Section>
-        </div>
-
-        <BookingFooter
-          onClose={handleClose}
-          isBooking={isBooking}
-          disabled={Boolean(orderDetails?.courierTracking)}
-          submitLabel={
-            orderDetails?.courierTracking ? "Already booked" : "Book on Pathao"
-          }
+    <CourierBookingLayout
+      orderDetails={orderDetails}
+      onSubmit={formik.handleSubmit}
+      onClose={handleClose}
+      isBooking={isBooking}
+      disabled={isAlreadyBooked}
+      submitLabel={isAlreadyBooked ? "Already booked" : "Book on Pathao"}
+    >
+      <BookingSection title="Recipient">
+        <TextField
+          label="Recipient name"
+          required
+          {...bookingField(formik, "name")}
         />
-      </form>
+        <TextField
+          label="Phone"
+          required
+          inputMode="numeric"
+          onKeyDown={digitsOnly}
+          {...bookingField(formik, "phone")}
+        />
+        <TextAreaField
+          label="Delivery address"
+          required
+          rows={3}
+          className="sm:col-span-full"
+          {...bookingField(formik, "deliveryAddress")}
+        />
+        <TextAreaField
+          label="Note"
+          rows={2}
+          className="sm:col-span-full"
+          placeholder="Special instructions for the courier"
+          {...bookingField(formik, "note")}
+        />
+      </BookingSection>
 
-      <Modal showModal={isZonesLoading} setShowModal={setIsZonesLoading}>
-        <LoadingNotice text="Loading zones..." />
-      </Modal>
-      <Modal showModal={isAreasLoading} setShowModal={setIsAreasLoading}>
-        <LoadingNotice text="Loading areas..." />
-      </Modal>
-    </>
+      <BookingSection title="Location">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-gray-50 px-3 py-2.5 sm:col-span-full">
+          <div className="min-w-0">
+            <p className="text-xs text-gray-500">Suggested from the address</p>
+            <p className="text-sm break-words text-gray-900">
+              {suggestedLocation || "No suggestion yet"}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={handleGetAddressParser}>
+              Read address
+            </Button>
+            <Button
+              size="sm"
+              disabled={!parsedAddress?.district_id}
+              onClick={() => {
+                formik.setFieldValue("city", parsedAddress?.district_id);
+                formik.setFieldValue("zone", parsedAddress?.zone_id);
+                formik.setFieldValue("area", parsedAddress?.area_id);
+              }}
+            >
+              Use suggestion
+            </Button>
+          </div>
+        </div>
+        <Combobox
+          label="City"
+          required
+          name="city"
+          placeholder="Choose a city"
+          value={String(formik.values.city ?? "")}
+          options={(pathaoCities ?? []).map((city: PathaoCityType) => ({
+            value: String(city.city_id),
+            label: city.city_name,
+          }))}
+          onChange={(value) => formik.setFieldValue("city", value)}
+          onBlur={() => formik.setFieldTouched("city")}
+          error={bookingError(formik, "city")}
+        />
+        <Combobox
+          label="Zone"
+          required
+          name="zone"
+          placeholder={formik.values.city ? "Choose a zone" : "Choose a city first"}
+          loading={isZonesLoading}
+          value={String(formik.values.zone ?? "")}
+          valueLabel={parsedAddress?.zone_name}
+          options={(zones ?? []).map((zone) => ({
+            value: String(zone.zone_id),
+            label: zone.zone_name,
+          }))}
+          onChange={(value) => formik.setFieldValue("zone", value)}
+          onBlur={() => formik.setFieldTouched("zone")}
+          error={bookingError(formik, "zone")}
+        />
+        <Combobox
+          label="Area"
+          name="area"
+          placeholder={formik.values.zone ? "Choose an area" : "Choose a zone first"}
+          loading={isAreasLoading}
+          value={String(formik.values.area ?? "")}
+          valueLabel={parsedAddress?.area_name}
+          options={(areas ?? []).map((area) => ({
+            value: String(area.area_id),
+            label: area.area_name,
+          }))}
+          onChange={(value) => formik.setFieldValue("area", value)}
+          onBlur={() => formik.setFieldTouched("area")}
+          error={bookingError(formik, "area")}
+        />
+      </BookingSection>
+
+      <BookingSection title="Parcel">
+        <TextField
+          label="Amount to collect"
+          required
+          trailing="৳"
+          inputMode="numeric"
+          onKeyDown={digitsOnly}
+          {...bookingField(formik, "amountToCollect")}
+        />
+        <SelectField
+          label="Delivery type"
+          required
+          options={DELIVERY_TYPES}
+          {...bookingField(formik, "deliveryType")}
+        />
+        <TextField
+          label="Quantity"
+          required
+          inputMode="numeric"
+          onKeyDown={digitsOnly}
+          {...bookingField(formik, "quantity")}
+        />
+        <TextField
+          label="Weight"
+          required
+          trailing="kg"
+          inputMode="decimal"
+          onKeyDown={digitsOnly}
+          {...bookingField(formik, "weight")}
+        />
+        <SelectField
+          label="Item type"
+          required
+          options={ITEM_TYPES}
+          {...bookingField(formik, "itemType")}
+        />
+        <TextAreaField
+          label="Product description"
+          rows={3}
+          className="sm:col-span-full"
+          helper="Filled in from the order. You can edit it."
+          {...bookingField(formik, "description")}
+        />
+      </BookingSection>
+    </CourierBookingLayout>
   );
 };
-
-const LoadingNotice = ({ text }: { text: string }) => (
-  <div
-    role="status"
-    className="flex items-center gap-3 rounded-2xl bg-surface p-6 text-sm text-gray-700 shadow-dialog"
-  >
-    <span
-      aria-hidden
-      className="size-5 animate-spin rounded-full border-2 border-brand-600 border-t-transparent"
-    />
-    {text}
-  </div>
-);
-
-const Field = ({
-  label,
-  name,
-  value,
-  onChange,
-  onBlur,
-  error,
-  numeric,
-  placeholder,
-  helperText,
-}: {
-  label: string;
-  name: string;
-  value: string;
-  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  onBlur: (event: React.FocusEvent<HTMLInputElement>) => void;
-  error?: string | false;
-  numeric?: boolean;
-  placeholder?: string;
-  helperText?: string;
-}) => (
-  <label className={bookingLabelClass}>
-    <span>{label}</span>
-    <input
-      type="text"
-      id={name}
-      name={name}
-      value={value}
-      inputMode={numeric ? "numeric" : undefined}
-      placeholder={placeholder}
-      onChange={onChange}
-      onBlur={onBlur}
-      className={bookingControlClass(Boolean(error))}
-      onKeyDown={(e) => {
-        if (
-          numeric &&
-          !/[\d\b.]/.test(e.key) &&
-          !["ArrowLeft", "ArrowRight", "Backspace", "Tab"].includes(e.key)
-        ) {
-          e.preventDefault();
-        }
-      }}
-    />
-    <FieldMessage error={error} helperText={helperText} />
-  </label>
-);
-
-const TextAreaField = ({
-  label,
-  name,
-  value,
-  onChange,
-  onBlur,
-  error,
-  placeholder,
-  helperText,
-}: {
-  label: string;
-  name: string;
-  value: string;
-  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
-  onBlur: (event: React.FocusEvent<HTMLTextAreaElement>) => void;
-  error?: string | false;
-  placeholder?: string;
-  helperText?: string;
-}) => (
-  <label className={bookingLabelClass}>
-    <span>{label}</span>
-    <textarea
-      id={name}
-      name={name}
-      value={value}
-      placeholder={placeholder}
-      onChange={onChange}
-      onBlur={onBlur}
-      rows={3}
-      className={bookingControlClass(Boolean(error), "py-2")}
-    />
-    <FieldMessage error={error} helperText={helperText} />
-  </label>
-);
-
-const SelectField = ({
-  label,
-  name,
-  value,
-  onChange,
-  onBlur,
-  error,
-  children,
-}: {
-  label: string;
-  name: string;
-  value: string;
-  onChange: (event: React.ChangeEvent<HTMLSelectElement>) => void;
-  onBlur: (event: React.FocusEvent<HTMLSelectElement>) => void;
-  error?: string | false;
-  children: React.ReactNode;
-}) => (
-  <label className={bookingLabelClass}>
-    <span>{label}</span>
-    <select
-      id={name}
-      name={name}
-      value={value}
-      onChange={onChange}
-      onBlur={onBlur}
-      className={bookingControlClass(Boolean(error))}
-    >
-      {children}
-    </select>
-    <FieldMessage error={error} />
-  </label>
-);
 
 export default BookOrderOnPathaoModal;

@@ -1,12 +1,10 @@
-import { Button } from "@/Components/ui";
+import { Button, FormDialog, TextAreaField } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { SingleIncompleteOrderDetails } from "@/Types/adminOrdersTypes";
 import { adminAddIncompleteOrderNoteApi } from "@/services/adminOrdersServices";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import toast from "react-hot-toast";
-import AdminFormModal, { FormActions, FormField } from "./AdminFormModal";
-import { getFieldClass } from "./formFieldStyles";
 
 interface Props {
   handleClose: () => void;
@@ -59,7 +57,7 @@ const AddNoteToIncompleteOrderModal = ({
       }),
       {
         success: "Note added",
-        error: "Error adding note",
+        error: "The note could not be added",
         loading: "Adding note",
       },
       { id: "update-delivery-note" },
@@ -67,52 +65,44 @@ const AddNoteToIncompleteOrderModal = ({
   };
 
   return (
-    <AdminFormModal
+    <FormDialog
+      open
+      onClose={handleClose}
       title="Add note"
-      subtitle={
+      description={
         orderDetails
           ? [orderDetails.name, orderDetails.phoneNumber]
               .filter(Boolean)
               .join(", ")
           : undefined
       }
-      maxWidth="max-w-lg"
-      onClose={handleClose}
-      footer={
-        <FormActions
-          onCancel={handleClose}
-          onSave={handleAddOrderNote}
-          isSaving={isLoading}
-          disabled={!note.trim()}
-          saveLabel="Save note"
-        />
-      }
+      submitLabel="Save note"
+      onSubmit={handleAddOrderNote}
+      saving={isLoading}
+      submitDisabled={!note.trim()}
     >
-      <FormField
+      <TextAreaField
         label="What happened with this customer?"
-        hint="Enter saves. Shift + Enter starts a new line."
-      >
-        <textarea
-          autoFocus
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              handleAddOrderNote();
-            }
-          }}
-          className={getFieldClass(false, "h-28 resize-y px-3 py-2")}
-        />
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {QUICK_NOTES.map((quick) => (
-            <Button key={quick} size="sm" onClick={() => setNote(quick)}>
-              {quick}
-            </Button>
-          ))}
-        </div>
-      </FormField>
-    </AdminFormModal>
+        helper="Enter saves. Shift + Enter starts a new line."
+        autoFocus
+        rows={4}
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            handleAddOrderNote();
+          }
+        }}
+      />
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {QUICK_NOTES.map((quick) => (
+          <Button key={quick} size="sm" onClick={() => setNote(quick)}>
+            {quick}
+          </Button>
+        ))}
+      </div>
+    </FormDialog>
   );
 };
 

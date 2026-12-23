@@ -1,12 +1,7 @@
 import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import { useFormik } from "formik";
-import toast from "react-hot-toast";
 import * as Yup from "yup";
-import {
-  fieldHelperClass,
-  fieldLabelClass,
-  getFieldClass,
-} from "../ReusableComponents/formFieldStyles";
+import { Alert, DescriptionList, TextField } from "../ui";
 import ProductQuickEditModal from "./ProductQuickEditModal";
 
 interface Props {
@@ -15,15 +10,9 @@ interface Props {
   handleUpdate: (values: { posProductId: string }) => Promise<void>;
 }
 
-export default function UpdateProductPosIdModal({
-  onClose,
-  product,
-  handleUpdate,
-}: Props) {
+const UpdateProductPosIdModal = ({ onClose, product, handleUpdate }: Props) => {
   const formik = useFormik({
-    initialValues: {
-      posProductId: product.posProductId ?? "",
-    },
+    initialValues: { posProductId: product.posProductId ?? "" },
     validationSchema: Yup.object({
       posProductId: Yup.string()
         .trim()
@@ -35,12 +24,10 @@ export default function UpdateProductPosIdModal({
         await handleUpdate({ posProductId: values.posProductId.trim() });
         onClose();
       } catch {
-        toast.error("Failed to update POS ID");
+        // The caller has shown the error; the dialog stays open for a retry.
       }
     },
   });
-
-  const error = formik.touched.posProductId ? formik.errors.posProductId : "";
 
   return (
     <ProductQuickEditModal
@@ -52,45 +39,33 @@ export default function UpdateProductPosIdModal({
       isSaving={formik.isSubmitting}
       saveLabel="Save POS ID"
     >
-      {/* reference ids, so the id can be matched against the POS catalogue */}
-      <dl className="grid grid-cols-2 gap-4 text-sm">
-        <div className="min-w-0">
-          <dt className="text-xs text-gray-500">Product ID</dt>
-          <dd className="truncate text-gray-900">{product.id}</dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-xs text-gray-500">SKU</dt>
-          <dd className="truncate text-gray-900">
-            {(product as { sku?: string }).sku || "Not set"}
-          </dd>
-        </div>
-      </dl>
-
-      <div>
-        <label htmlFor="posProductId" className={fieldLabelClass}>
-          POS product ID
-        </label>
-        <input
-          id="posProductId"
-          type="text"
-          name="posProductId"
-          value={formik.values.posProductId}
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
-          aria-invalid={Boolean(error)}
-          className={getFieldClass(Boolean(error))}
-        />
-        {error ? (
-          <p className="mt-1 text-xs text-red-700">{error}</p>
-        ) : (
-          <p className={fieldHelperClass}>Sent with orders pushed to the POS.</p>
-        )}
-        {product.posProductId && !formik.values.posProductId.trim() ? (
-          <p className="mt-2 text-xs text-amber-700">
-            Saving now clears the POS link for this product.
-          </p>
-        ) : null}
-      </div>
+      {/* Reference ids, to match the product against the POS catalogue. */}
+      <DescriptionList
+        cols={2}
+        items={[
+          { label: "Product ID", value: product.id },
+          {
+            label: "SKU",
+            value: (product as { sku?: string }).sku || "Not set",
+          },
+        ]}
+      />
+      <TextField
+        label="POS product ID"
+        name="posProductId"
+        value={formik.values.posProductId}
+        onChange={formik.handleChange}
+        onBlur={formik.handleBlur}
+        error={formik.touched.posProductId && formik.errors.posProductId}
+        helper="Sent with orders pushed to the POS."
+      />
+      {product.posProductId && !formik.values.posProductId.trim() ? (
+        <Alert tone="warning">
+          Saving now clears the POS link for this product.
+        </Alert>
+      ) : null}
     </ProductQuickEditModal>
   );
-}
+};
+
+export default UpdateProductPosIdModal;

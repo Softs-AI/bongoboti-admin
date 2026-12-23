@@ -64,7 +64,7 @@ export const describeSchedule = (schedule: OfferSchedule) => {
       .sort()
       .map((day) => WEEK_DAYS[day])
       .join(", ");
-    return `Every ${days || "—"}, ${schedule.startTime}–${schedule.endTime}`;
+    return `Every ${days || "–"}, ${schedule.startTime}–${schedule.endTime}`;
   }
   return "Always, while switched on";
 };

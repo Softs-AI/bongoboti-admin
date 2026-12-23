@@ -1,24 +1,18 @@
-import { ROUTES } from "@/Routes";
 import { getBongobotikaChatDetailsApi } from "@/services/bongobotikaChatServices";
 import { BongobotikaChatTurn } from "@/Types/bongobotikaChatTypes";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import {
   Badge,
-  Button,
+  DescriptionList,
   EmptyState,
   PageHeader,
   Panel,
-  Skeleton,
   type Tone,
+  formatTaka,
 } from "@/Components/ui";
-import { formatChatDateTime } from "./BongobotikaChatsOverview";
-
-const LANGUAGE_LABELS: Record<string, string> = {
-  bn: "Bangla",
-  en: "English",
-  mixed: "Mixed",
-};
+import { RecordPageState } from "../SettingsUI/SettingsUI";
+import { formatChatDateTime, LANGUAGE_LABELS } from "./chatFormat";
 
 const STATUS_STYLES: Record<BongobotikaChatTurn["status"], [string, Tone]> = {
   completed: ["Answered", "success"],
@@ -31,42 +25,33 @@ const STATUS_STYLES: Record<BongobotikaChatTurn["status"], [string, Tone]> = {
 const STOREFRONT_URL = "https://bongoboti.com";
 
 const BongobotikaChatDetailsPage = () => {
-  const navigate = useNavigate();
   const { sessionId = "" } = useParams<{ sessionId: string }>();
 
   const { api, getKey } = getBongobotikaChatDetailsApi({ sessionId });
-  const { data, isLoading } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     enabled: Boolean(sessionId),
     refetchOnWindowFocus: false,
   });
 
   const session = data?.result?.session;
   const turns = data?.result?.turns ?? [];
-  const backToList = () => navigate(ROUTES.BONGOBOTIKA_CHATS({ page: 1 }));
 
-  if (isLoading)
+  if (!session)
     return (
-      <div role="status" aria-label="Loading">
-        <Skeleton className="mb-5 h-7 w-80 max-w-full" />
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <Skeleton className="h-96 w-full" />
-          <Skeleton className="h-96 w-full" />
-        </div>
-      </div>
-    );
-
-  if (!session) {
-    return (
-      <EmptyState
-        title="Conversation not found"
-        action={
-          <Button onClick={backToList}>Back to Bongobotika chats</Button>
+      <RecordPageState
+        title="Bongobotika conversation"
+        error={
+          isLoading
+            ? undefined
+            : isError
+              ? "This conversation could not be loaded."
+              : "Conversation not found."
         }
+        onRetry={isError ? () => refetch() : undefined}
       />
     );
-  }
 
-  const infoRows: [string, string][] = [
+  const infoRows: [string, string | undefined][] = [
     [
       "Customer",
       session.user
@@ -78,21 +63,17 @@ const BongobotikaChatDetailsPage = () => {
     ["Messages", String(session.turnCount)],
     ["Products shown", String(session.productsShownCount)],
     ["Language", LANGUAGE_LABELS[session.language] ?? "–"],
-    ["Device", session.device || "–"],
+    ["Device", session.device],
     ["Started", formatChatDateTime(session.startedAt)],
     ["Last active", formatChatDateTime(session.lastMessageAt)],
-    ["Started on", session.landingPage || "–"],
+    ["Started on", session.landingPage],
     ["Session ID", session.sessionId],
-    ["Visitor ID", session.visitorId || "–"],
+    ["Visitor ID", session.visitorId],
   ];
 
   return (
     <div>
       <PageHeader
-        back={{
-          to: ROUTES.BONGOBOTIKA_CHATS({ page: 1 }),
-          label: "Bongobotika chats",
-        }}
         title={
           <span className="line-clamp-2">
             {session.firstMessage || "Bongobotika conversation"}
@@ -101,11 +82,11 @@ const BongobotikaChatDetailsPage = () => {
         description={`Started ${formatChatDateTime(session.startedAt)}`}
       />
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         {/* ------------------------------- transcript ------------------------------ */}
         <section
           aria-label="Conversation"
-          className="min-w-0 rounded-lg border border-line bg-surface px-4 py-6 sm:px-6"
+          className="min-w-0 rounded-lg border border-line bg-surface px-4 py-6 shadow-panel sm:px-6"
         >
           {turns.length ? (
             <div className="mx-auto flex max-w-3xl flex-col gap-8">
@@ -120,14 +101,14 @@ const BongobotikaChatDetailsPage = () => {
 
         {/* ------------------------------ session info ----------------------------- */}
         <Panel title="Session" className="xl:sticky xl:top-0">
-          <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-1">
-            {infoRows.map(([label, value]) => (
-              <div key={label} className="min-w-0">
-                <dt className="text-xs text-gray-500">{label}</dt>
-                <dd className="mt-0.5 break-words text-gray-900">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <DescriptionList
+            className="sm:grid-cols-2 xl:grid-cols-1"
+            items={infoRows.map(([label, value]) => ({
+              key: label,
+              label,
+              value,
+            }))}
+          />
         </Panel>
       </div>
     </div>
@@ -172,7 +153,7 @@ const Turn = ({ turn }: { turn: BongobotikaChatTurn }) => {
         </p>
 
         {searches.length || lookups.length ? (
-          <ul className="m-0 list-none space-y-1 border-l-2 border-line pl-3 text-xs text-gray-500">
+          <ul className="m-0 grid list-none grid-cols-1 gap-1 border-l-2 border-line pl-3 text-xs text-gray-500">
             {searches.map((call, index) => (
               <li
                 key={`s-${index}`}
@@ -202,7 +183,7 @@ const Turn = ({ turn }: { turn: BongobotikaChatTurn }) => {
         {turn.assistantMessage || turn.errorMessage ? (
           <p
             className={`text-sm leading-6 break-words whitespace-pre-line ${
-              turn.assistantMessage ? "text-gray-800" : "text-red-700"
+              turn.assistantMessage ? "text-gray-900" : "text-red-700"
             }`}
           >
             {turn.assistantMessage || turn.errorMessage}
@@ -220,7 +201,7 @@ const Turn = ({ turn }: { turn: BongobotikaChatTurn }) => {
                   className="flex items-center justify-between gap-4 px-3 py-2 transition-colors hover:bg-gray-50"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[13px] font-medium text-gray-900">
+                    <span className="block truncate text-ui font-medium text-gray-900">
                       {product.name}
                     </span>
                     <span className="block text-xs text-gray-500">
@@ -233,8 +214,8 @@ const Turn = ({ turn }: { turn: BongobotikaChatTurn }) => {
                     </span>
                   </span>
                   {product.discountPrice != null ? (
-                    <span className="shrink-0 text-[13px] text-gray-900 tabular-nums">
-                      ৳ {product.discountPrice.toLocaleString()}
+                    <span className="shrink-0 text-ui text-gray-900 tabular-nums">
+                      {formatTaka(product.discountPrice, 2)}
                     </span>
                   ) : null}
                 </a>

@@ -1,34 +1,94 @@
 import {
   Badge,
+  CellMain,
+  Column,
+  DataTable,
+  DescriptionList,
   EmptyState,
   ErrorState,
   PageHeader,
   Panel,
+  StatusBadge,
   TableSkeleton,
+  formatDayTime,
 } from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import { getAffiliatePaymentDetailsApi } from "@/services/affiliateServices";
 import { useQuery } from "@tanstack/react-query";
-import { ReactNode } from "react";
-import { Link } from "react-router-dom";
-import {
-  AdminTable,
-  adminRowClass,
-  adminTd,
-  adminTdRight,
-  adminTh,
-  adminThRight,
-} from "../ReusableComponents/AdminTable/AdminTable";
-import StatusViewer from "../ReusableComponents/StatusViewer";
 import { paymentTone, taka } from "./affiliateFigures";
 
-const BACK = { to: ROUTES.AFFILIATE.PAYMENTS, label: "Affiliate payments" };
 
-const dateTime = (value: string) =>
-  new Date(value).toLocaleString("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+type CouponOrder = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof getAffiliatePaymentDetailsApi>["api"]>>["result"]
+>["couponOrders"][number];
+
+const columns: Column<CouponOrder>[] = [
+  {
+    key: "order",
+    header: "Order",
+    sticky: "left",
+    className: "whitespace-nowrap",
+    cell: ({ orderDetails }) => (
+      <CellMain
+        to={
+          orderDetails?.orderId
+            ? ROUTES.ORDERS.VIEW(orderDetails.orderId)
+            : undefined
+        }
+        title={orderDetails?.orderId}
+      />
+    ),
+  },
+  {
+    key: "customer",
+    header: "Customer",
+    cell: ({ orderDetails }) => (
+      <CellMain
+        className="max-w-60"
+        title={orderDetails?.name}
+        meta={orderDetails?.phoneNumber}
+      />
+    ),
+  },
+  {
+    key: "orderStatus",
+    header: "Order status",
+    cell: ({ orderDetails }) => (
+      <StatusBadge status={orderDetails?.orderStatus} />
+    ),
+  },
+  {
+    key: "total",
+    header: "Total",
+    align: "right",
+    cell: (order) => taka(order.totalOrderAmount),
+  },
+  {
+    key: "gross",
+    header: "Gross profit",
+    align: "right",
+    cell: (order) => taka(order.generatedProfitOnAffiliate),
+  },
+  {
+    key: "discount",
+    header: "Discount",
+    align: "right",
+    cell: (order) => taka(order.discount),
+  },
+  {
+    key: "net",
+    header: "Net profit",
+    align: "right",
+    className: "font-medium text-gray-900!",
+    cell: (order) => taka(order.generatedProfitOnAffiliate - order.discount),
+  },
+  {
+    key: "payment",
+    header: "Payment",
+    className: "capitalize",
+    cell: (order) => order.paymentStatus?.toLowerCase(),
+  },
+];
 
 const AffiliatePaymentDetailsPageOverview = ({ id }: { id: string }) => {
   const { api, getKey } = getAffiliatePaymentDetailsApi(id ?? "");
@@ -42,7 +102,7 @@ const AffiliatePaymentDetailsPageOverview = ({ id }: { id: string }) => {
   if (isLoading || !payment) {
     return (
       <>
-        <PageHeader title="Payment request" back={BACK} />
+        <PageHeader title="Payment request" />
         <Panel flush>
           {isLoading ? (
             <TableSkeleton rows={5} />
@@ -56,115 +116,52 @@ const AffiliatePaymentDetailsPageOverview = ({ id }: { id: string }) => {
     );
   }
 
+  const { affiliateUser } = payment;
+
   return (
-    <div className="pb-6">
+    <div>
       <PageHeader
-        back={BACK}
-        title={
-          <span className="flex flex-wrap items-center gap-2.5 tabular-nums">
-            {taka(payment.amount)}
-            <Badge tone={paymentTone(payment.status)} className="capitalize">
-              {payment.status.toLowerCase()}
-            </Badge>
-          </span>
+        title={<span className="tabular-nums">{taka(payment.amount)}</span>}
+        status={
+          <Badge dot tone={paymentTone(payment.status)} className="capitalize">
+            {payment.status.toLowerCase()}
+          </Badge>
         }
-        description={`Requested by ${payment.affiliateUser.name} on ${dateTime(payment.createdAt)}`}
+        description={`Requested by ${affiliateUser.name} on ${formatDayTime(payment.createdAt)}`}
       />
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Panel
           title={`Coupon orders (${payment.couponOrders.length})`}
           flush
+          className="overflow-hidden"
         >
-          {payment.couponOrders.length ? (
-            <div className="overflow-x-auto rounded-b-lg">
-              <AdminTable minWidth="min-w-[960px]">
-                <thead>
-                  <tr>
-                    <th className={adminTh}>Order</th>
-                    <th className={adminTh}>Customer</th>
-                    <th className={adminTh}>Order status</th>
-                    <th className={adminThRight}>Total</th>
-                    <th className={adminThRight}>Gross profit</th>
-                    <th className={adminThRight}>Discount</th>
-                    <th className={adminThRight}>Net profit</th>
-                    <th className={adminTh}>Payment</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {payment.couponOrders.map((order) => (
-                    <tr key={order._id} className={adminRowClass()}>
-                      <td className={adminTd}>
-                        {order.orderDetails?.orderId ? (
-                          <Link
-                            to={ROUTES.ORDERS.VIEW(order.orderDetails.orderId)}
-                            className="font-medium whitespace-nowrap text-gray-900 hover:text-brand-600 hover:underline"
-                          >
-                            {order.orderDetails.orderId}
-                          </Link>
-                        ) : (
-                          "–"
-                        )}
-                      </td>
-                      <td className={adminTd}>
-                        {order.orderDetails?.name || "–"}
-                        <p className="text-xs text-gray-500 tabular-nums">
-                          {order.orderDetails?.phoneNumber || "–"}
-                        </p>
-                      </td>
-                      <td className={adminTd}>
-                        {order.orderDetails?.orderStatus ? (
-                          <StatusViewer
-                            status={order.orderDetails.orderStatus}
-                          />
-                        ) : (
-                          "–"
-                        )}
-                      </td>
-                      <td className={adminTdRight}>
-                        {taka(order.totalOrderAmount)}
-                      </td>
-                      <td className={adminTdRight}>
-                        {taka(order.generatedProfitOnAffiliate)}
-                      </td>
-                      <td className={adminTdRight}>{taka(order.discount)}</td>
-                      <td
-                        className={`${adminTdRight} font-medium text-gray-900`}
-                      >
-                        {taka(order.generatedProfitOnAffiliate - order.discount)}
-                      </td>
-                      <td className={`${adminTd} capitalize`}>
-                        {order.paymentStatus?.toLowerCase()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </AdminTable>
-            </div>
-          ) : (
-            <EmptyState title="No coupon orders" />
-          )}
+          <DataTable
+            bare
+            label="Coupon orders"
+            rows={payment.couponOrders}
+            rowKey={(order) => order._id}
+            columns={columns}
+            minWidth={960}
+            empty={<EmptyState title="No coupon orders" />}
+          />
         </Panel>
 
         <Panel title="Affiliate">
-          <dl className="flex flex-col gap-3 text-sm">
-            <Info label="Name">{payment.affiliateUser.name}</Info>
-            <Info label="Email">{payment.affiliateUser.email}</Info>
-            <Info label="Phone">{payment.affiliateUser.mobileNumber}</Info>
-            <Info label="Role">{payment.affiliateUser.role}</Info>
-            <Info label="Last updated">{dateTime(payment.updatedAt)}</Info>
-          </dl>
+          <DescriptionList
+            layout="inline"
+            items={[
+              { label: "Name", value: affiliateUser.name },
+              { label: "Email", value: affiliateUser.email },
+              { label: "Phone", value: affiliateUser.mobileNumber },
+              { label: "Role", value: affiliateUser.role },
+              { label: "Last updated", value: formatDayTime(payment.updatedAt) },
+            ]}
+          />
         </Panel>
       </div>
     </div>
   );
 };
-
-const Info = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div>
-    <dt className="text-xs text-gray-500">{label}</dt>
-    <dd className="break-words text-gray-900">{children || "–"}</dd>
-  </div>
-);
 
 export default AffiliatePaymentDetailsPageOverview;

@@ -1,3 +1,4 @@
+import { formatDayTime } from "@/Components/ui";
 import type { Tone } from "@/Components/ui";
 import {
   NOTIFICATIONS_KEY,
@@ -54,14 +55,7 @@ export const timeAgo = (value: string | Date) => {
   return formatDateTime(value);
 };
 
-export const formatDateTime = (value: string | Date) =>
-  new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
+export const formatDateTime = (value: string | Date) => formatDayTime(value);
 
 /**
  * Refetch every notification query when the server says something changed

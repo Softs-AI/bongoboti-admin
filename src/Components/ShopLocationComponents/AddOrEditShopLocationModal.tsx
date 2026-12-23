@@ -1,185 +1,116 @@
+import {
+  FileField,
+  FormDialog,
+  TextAreaField,
+  TextField,
+} from "@/Components/ui";
 import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
 import { SingleStoreLocation } from "@/services/storeLocationServices";
 import axios from "axios";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
-import AdminFormModal, {
-  FormActions,
-  FormField,
-} from "@/Components/ReusableComponents/AdminFormModal";
-import LocalFilePicker from "@/Components/ReusableComponents/LocalFilePicker";
-import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
-
+import { uploadToFolder } from "../ReusableComponents/catalogueForm";
+import { RecordDialogProps } from "../ReusableComponents/useRecordDialog";
 import { handleDeleteImageFromAws } from "../utils/deleteImage";
-interface Props {
-  handleUpdateBanners: () => void;
-  handleClose: () => void;
-  type: string;
-  editData?: SingleStoreLocation;
-}
 
 const AddOrEditShopLocationModal = ({
-  handleUpdateBanners,
-  handleClose,
+  open,
+  onClose,
+  onSaved,
   type,
-  editData,
-}: Props) => {
-  const [currentFile, setCurrentFile] = useState<any>("");
-  const [isUploading, setIsUploading] = useState<boolean>(false);
-  const [branchName, setBranchName] = useState("");
-  const [address, setAddress] = useState<string>();
-  const [mapLink, setMapLink] = useState("");
+  record,
+}: RecordDialogProps<SingleStoreLocation>) => {
+  const isEdit = type === "edit";
+  const [branchName, setBranchName] = useState(isEdit ? record?.branchName : "");
+  const [address, setAddress] = useState(record?.address);
+  const [mapLink, setMapLink] = useState(isEdit ? record?.mapLink : "");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const handleUploadFilesOnAws = async () => {
-    if (currentFile) {
-      setIsUploading(true);
-      try {
-        const data = {
-          folderName: "storeLocation",
-          filename: currentFile.name,
-          extension: "png",
-          contentType: currentFile.type,
-        };
-        const res = await axios.post(
-          `${BASE_URL_ADMIN}/aws/upload-others`,
-          data
+  const save = async (imageUrl: string | null) => {
+    const payload = { imageUrl, branchName, address, mapLink };
+    try {
+      if (isEdit) {
+        if (imageUrl !== null && record?.imageUrl !== imageUrl)
+          await handleDeleteImageFromAws(record?.imageUrl);
+        await axios.patch(
+          `${BASE_URL_ADMIN}/shop-location/update/${record?._id}`,
+          payload,
         );
-
-        await fetch(res.data.signed_url, {
-          method: "PUT",
-          headers: {
-            "Content-Type": currentFile.type,
-          },
-          body: currentFile,
-        });
-        type === "new"
-          ? handleSaveBannerOnDatabase(res.data?.key)
-          : handleUpdateBannerOnDatabase(res.data?.key);
-      } catch (error) {
-        toast.error("Error on file upload");
-        setIsUploading(false);
+      } else {
+        await axios.post(`${BASE_URL_ADMIN}/shop-location/add-new`, payload);
       }
-    } else {
-      type === "new"
-        ? handleSaveBannerOnDatabase(null)
-        : handleUpdateBannerOnDatabase(editData?.imageUrl ?? null);
-    }
-  };
-
-  const handleSaveBannerOnDatabase = async (imageUrl: string | null) => {
-    try {
-      const data = {
-        imageUrl,
-        branchName,
-        address,
-        mapLink,
-      };
-
-      await axios.post(`${BASE_URL_ADMIN}/shop-location/add-new`, data);
-      setIsUploading(false);
       toast.success("Image uploaded successfully");
-      handleUpdateBanners();
-      handleClose();
-    } catch (error) {
+      onSaved();
+      onClose();
+    } catch {
       toast.error("Error on file banner");
-      setIsUploading(false);
     }
   };
 
-  const handleUpdateBannerOnDatabase = async (imageUrl: string | null) => {
+  const handleSubmit = async () => {
+    setIsSaving(true);
     try {
-      if (
-        type === "edit" &&
-        imageUrl !== null &&
-        editData?.imageUrl !== imageUrl
-      ) {
-        await handleDeleteImageFromAws(editData?.imageUrl);
-      }
-
-      const data = {
-        imageUrl,
-        branchName,
-        address,
-        mapLink,
-      };
-
-      await axios.patch(
-        `${BASE_URL_ADMIN}/shop-location/update/${editData?._id}`,
-        data
+      await save(
+        photo
+          ? await uploadToFolder(photo, "storeLocation")
+          : isEdit
+            ? (record?.imageUrl ?? null)
+            : null,
       );
-      setIsUploading(false);
-      toast.success("Image uploaded successfully");
-      handleUpdateBanners();
-      handleClose();
-    } catch (error) {
-      toast.error("Error on file banner");
-      setIsUploading(false);
+    } catch {
+      toast.error("Error on file upload");
+    } finally {
+      setIsSaving(false);
     }
   };
-
-  useEffect(() => {
-    if (type === "edit" && editData) {
-      setBranchName(editData?.branchName);
-      setMapLink(editData?.mapLink);
-      setAddress(editData?.address);
-    }
-  }, [type, editData]);
 
   return (
-    <AdminFormModal
-      title={type === "new" ? "Add store location" : "Update store location"}
-      subtitle={type === "edit" ? editData?.branchName : undefined}
-      maxWidth="max-w-xl"
-      onClose={handleClose}
-      footer={
-        <FormActions
-          onCancel={handleClose}
-          onSave={handleUploadFilesOnAws}
-          isSaving={isUploading}
-          disabled={branchName.length === 0 || address?.length === 0}
-          saveLabel={type === "new" ? "Save location" : "Update location"}
-        />
-      }
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      title={isEdit ? "Edit store location" : "Add store location"}
+      description={isEdit ? record?.branchName : undefined}
+      submitLabel="Save location"
+      onSubmit={handleSubmit}
+      saving={isSaving}
+      submitDisabled={branchName?.length === 0 || address?.length === 0}
     >
-      <FormField label="Branch name" required>
-        <input
-          type="text"
-          value={branchName}
-          className={getFieldClass(false, "px-3")}
+      <div className="grid gap-5">
+        <TextField
+          label="Branch name"
+          required
+          value={branchName ?? ""}
           placeholder="e.g. Dhanmondi"
-          onChange={(e) => setBranchName(e.target.value)}
+          onChange={(event) => setBranchName(event.target.value)}
         />
-      </FormField>
-      <FormField label="Address" required>
-        <textarea
-          value={address}
-          className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
+        <TextAreaField
+          label="Address"
+          required
+          value={address ?? ""}
           placeholder="Street, area and city"
-          onChange={(e) => setAddress(e.target.value)}
+          onChange={(event) => setAddress(event.target.value)}
         />
-      </FormField>
-      <FormField label="Map link">
-        <input
-          type="text"
-          value={mapLink}
-          className={getFieldClass(false, "px-3")}
+        <TextField
+          label="Map link"
+          value={mapLink ?? ""}
           placeholder="https://maps.google.com/…"
-          onChange={(e) => setMapLink(e.target.value)}
+          onChange={(event) => setMapLink(event.target.value)}
         />
-      </FormField>
-      <LocalFilePicker
-        label="Photo"
-        file={currentFile}
-        existingUrl={
-          type === "edit" && editData?.imageUrl
-            ? `${AWS_IMAGE_URL}/${editData.imageUrl}`
-            : undefined
-        }
-        onChange={setCurrentFile}
-        disabled={isUploading}
-        previewClass="h-44 w-full"
-      />
-    </AdminFormModal>
+        <FileField
+          label="Photo"
+          value={photo}
+          savedUrl={
+            isEdit && record?.imageUrl
+              ? `${AWS_IMAGE_URL}/${record.imageUrl}`
+              : undefined
+          }
+          onChange={setPhoto}
+          disabled={isSaving}
+          previewClass="h-44"
+        />
+      </div>
+    </FormDialog>
   );
 };
 

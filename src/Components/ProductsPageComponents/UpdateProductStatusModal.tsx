@@ -3,73 +3,28 @@ import { useFormik } from "formik";
 import toast from "react-hot-toast";
 import { FiMinus, FiPlus } from "react-icons/fi";
 import * as Yup from "yup";
-import AdminToggleField from "../ReusableComponents/AdminToggleField";
-import { fieldHelperClass, fieldLabelClass } from "../ReusableComponents/formFieldStyles";
+import { IconButton, NumberField } from "../ui";
+import ProductFlagSwitches from "./ProductFlagSwitches";
 import ProductQuickEditModal from "./ProductQuickEditModal";
+import { ProductFlag } from "./productFlags";
+
+export type ProductStatusValues = Record<ProductFlag, boolean> & {
+  showInHome: boolean;
+  availableQuantity: number;
+};
 
 interface Props {
-  isOpen: boolean;
   onClose: () => void;
-  product: AdminSingleProductType; // replace with your product type
-  handleUpdate: (values: any) => Promise<void>;
+  product: AdminSingleProductType;
+  handleUpdate: (values: ProductStatusValues) => Promise<void>;
 }
 
-interface ToggleField {
-  name: string;
-  label: string;
-  description: string;
-}
-
-const TOGGLE_FIELDS: ToggleField[] = [
-  /* {
-    name: "showInHome",
-    label: "Show In Home",
-    description: "Display this product on the homepage",
-    icon: <FiHome />,
-  }, */
-  {
-    name: "isNewArrival",
-    label: "New arrival",
-    description: "Tag the product as newly arrived",
-  },
-  {
-    name: "isBestSeller",
-    label: "Best seller",
-    description: "Show the best seller badge",
-  },
-  {
-    name: "isFeatured",
-    label: "Featured",
-    description: "Highlight in featured collections",
-  },
-  {
-    name: "isTopSelling",
-    label: "Top selling",
-    description: "List under top selling products",
-  },
-  {
-    name: "isCombo",
-    label: "Combo package",
-    description: "Product is sold as a combo",
-  },
-  {
-    name: "isAvailable",
-    label: "Taking orders",
-    description: "Customers can order this product",
-  },
-  {
-    name: "isPreOrder",
-    label: "Pre-order",
-    description: "Customers pre-order it; turns taking orders off",
-  },
-];
-
-export default function UpdateProductStatusModal({
+const UpdateProductStatusModal = ({
   onClose,
   product,
   handleUpdate,
-}: Props) {
-  const formik: any = useFormik({
+}: Props) => {
+  const formik = useFormik<ProductStatusValues>({
     initialValues: {
       showInHome: product.showInHome,
       isNewArrival: product.isNewArrival,
@@ -89,30 +44,23 @@ export default function UpdateProductStatusModal({
     onSubmit: async (values) => {
       try {
         await handleUpdate(values);
-        toast.success("Product status updated successfully!");
+        toast.success("Product status updated");
         onClose();
-      } catch (error: any) {
-        toast.error("Failed to update product status");
+      } catch {
+        toast.error("The product status could not be updated");
       }
     },
   });
 
   const quantity = Number(formik.values.availableQuantity) || 0;
-  const stockTone =
+  const [stockLabel, stockClass] =
     quantity >= 5
-      ? "text-emerald-700"
+      ? ["In stock", "text-emerald-700"]
       : quantity > 0
-        ? "text-amber-700"
-        : "text-red-700";
-  const stockLabel =
-    quantity >= 5 ? "In stock" : quantity > 0 ? "Running low" : "Out of stock";
-
+        ? ["Running low", "text-amber-700"]
+        : ["Out of stock", "text-red-700"];
   const changeQuantity = (delta: number) =>
     formik.setFieldValue("availableQuantity", Math.max(0, quantity + delta));
-
-  const activeCount = TOGGLE_FIELDS.filter(
-    (field) => formik.values[field.name],
-  ).length;
 
   return (
     <ProductQuickEditModal
@@ -123,80 +71,46 @@ export default function UpdateProductStatusModal({
       isDirty={formik.dirty}
       isSaving={formik.isSubmitting}
       saveLabel="Update status"
-      maxWidth="max-w-2xl"
+      size="md"
     >
-      <p className="text-sm text-gray-500">
-        {activeCount} of {TOGGLE_FIELDS.length} enabled
-      </p>
-      <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-        {TOGGLE_FIELDS.map((field) => (
-          <AdminToggleField
-            key={field.name}
-            label={field.label}
-            checked={Boolean(formik.values[field.name])}
-            disabled={field.name === "isAvailable" && formik.values.isPreOrder}
-            description={
-              field.name === "isAvailable" && formik.values.isPreOrder
-                ? "Off while pre-order is on"
-                : field.description
-            }
-            onChange={(checked) => {
-              formik.setFieldValue(field.name, checked);
-              // Pre-order replaces normal ordering.
-              if (field.name === "isPreOrder" && checked) {
-                formik.setFieldValue("isAvailable", false);
-              }
-            }}
-          />
-        ))}
-      </div>
-
-      {/* stock */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-        <div>
-          <label htmlFor="availableQuantity" className={fieldLabelClass}>
-            Available quantity
-          </label>
-          <p className={fieldHelperClass}>Stock count shown to customers</p>
+      <ProductFlagSwitches
+        isOn={(flag) => Boolean(formik.values[flag])}
+        onChange={(flag, checked) => formik.setFieldValue(flag, checked)}
+      />
+      <div className="flex items-start gap-1 border-t border-line pt-5">
+        <NumberField
+          label="Available quantity"
+          name="availableQuantity"
+          inputMode="numeric"
+          className="w-48"
+          value={formik.values.availableQuantity ?? ""}
+          onChange={formik.handleChange}
+          onBlur={formik.handleBlur}
+          error={
+            formik.touched.availableQuantity && formik.errors.availableQuantity
+          }
+          labelAside={<span className={stockClass}>{stockLabel}</span>}
+          helper="Stock count shown to customers."
+          trailing="pcs"
+        />
+        <div className="mt-6 flex">
+          <IconButton
+            label="Decrease quantity"
+            disabled={quantity <= 0}
+            onClick={() => changeQuantity(-1)}
+          >
+            <FiMinus aria-hidden className="size-3.5" />
+          </IconButton>
+          <IconButton
+            label="Increase quantity"
+            onClick={() => changeQuantity(1)}
+          >
+            <FiPlus aria-hidden className="size-3.5" />
+          </IconButton>
         </div>
-        <div className="flex items-center gap-3">
-          <span className={`text-xs font-medium ${stockTone}`}>
-            {stockLabel}
-          </span>
-          <div className="flex h-9 items-center overflow-hidden rounded-md border border-gray-300 focus-within:border-brand-600">
-            <button
-              type="button"
-              onClick={() => changeQuantity(-1)}
-              className="flex h-full w-9 items-center justify-center text-gray-600 hover:bg-gray-100"
-              aria-label="Decrease quantity"
-            >
-              <FiMinus className="size-3.5" />
-            </button>
-            <input
-              id="availableQuantity"
-              type="number"
-              name="availableQuantity"
-              value={formik.values.availableQuantity}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              className="h-full w-16 border-x border-gray-300 text-center text-sm font-medium text-gray-900 tabular-nums outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => changeQuantity(1)}
-              className="flex h-full w-9 items-center justify-center text-gray-600 hover:bg-gray-100"
-              aria-label="Increase quantity"
-            >
-              <FiPlus className="size-3.5" />
-            </button>
-          </div>
-        </div>
-        {formik.touched.availableQuantity && formik.errors.availableQuantity ? (
-          <p className="w-full text-right text-xs text-red-700">
-            {formik.errors.availableQuantity}
-          </p>
-        ) : null}
       </div>
     </ProductQuickEditModal>
   );
-}
+};
+
+export default UpdateProductStatusModal;

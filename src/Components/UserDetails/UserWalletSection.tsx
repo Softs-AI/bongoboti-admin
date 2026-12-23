@@ -4,28 +4,24 @@ import {
   WalletTransactionType,
 } from "@/services/adminWalletServices";
 import {
-  AdminTable,
-  adminListFooterClass,
-  adminRowClass,
-  adminTd,
-  adminTdRight,
-  adminTh,
-  adminThRight,
-} from "@/Components/ReusableComponents/AdminTable/AdminTable";
-import CustomPagination from "@/Components/ReusableComponents/PaginationComponent/CustomPagination";
-import {
   Button,
+  CellMain,
+  Column,
+  DataTable,
   EmptyState,
   ErrorState,
+  NumberField,
   Panel,
   StatStrip,
   TableSkeleton,
+  TextField,
+  formatDayTime,
 } from "@/Components/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { ROUTES } from "@/Routes";
-import { Link } from "react-router-dom";
 
 const TYPE_LABEL: Record<WalletTransactionType, string> = {
   REFERRAL_EARN: "Referral reward",
@@ -37,8 +33,53 @@ const TYPE_LABEL: Record<WalletTransactionType, string> = {
   ADMIN_ADJUSTMENT: "Admin adjustment",
 };
 
-const inputClass =
-  "h-9 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none transition-colors placeholder:text-gray-500 hover:border-gray-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15";
+type WalletEntry = Awaited<
+  ReturnType<ReturnType<typeof getAdminUserWalletApi>["api"]>
+>["result"]["history"]["items"][number];
+
+const columns: Column<WalletEntry>[] = [
+  {
+    key: "date",
+    header: "Date",
+    className: "whitespace-nowrap",
+    cell: (item) => formatDayTime(item.createdAt),
+  },
+  {
+    key: "type",
+    header: "Type",
+    cell: (item) => TYPE_LABEL[item.type] ?? item.type,
+  },
+  {
+    key: "order",
+    header: "Order",
+    cell: (item) =>
+      item.orderId ? (
+        <CellMain to={ROUTES.ORDERS.VIEW(item.orderId)} title={item.orderId} />
+      ) : null,
+  },
+  { key: "note", header: "Note", cell: (item) => item.note },
+  {
+    key: "points",
+    header: "Points",
+    align: "right",
+    cell: (item) => (
+      <span
+        className={`font-medium ${
+          item.points >= 0 ? "text-emerald-700" : "text-red-700"
+        }`}
+      >
+        {item.points >= 0 ? "+" : ""}
+        {item.points}
+      </span>
+    ),
+  },
+  {
+    key: "balance",
+    header: "Balance",
+    align: "right",
+    cell: (item) => item.balanceAfter,
+  },
+];
 
 const UserWalletSection = ({ userId }: { userId: string }) => {
   const queryClient = useQueryClient();
@@ -47,7 +88,7 @@ const UserWalletSection = ({ userId }: { userId: string }) => {
   const [note, setNote] = useState("");
 
   const { api, getKey } = getAdminUserWalletApi(userId, page);
-  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, isPreviousData, refetch } = useQuery(getKey(), api, {
     enabled: Boolean(userId),
     keepPreviousData: true,
     refetchOnWindowFocus: false,
@@ -62,8 +103,11 @@ const UserWalletSection = ({ userId }: { userId: string }) => {
         setNote("");
         queryClient.invalidateQueries({ queryKey: ["getAdminUserWalletApi"] });
       },
-      onError: (error: any) => {
-        toast.error(error?.response?.data?.message ?? "Could not update wallet");
+      onError: (error) => {
+        toast.error(
+          (isAxiosError(error) && error.response?.data?.message) ||
+            "Could not update wallet",
+        );
       },
     }
   );
@@ -88,7 +132,7 @@ const UserWalletSection = ({ userId }: { userId: string }) => {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <StatStrip
         items={[
           { key: "balance", label: "Balance", value: wallet.walletPoints, hint: "Points" },
@@ -107,107 +151,55 @@ const UserWalletSection = ({ userId }: { userId: string }) => {
         ]}
       />
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Panel title="Wallet history" flush>
-          {items.length ? (
-            <div className="overflow-x-auto rounded-b-lg">
-              <AdminTable minWidth="min-w-[720px]">
-                <thead>
-                  <tr>
-                    <th className={adminTh}>Date</th>
-                    <th className={adminTh}>Type</th>
-                    <th className={adminTh}>Order</th>
-                    <th className={adminTh}>Note</th>
-                    <th className={adminThRight}>Points</th>
-                    <th className={adminThRight}>Balance</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item) => (
-                    <tr key={item._id} className={adminRowClass()}>
-                      <td className={`${adminTd} whitespace-nowrap`}>
-                        {new Date(item.createdAt).toLocaleString("en-GB", {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
-                      </td>
-                      <td className={adminTd}>
-                        {TYPE_LABEL[item.type] ?? item.type}
-                      </td>
-                      <td className={adminTd}>
-                        {item.orderId ? (
-                          <Link
-                            to={ROUTES.ORDERS.VIEW(item.orderId)}
-                            className="font-medium text-gray-900 hover:text-brand-600 hover:underline"
-                          >
-                            {item.orderId}
-                          </Link>
-                        ) : (
-                          "–"
-                        )}
-                      </td>
-                      <td className={adminTd}>{item.note}</td>
-                      <td
-                        className={`${adminTdRight} font-medium ${
-                          item.points >= 0 ? "text-emerald-700" : "text-red-700"
-                        }`}
-                      >
-                        {item.points >= 0 ? "+" : ""}
-                        {item.points}
-                      </td>
-                      <td className={adminTdRight}>{item.balanceAfter}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </AdminTable>
-            </div>
-          ) : (
-            <EmptyState title="No wallet activity" />
-          )}
-          {totalPages > 1 ? (
-            <div className={`${adminListFooterClass} border-t border-line px-4 pb-3`}>
-              <span className="text-xs text-gray-500 tabular-nums">
-                {wallet.history?.total} entries
-              </span>
-              <CustomPagination
-                className=""
-                currentPage={page}
-                totalPages={totalPages}
-                handlePageChange={setPage}
-              />
-            </div>
-          ) : null}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <Panel title="Wallet history" flush className="overflow-hidden">
+          <DataTable
+            bare
+            label="Wallet history"
+            rows={items}
+            rowKey={(item) => item._id}
+            columns={columns}
+            fetching={isPreviousData}
+            minWidth={720}
+            empty={<EmptyState title="No wallet activity" />}
+            pagination={
+              totalPages > 1
+                ? {
+                    page,
+                    pageSize: wallet.history?.limit ?? 15,
+                    total: wallet.history?.total,
+                    totalPages,
+                    onPageChange: setPage,
+                  }
+                : undefined
+            }
+          />
         </Panel>
 
         <Panel title="Adjust points">
-          <div className="space-y-3">
-            <label className="block text-sm font-medium text-gray-700">
-              Points
-              <input
-                type="number"
-                value={points}
-                onChange={(e) => setPoints(e.target.value)}
-                className={`${inputClass} mt-1 font-normal`}
-                placeholder="50 to add, -50 to remove"
-              />
-            </label>
-            <label className="block text-sm font-medium text-gray-700">
-              Reason
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className={`${inputClass} mt-1 font-normal`}
-                placeholder="Why is this being adjusted?"
-              />
-            </label>
+          <div className="flex flex-col gap-4">
+            <NumberField
+              label="Points"
+              helper="50 to add, -50 to remove"
+              // Phone number pads have no minus sign.
+              inputMode="text"
+              value={points}
+              onChange={(event) => setPoints(event.target.value)}
+            />
+            <TextField
+              label="Reason"
+              placeholder="Why is this being adjusted?"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
             <Button
               variant="primary"
+              className="self-start"
               loading={isAdjusting}
               disabled={!Number(points) || note.trim().length === 0}
               onClick={() => adjust()}
             >
-              {isAdjusting ? "Saving…" : "Adjust points"}
+              Adjust points
             </Button>
           </div>
         </Panel>

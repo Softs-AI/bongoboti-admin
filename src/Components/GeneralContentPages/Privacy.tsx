@@ -31,16 +31,15 @@ const Privacy = () => {
     }
   };
   return (
-    <div>
-      <CommonContentUpdateComponent
-        label="Privacy Policy"
-        handleUpdate={handleUpdate}
-        previousValue={data?.result?.content ?? ""}
-        isLoading={isLoading || isUploading}
-        isError={isError}
-        onRetry={refetch}
-      />
-    </div>
+    <CommonContentUpdateComponent
+      label="Privacy policy"
+      handleUpdate={handleUpdate}
+      previousValue={data?.result?.content ?? ""}
+      isLoading={isLoading}
+      isSaving={isUploading}
+      isError={isError}
+      onRetry={refetch}
+    />
   );
 };
 

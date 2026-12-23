@@ -9,19 +9,22 @@ import { logoutAdmin } from "@/utils/adminAuth";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { FiRefreshCw } from "react-icons/fi";
+import { FiLogOut, FiRefreshCw } from "react-icons/fi";
+import RowActionMenu from "@/Components/ReusableComponents/RowActionMenu/RowActionMenu";
 import { useNavigate } from "react-router-dom";
-import Swal from "sweetalert2";
-import { dialogOptions, escapeHtml } from "../utils/commonModal";
 import {
-  AdminColumn,
-  AdminDataTable,
-  AdminListEmptyState,
-  AdminListHeader,
-  DateCell,
-} from "../ReusableComponents/AdminListPage";
-import { Button, ErrorState, TableSkeleton } from "@/Components/ui";
-import { UserAvatar } from "./AdminRoleBits";
+  Avatar,
+  Button,
+  CellMain,
+  Column,
+  confirmDialog,
+  DataTable,
+  EmptyState,
+  FilterBar,
+  PageHeader,
+  formatDay,
+  formatTimeOfDay,
+} from "@/Components/ui";
 import { roleMeta } from "./adminRoles";
 
 /** A session counts as online if it reported activity this recently. */
@@ -38,6 +41,7 @@ const isSessionOnline = (session: AdminSession) => {
   return Date.now() - lastActive < ONLINE_WINDOW_MS;
 };
 
+
 /** Time between login and the last reported activity. */
 const getActiveDuration = (session: AdminSession) => {
   const start = new Date(session.createdAt).getTime();
@@ -47,7 +51,7 @@ const getActiveDuration = (session: AdminSession) => {
 };
 
 const formatDuration = (milliseconds: number) => {
-  if (!milliseconds) return "—";
+  if (!milliseconds) return "–";
   const minutes = Math.floor(milliseconds / 60000);
   if (minutes < 1) return "< 1m";
   const hours = Math.floor(minutes / 60);
@@ -58,9 +62,9 @@ const formatDuration = (milliseconds: number) => {
 };
 
 const formatRelative = (value?: string) => {
-  if (!value) return "—";
+  if (!value) return "–";
   const time = new Date(value).getTime();
-  if (Number.isNaN(time)) return "—";
+  if (Number.isNaN(time)) return "–";
   const diffSeconds = (Date.now() - time) / 1000;
   if (diffSeconds < 60) return "just now";
 
@@ -82,10 +86,14 @@ const AdminSessionsOverview = () => {
   const [search, setSearch] = useState("");
 
   const { api, getKey } = getAllAdminSessionsApi();
-  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
-    refetchOnWindowFocus: false,
-    refetchInterval: 30_000,
-  });
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(
+    getKey(),
+    api,
+    {
+      refetchOnWindowFocus: false,
+      refetchInterval: 30_000,
+    },
+  );
 
   const { api: terminateApi } = terminateAdminSessionApi();
   const { mutateAsync: terminateSession, isLoading: isTerminating } =
@@ -102,7 +110,7 @@ const AdminSessionsOverview = () => {
 
   const onlineSessions = useMemo(
     () => sessions.filter(isSessionOnline),
-    [sessions]
+    [sessions],
   );
 
   /** One entry per admin who has at least one live session. */
@@ -156,18 +164,22 @@ const AdminSessionsOverview = () => {
     }
 
     const user = getSessionUser(session);
-    const confirmed = await Swal.fire({
-      ...dialogOptions(true),
-      title: "Terminate session?",
-      html: `End the session for <strong>${escapeHtml(
-        user?.name ?? "this admin",
-      )}</strong> on <strong>${escapeHtml(
-        session.deviceName,
-      )}</strong> (${escapeHtml(session.browser)})?`,
-      confirmButtonText: "Terminate",
+    const confirmed = await confirmDialog({
+      title: "Terminate this session?",
+      description: (
+        <>
+          {user?.name ?? "This admin"} will be signed out on{" "}
+          <span className="font-medium text-gray-900">
+            {session.deviceName}
+          </span>{" "}
+          ({session.browser}).
+        </>
+      ),
+      confirmLabel: "Terminate session",
+      danger: true,
     });
 
-    if (!confirmed.isConfirmed) return;
+    if (!confirmed) return;
 
     toast.promise(terminateSession(session.sessionId), {
       loading: "Terminating session...",
@@ -176,39 +188,41 @@ const AdminSessionsOverview = () => {
     });
   };
 
-  const columns: AdminColumn<AdminSession>[] = [
+  const columns: Column<AdminSession>[] = [
     {
       key: "admin",
-      label: "Admin",
-      render: (session) => {
+      header: "Admin",
+      cell: (session) => {
         const user = getSessionUser(session);
         const isCurrent = session.sessionId === currentSessionId;
 
         return (
           <div className="flex items-center gap-3">
-            <UserAvatar name={user?.name} picture={user?.profilePicture} />
-            <div className="min-w-0">
-              <p className="truncate font-medium text-gray-900">
-                {user?.name ?? "–"}
-                {isCurrent ? (
-                  <span className="font-normal text-gray-500"> (you)</span>
-                ) : null}
-              </p>
-              <p className="truncate text-xs text-gray-500">
-                {[roleMeta(user?.role).label, user?.email]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
+            <Avatar name={user?.name} picture={user?.profilePicture} />
+            <CellMain
+              title={user?.name}
+              aside={
+                isCurrent ? (
+                  <span
+                    title="You cannot terminate the session you are signed in with"
+                    className="shrink-0 text-xs text-gray-500"
+                  >
+                    This session
+                  </span>
+                ) : undefined
+              }
+              meta={[roleMeta(user?.role).label, user?.email]
+                .filter(Boolean)
+                .join(" · ")}
+            />
           </div>
         );
       },
     },
     {
       key: "status",
-      label: "Status",
-      width: "w-36",
-      render: (session) => {
+      header: "Status",
+      cell: (session) => {
         const online = isSessionOnline(session);
         return (
           <div className="whitespace-nowrap">
@@ -234,11 +248,12 @@ const AdminSessionsOverview = () => {
     },
     {
       key: "device",
-      label: "Device",
-      width: "w-52",
-      render: (session) => (
-        <div className="min-w-0">
-          <p className="truncate">{session.deviceName}</p>
+      header: "Device",
+      cell: (session) => (
+        <div className="max-w-44 min-w-0">
+          <p className="truncate" title={session.deviceName}>
+            {session.deviceName}
+          </p>
           <p className="truncate text-xs text-gray-500">
             {session.browser} · {session.deviceType}
           </p>
@@ -247,11 +262,12 @@ const AdminSessionsOverview = () => {
     },
     {
       key: "location",
-      label: "Location",
-      width: "w-44",
-      render: (session) => (
-        <div>
-          <p>{session.locationLabel || "Unknown"}</p>
+      header: "Location",
+      cell: (session) => (
+        <div className="max-w-32 min-w-0">
+          <p className="truncate" title={session.locationLabel}>
+            {session.locationLabel || "Unknown"}
+          </p>
           <p className="text-xs text-gray-500 tabular-nums">
             {session.ipAddress || "–"}
           </p>
@@ -260,16 +276,24 @@ const AdminSessionsOverview = () => {
     },
     {
       key: "loggedIn",
-      label: "Logged in",
-      width: "w-32",
-      render: (session) => DateCell(session.createdAt),
+      header: "Logged in",
+      cell: (session) => {
+        const date = new Date(session.createdAt);
+        return Number.isNaN(date.getTime()) ? null : (
+          <span className="whitespace-nowrap">
+            {formatDay(date)}
+            <span className="block text-xs text-gray-500">
+              {formatTimeOfDay(date)}
+            </span>
+          </span>
+        );
+      },
     },
     {
       key: "activeFor",
-      label: "Active for",
-      width: "w-28",
+      header: "Active for",
       align: "right",
-      render: (session) => (
+      cell: (session) => (
         <span title="From login to last activity" className="whitespace-nowrap">
           {formatDuration(getActiveDuration(session))}
         </span>
@@ -277,43 +301,41 @@ const AdminSessionsOverview = () => {
     },
     {
       key: "actions",
-      label: "Actions",
-      width: "w-32",
+      header: "",
       align: "right",
-      render: (session) => {
+      sticky: "right",
+      cell: (session) => {
         const isCurrent = session.sessionId === currentSessionId;
         return isCurrent ? (
-          <span
-            title="You cannot terminate the session you are signed in with"
-            className="text-xs whitespace-nowrap text-gray-500"
-          >
-            This session
-          </span>
+          <></>
         ) : (
-          <Button
-            size="sm"
-            variant="danger-soft"
-            onClick={() => handleTerminate(session)}
-            disabled={isTerminating}
-          >
-            Terminate
-          </Button>
+          <RowActionMenu
+            label={`Actions for ${getSessionUser(session)?.name ?? "this session"}`}
+            groups={[
+              [
+                {
+                  key: "terminate",
+                  label: "Terminate session",
+                  icon: <FiLogOut />,
+                  danger: true,
+                  disabled: isTerminating,
+                  onClick: () => handleTerminate(session),
+                },
+              ],
+            ]}
+          />
         );
       },
     },
   ];
 
   return (
-    <div className="flex flex-col md:h-full md:min-h-0">
-      <AdminListHeader
+    <div className="flex flex-col sm:h-full">
+      <PageHeader
         title="Admin sessions"
-        count={sessions.length}
-        countLabel="sessions"
-        matchCount={filteredSessions.length}
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search admin, device, IP"
-        extra={
+        count={isLoading || isError ? undefined : sessions.length}
+        description="Where each admin is signed in. End a session you don't recognise."
+        actions={
           <Button
             onClick={() => refetch()}
             disabled={isLoading}
@@ -329,81 +351,85 @@ const AdminSessionsOverview = () => {
         }
       />
 
-      {/* ------------------------------ who is online ------------------------------ */}
-      <section
-        aria-label="Active now"
-        className="mb-4 flex shrink-0 flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border border-line bg-surface px-4 py-3"
-      >
-        <div>
-          <p className="text-sm text-gray-900">
-            <span className="text-lg font-semibold tabular-nums">
-              {onlineAdmins.length}
-            </span>{" "}
-            active now
-          </p>
-          <p className="text-xs text-gray-500">
-            {onlineSessions.length} live session
-            {onlineSessions.length === 1 ? "" : "s"} in the last 5 minutes
-          </p>
-        </div>
-        {onlineAdmins.length ? (
-          <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2">
-            {onlineAdmins.map((entry, index) => (
-              <li
-                key={entry.user?._id ?? index}
-                className="m-0 flex items-center gap-2"
-              >
-                <UserAvatar
-                  name={entry.user?.name}
-                  picture={entry.user?.profilePicture}
-                  className="size-7 text-2xs"
-                />
-                <div>
-                  <p className="text-[13px] leading-4 font-medium text-gray-900">
-                    {entry.user?.name ?? "Unknown"}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {entry.sessions} session{entry.sessions === 1 ? "" : "s"} ·{" "}
-                    {formatRelative(entry.lastActiveAt)}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
-
-      {/* --------------------------------- table --------------------------------- */}
-      {isLoading ? (
-        <div className="rounded-lg border border-line bg-surface">
-          <TableSkeleton rows={6} />
-        </div>
-      ) : isError ? (
-        <div className="rounded-lg border border-line bg-surface">
-          <ErrorState
-            message="Sessions could not be loaded."
-            onRetry={() => refetch()}
-          />
-        </div>
-      ) : filteredSessions.length ? (
-        <AdminDataTable
-          columns={columns}
-          rows={filteredSessions}
-          rowKey={(session) => session.sessionId}
-          minWidth="min-w-[1040px]"
-        />
-      ) : (
-        <AdminListEmptyState
-          title={
-            search.trim() ? "No sessions match your search" : "No active sessions"
-          }
-          message={
-            search.trim()
-              ? "Try a different admin, device or IP."
-              : "Admin logins will appear here with their device and location."
-          }
-        />
+      {isLoading || isError ? null : (
+        <section
+          aria-label="Active now"
+          className="mb-5 flex shrink-0 flex-wrap items-center gap-x-8 gap-y-3"
+        >
+          <div>
+            <p className="text-sm text-gray-900">
+              <span className="mr-1 text-lg font-semibold tabular-nums">
+                {onlineAdmins.length}
+              </span>{" "}
+              active now
+            </p>
+            <p className="text-xs text-gray-500">
+              {onlineSessions.length} live session
+              {onlineSessions.length === 1 ? "" : "s"} in the last 5 minutes
+            </p>
+          </div>
+          {onlineAdmins.length ? (
+            <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2">
+              {onlineAdmins.map((entry, index) => (
+                <li
+                  key={entry.user?._id ?? index}
+                  className="m-0 flex items-center gap-2"
+                >
+                  <Avatar
+                    name={entry.user?.name}
+                    picture={entry.user?.profilePicture}
+                  />
+                  <div>
+                    <p className="text-ui leading-4 font-medium text-gray-900">
+                      {entry.user?.name ?? "Unknown"}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {entry.sessions} session{entry.sessions === 1 ? "" : "s"}{" "}
+                      · {formatRelative(entry.lastActiveAt)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
       )}
+
+      <FilterBar
+        search={{
+          value: search,
+          onSubmit: setSearch,
+          live: true,
+          placeholder: "Search admin, device, IP",
+          className: "w-full sm:w-72",
+        }}
+      />
+
+      <DataTable
+        fill
+        label="Admin sessions"
+        rows={filteredSessions}
+        rowKey={(session) => session.sessionId}
+        columns={columns}
+        minWidth={1040}
+        loading={isLoading}
+        error={isError ? "Sessions could not be loaded." : undefined}
+        onRetry={() => refetch()}
+        empty={
+          <EmptyState
+            title={
+              search.trim()
+                ? "No sessions match your search"
+                : "No active sessions"
+            }
+            message={
+              search.trim()
+                ? "Try a different admin, device or IP."
+                : "Admin logins will appear here with their device and location."
+            }
+          />
+        }
+      />
     </div>
   );
 };

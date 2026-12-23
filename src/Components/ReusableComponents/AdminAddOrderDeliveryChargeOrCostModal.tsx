@@ -1,18 +1,18 @@
+import { Button, CurrencyField, Dialog } from "@/Components/ui";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import {
   adminAddOrderDeliveryChargeApi,
   adminAddOrderDeliveryCostApi,
 } from "@/services/adminOrdersServices";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
-import AdminFormModal, { FormActions, FormField } from "./AdminFormModal";
-import { getFieldClass } from "./formFieldStyles";
 
 interface Props {
   handleClose: () => void;
   orderDetails?: AdminSingleOrderDetails;
-  type: string;
+  /** `charge` is what the customer pays; `cost` is what the courier bills us. */
+  type: "charge" | "cost";
 }
 
 const AdminAddOrderDeliveryChargeOrCostModal = ({
@@ -21,117 +21,81 @@ const AdminAddOrderDeliveryChargeOrCostModal = ({
   type,
 }: Props) => {
   const queryClient = useQueryClient();
-  const [deliveryCost, setDeliveryCost] = useState<number>(0);
-
-  const { api: updateOrderDeliveryCostApi } = adminAddOrderDeliveryCostApi();
-  const {
-    mutateAsync: updateOrderDeliveryCostMutateAsync,
-    isLoading: isSavingCost,
-  } = useMutation(
-    updateOrderDeliveryCostApi,
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries(["adminGetOrdersDetailsApi"]);
-        handleClose();
-      },
-    }
+  const isCost = type === "cost";
+  const [amount, setAmount] = useState<number | undefined>(
+    isCost ? orderDetails?.deliveryCost : orderDetails?.deliveryCharge,
   );
 
+  const onSuccess = () => {
+    queryClient.invalidateQueries(["adminGetOrdersDetailsApi"]);
+    handleClose();
+  };
+  const { api: updateOrderDeliveryCostApi } = adminAddOrderDeliveryCostApi();
+  const { mutateAsync: updateCost, isLoading: isSavingCost } = useMutation(
+    updateOrderDeliveryCostApi,
+    { onSuccess },
+  );
   const { api: updateOrderDeliveryChargeApi } =
     adminAddOrderDeliveryChargeApi();
-  const {
-    mutateAsync: updateOrderDeliveryChargeMutateAsync,
-    isLoading: isSavingCharge,
-  } = useMutation(
+  const { mutateAsync: updateCharge, isLoading: isSavingCharge } = useMutation(
     updateOrderDeliveryChargeApi,
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries(["adminGetOrdersDetailsApi"]);
-        handleClose();
-      },
-    }
+    { onSuccess },
   );
+  const isSaving = isSavingCost || isSavingCharge;
 
-  const handleUpdateOrderTrackingId = () => {
-    if (type === "cost") {
-      const data = {
-        orderId: orderDetails?.orderId,
-        deliveryCost: deliveryCost,
-        userId: orderDetails?.userId?._id,
-      };
-      toast.promise(
-        updateOrderDeliveryCostMutateAsync(data),
-        {
-          success: "Delivery cost updated Successful",
-          error: "Error updating delivery cost",
-          loading: "Updating order delivery cost",
-        },
-        {
-          id: "update-delivery-cost",
-        }
-      );
-    } else {
-      const data = {
-        orderId: orderDetails?.orderId,
-        deliveryCharge: deliveryCost,
-        userId: orderDetails?.userId?._id,
-      };
-      toast.promise(
-        updateOrderDeliveryChargeMutateAsync(data),
-        {
-          success: "Delivery charge updated Successful",
-          error: "Error updating delivery charge",
-          loading: "Updating order delivery charge",
-        },
-        {
-          id: "update-delivery-charge",
-        }
-      );
-    }
+  const handleSave = () => {
+    const order = {
+      orderId: orderDetails?.orderId,
+      userId: orderDetails?.userId?._id,
+    };
+    toast.promise(
+      isCost
+        ? updateCost({ ...order, deliveryCost: amount })
+        : updateCharge({ ...order, deliveryCharge: amount }),
+      {
+        success: `Delivery ${type} updated`,
+        error: `The delivery ${type} could not be updated`,
+        loading: `Updating delivery ${type}`,
+      },
+      { id: `update-delivery-${type}` },
+    );
   };
 
-  useEffect(() => {
-    if (orderDetails) {
-      if (type === "cost") {
-        setDeliveryCost(orderDetails?.deliveryCost);
-      } else {
-        setDeliveryCost(orderDetails?.deliveryCharge);
-      }
-    }
-  }, [orderDetails]);
   return (
-    <AdminFormModal
-      title={`Update delivery ${type}`}
-      subtitle={
+    <Dialog
+      open
+      dismissible={false}
+      onClose={handleClose}
+      size="sm"
+      title={`Edit delivery ${type}`}
+      description={
         orderDetails?.orderId ? `Order ${orderDetails.orderId}` : undefined
       }
-      maxWidth="max-w-sm"
-      onClose={handleClose}
       footer={
-        <FormActions
-          onCancel={handleClose}
-          onSave={handleUpdateOrderTrackingId}
-          isSaving={isSavingCost || isSavingCharge}
-          saveLabel="Update"
-        />
+        <>
+          <Button onClick={handleClose}>Cancel</Button>
+          <Button variant="primary" loading={isSaving} onClick={handleSave}>
+            Save {type}
+          </Button>
+        </>
       }
     >
-      <FormField label={`Delivery ${type} (৳)`} required>
-        <input
-          autoFocus
-          type="number"
-          className={getFieldClass(false, "px-3")}
-          onChange={(e) => setDeliveryCost(Number(e.target.value))}
-          value={deliveryCost}
-          required
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              handleUpdateOrderTrackingId();
-            }
-          }}
-        />
-      </FormField>
-    </AdminFormModal>
+      <CurrencyField
+        label={`Delivery ${type}`}
+        required
+        autoFocus
+        helper={
+          isCost
+            ? "What the courier bills the shop."
+            : "What the customer pays for delivery."
+        }
+        value={amount ?? ""}
+        onChange={(event) => setAmount(Number(event.target.value))}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !isSaving) handleSave();
+        }}
+      />
+    </Dialog>
   );
 };
 

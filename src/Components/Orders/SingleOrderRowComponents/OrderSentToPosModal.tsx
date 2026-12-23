@@ -1,27 +1,30 @@
-import { AWS_IMAGE_URL } from "@/environment/environment";
+import { deduction } from "./orderRowHelpers";
+import {
+  Alert,
+  Badge,
+  Button,
+  DescriptionList,
+  Dialog,
+  FormSection,
+  Thumb,
+  formatTaka,
+} from "@/Components/ui";
 import { sendOrderToPosApi } from "@/services/adminOrdersServices";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
+import { getApiErrorMessage } from "@/utils/apiError";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import AdminFormModal, {
-  FormSection,
-} from "@/Components/ReusableComponents/AdminFormModal";
-import { Badge, Button } from "@/Components/ui";
-import { FiAlertTriangle, FiSend } from "react-icons/fi";
+import OrderTotals from "../OrderTotals";
 
 interface Props {
   orderDetails: AdminSingleOrderDetails;
   handleClose: () => void;
 }
 
-/* Review an order before pushing it to the POS. Nothing here is editable —
-   fix details on the order first, then send. */
-
-const imageUrl = (key?: string) =>
-  !key ? "" : key.startsWith("http") ? key : `${AWS_IMAGE_URL}/${key.replace(/^\/+/, "")}`;
-
-const taka = (value?: number) => `৳${Math.round(Number(value) || 0).toLocaleString("en-US")}`;
-
+/**
+ * Review an order before pushing it to the POS. Nothing here is editable: fix
+ * details on the order first, then send.
+ */
 const OrderSentToPosModal = ({ orderDetails: order, handleClose }: Props) => {
   const queryClient = useQueryClient();
   const { api } = sendOrderToPosApi();
@@ -35,105 +38,112 @@ const OrderSentToPosModal = ({ orderDetails: order, handleClose }: Props) => {
   });
 
   const products = order?.products ?? [];
-  const pcs = products.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
+  const pieces = products.reduce(
+    (sum, product) => sum + (Number(product.quantity) || 0),
+    0,
+  );
   const productTotal = Number(order?.productPrice) || 0;
   const delivery = Number(order?.deliveryCharge) || 0;
   const adminDiscount = Number(order?.adminDiscount) || 0;
-  // Everything taken off (coupon, offers, referral, admin, points) — derived so
+  // Everything taken off (coupon, offers, referral, admin, points), derived so
   // the lines always add up to the order total.
-  const totalDiscount = Math.max(0, productTotal + delivery - (Number(order?.totalAmount) || 0));
+  const totalDiscount = Math.max(
+    0,
+    productTotal + delivery - (Number(order?.totalAmount) || 0),
+  );
   const alreadySent = Boolean(order?.posOrderId);
   const note = order?.notes?.[0]?.message;
-  const address = [order?.deliveryAddress, order?.district, order?.division].filter(Boolean).join(", ");
 
   const send = () =>
     toast.promise(
       mutateAsync({ orderId: order?.orderId }),
       {
-        loading: "Sending to POS…",
+        loading: "Sending to POS",
         success: `${order?.orderId} sent to POS`,
-        error: (error) => error?.response?.data?.message ?? "Could not send to POS",
+        error: (error) =>
+          getApiErrorMessage(error, "The order could not be sent to POS"),
       },
       { id: "add-new-order-on-pos" },
     );
 
   return (
-    <AdminFormModal
-      title="Send order to POS"
-      subtitle={`${order?.orderId}, ${products.length} item${
-        products.length === 1 ? "" : "s"
-      }, ${pcs} pcs, ${order?.paymentMethod || "payment not set"}`}
-      maxWidth="max-w-2xl"
+    <Dialog
+      open
       onClose={handleClose}
+      size="lg"
+      title="Send order to POS"
+      description={`${order?.orderId}, ${products.length} item${
+        products.length === 1 ? "" : "s"
+      }, ${pieces} pcs, ${order?.paymentMethod || "payment not set"}`}
       footer={
         <>
           <Button onClick={handleClose}>Cancel</Button>
-          <Button
-            variant="primary"
-            icon={<FiSend aria-hidden />}
-            onClick={send}
-            loading={isLoading}
-          >
-            {isLoading ? "Sending..." : alreadySent ? "Send again" : "Send to POS"}
+          <Button variant="primary" onClick={send} loading={isLoading}>
+            {alreadySent ? "Send again" : "Send to POS"}
           </Button>
         </>
       }
     >
       {alreadySent ? (
-        <p className="flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
-          <FiAlertTriangle aria-hidden className="mt-0.5 shrink-0" />
-          <span>
-            This order is already in the POS
-            {order?.posOrderSerialNo ? ` (#${order.posOrderSerialNo})` : ""}.
-            Sending it again may create a duplicate.
-          </span>
-        </p>
+        <Alert tone="warning" className="mb-6" title="Already in the POS">
+          This order was sent before
+          {order?.posOrderSerialNo ? ` (#${order.posOrderSerialNo})` : ""}.
+          Sending it again may create a duplicate.
+        </Alert>
       ) : null}
 
       <FormSection title="Customer">
-        <dl className="space-y-1.5 text-sm">
-          <Detail label="Name" value={order?.name} />
-          <Detail label="Phone" value={order?.phoneNumber} />
-          <Detail label="Address" value={address} />
-          {note ? <Detail label="Note" value={note} /> : null}
-        </dl>
+        <DescriptionList
+          cols={2}
+          items={[
+            { label: "Name", value: order?.name },
+            { label: "Phone", value: order?.phoneNumber },
+            {
+              label: "Address",
+              wide: true,
+              value: [order?.deliveryAddress, order?.district, order?.division]
+                .filter(Boolean)
+                .join(", "),
+            },
+            {
+              label: "Note",
+              wide: true,
+              hidden: !note,
+              value: <span className="whitespace-pre-line">{note}</span>,
+            },
+          ]}
+        />
       </FormSection>
 
       <FormSection title="Items">
         <ul className="m-0 list-none divide-y divide-line">
-          {products.map((p, i) => {
-            const unit = Number(p.discountPrice) || Number(p.price) || 0;
+          {products.map((product, index) => {
+            const unit =
+              Number(product.discountPrice) || Number(product.price) || 0;
             return (
               <li
-                key={`${p._id ?? p.productId}-${i}`}
-                className="mb-0 flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+                key={`${product._id ?? product.productId}-${index}`}
+                className="m-0 flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
               >
-                <span className="block size-10 shrink-0 overflow-hidden rounded-md border border-line bg-gray-50">
-                  {p.image || p.mainImageUrl ? (
-                    <img
-                      src={imageUrl(p.image || p.mainImageUrl)}
-                      alt=""
-                      className="size-full object-contain"
-                    />
-                  ) : null}
-                </span>
+                <Thumb
+                  src={product.image || product.mainImageUrl}
+                  className="size-10"
+                />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-gray-900">
-                    {p.name}
+                  <p className="line-clamp-2 text-sm font-medium text-gray-900">
+                    {product.name}
                   </p>
-                  <p className="text-xs text-gray-500">
-                    {[p.brand, p.size].filter(Boolean).join(", ")}
-                    {p.isPreOrder ? (
-                      <Badge tone="info" className="ml-1.5">
-                        Pre-order
-                      </Badge>
+                  <p className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+                    {[product.brand, product.size].filter(Boolean).join(", ")}
+                    {product.isPreOrder ? (
+                      <Badge tone="info">Pre-order</Badge>
                     ) : null}
                   </p>
                 </div>
-                <p className="text-right text-sm font-medium text-gray-900 tabular-nums">
-                  {taka(unit * p.quantity)}
+                <p className="shrink-0 text-right text-sm font-medium text-gray-900 tabular-nums">
+                  {formatTaka(unit * product.quantity)}
                   <span className="block text-xs font-normal text-gray-500">
-                    {p.quantity} × {taka(unit)}
+                    {product.quantity} × {formatTaka(unit)}
                   </span>
                 </p>
               </li>
@@ -143,57 +153,27 @@ const OrderSentToPosModal = ({ orderDetails: order, handleClose }: Props) => {
       </FormSection>
 
       <FormSection title="Payment">
-        <dl className="space-y-1.5 text-sm">
-          <Line label="Products" value={taka(productTotal)} />
-          <Line label="Delivery" value={`+${taka(delivery)}`} />
-          {totalDiscount > 0 ? (
-            <Line
-              label={`Discounts${
+        <OrderTotals
+          lines={[
+            { label: "Products", value: formatTaka(productTotal) },
+            { label: "Delivery", value: formatTaka(delivery) },
+            {
+              label: `Discounts${
                 adminDiscount > 0
-                  ? ` (including admin ${taka(adminDiscount)})`
+                  ? ` (including admin ${formatTaka(adminDiscount)})`
                   : ""
-              }`}
-              value={`−${taka(totalDiscount)}`}
-            />
-          ) : null}
-          <Line label="Total" value={taka(order?.totalAmount)} strong />
-          <Line label="Paid" value={taka(order?.paidAmount)} />
-          <div className="flex items-baseline justify-between gap-4 border-t border-line pt-2.5 font-semibold text-gray-900">
-            <dt>Cash to collect</dt>
-            <dd className="text-lg tabular-nums">{taka(order?.dueAmount)}</dd>
-          </div>
-        </dl>
+              }`,
+              value: deduction(totalDiscount),
+              hidden: totalDiscount <= 0,
+            },
+            { label: "Total", value: formatTaka(order?.totalAmount), strong: true },
+            { label: "Paid", value: deduction(order?.paidAmount) },
+          ]}
+          result={{ label: "Cash to collect", value: formatTaka(order?.dueAmount) }}
+        />
       </FormSection>
-    </AdminFormModal>
+    </Dialog>
   );
 };
-
-const Detail = ({ label, value }: { label: string; value?: string }) => (
-  <div className="flex gap-4">
-    <dt className="w-16 shrink-0 text-gray-500">{label}</dt>
-    <dd className="min-w-0 break-words whitespace-pre-line text-gray-900">
-      {value || "Not given"}
-    </dd>
-  </div>
-);
-
-const Line = ({
-  label,
-  value,
-  strong,
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-}) => (
-  <div
-    className={`flex justify-between gap-4 ${
-      strong ? "font-semibold text-gray-900" : "text-gray-700"
-    }`}
-  >
-    <dt>{label}</dt>
-    <dd className="tabular-nums">{value}</dd>
-  </div>
-);
 
 export default OrderSentToPosModal;

@@ -65,7 +65,7 @@ const buildLines = (
   indent: number,
   keyName: string | undefined,
   hasComma: boolean,
-  lines: CodeLine[]
+  lines: CodeLine[],
 ) => {
   const keyNode = keyName === undefined ? null : <KeyToken name={keyName} />;
   const comma = hasComma ? <Punctuation>,</Punctuation> : null;
@@ -94,7 +94,7 @@ const buildLines = (
       ),
     });
     value.forEach((item, index) =>
-      buildLines(item, indent + 1, undefined, index < value.length - 1, lines)
+      buildLines(item, indent + 1, undefined, index < value.length - 1, lines),
     );
     lines.push({
       indent,
@@ -138,8 +138,8 @@ const buildLines = (
         indent + 1,
         entryKey,
         index < entries.length - 1,
-        lines
-      )
+        lines,
+      ),
     );
     lines.push({
       indent,
@@ -195,7 +195,12 @@ const JsonViewer = ({ value }: { value: JsonValue }) => {
     <div className="w-full max-w-2xl overflow-hidden rounded-md border border-line">
       <div className="flex items-center justify-between py-1 pr-1 pl-3">
         <span className="text-xs text-gray-500">{describeShape(value)}</span>
-        <Button size="sm" variant="ghost" onClick={handleCopy} className="h-6">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={handleCopy}
+          className="-my-0.5"
+        >
           {copied ? "Copied" : "Copy"}
         </Button>
       </div>
@@ -213,14 +218,15 @@ const JsonViewer = ({ value }: { value: JsonValue }) => {
       </div>
 
       {isCollapsible ? (
-        <button
-          type="button"
-          onClick={() => setExpanded((previous) => !previous)}
+        <Button
+          size="sm"
+          variant="ghost"
           aria-expanded={expanded}
-          className="w-full border-t border-line py-1.5 text-xs font-medium text-brand-600 transition-colors hover:bg-gray-50 focus-visible:-outline-offset-2"
+          onClick={() => setExpanded((previous) => !previous)}
+          className="w-full rounded-none! border-t border-line!"
         >
           {expanded ? "Show less" : `Show all ${lines.length} lines`}
-        </button>
+        </Button>
       ) : null}
     </div>
   );
@@ -234,7 +240,7 @@ const HistoryDescription = ({ descriptions }: { descriptions?: string }) => {
   const parsed = useMemo(() => parseDescription(descriptions), [descriptions]);
 
   if (parsed.kind === "empty") {
-    return <span className="text-sm text-gray-500">No content</span>;
+    return <span className="text-ui text-gray-500">No content</span>;
   }
 
   if (parsed.kind === "json") return <JsonViewer value={parsed.value} />;
@@ -242,14 +248,14 @@ const HistoryDescription = ({ descriptions }: { descriptions?: string }) => {
   if (parsed.kind === "html") {
     return (
       <div
-        className="max-w-2xl text-sm break-words text-gray-600 [&_a]:text-brand-600 [&_a]:underline [&_li]:my-0.5 [&_p]:m-0 [&_ul]:mt-1 [&_ul]:list-disc [&_ul]:pl-4"
+        className="max-w-2xl text-ui break-words text-gray-600 [&_a]:text-brand-600 [&_a]:underline [&_li]:my-0.5 [&_p]:m-0 [&_ul]:mt-1 [&_ul]:list-disc [&_ul]:pl-4"
         dangerouslySetInnerHTML={{ __html: parsed.value }}
       />
     );
   }
 
   return (
-    <p className="max-w-2xl text-sm break-words whitespace-pre-wrap text-gray-600">
+    <p className="max-w-2xl text-ui break-words whitespace-pre-wrap text-gray-600">
       {parsed.value}
     </p>
   );

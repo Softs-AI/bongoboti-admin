@@ -1,3 +1,4 @@
+import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import { getAdminProductListForExportApi } from "@/services/adminProductsServices";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -12,10 +13,17 @@ import {
 } from "@react-pdf/renderer";
 import { useLocation } from "react-router-dom";
 
+import {
+  buttonClass,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  TableSkeleton,
+} from "../ui";
 import logo from "@/images/bongoboti_logo.png";
 interface Props {
   totalSize?: number;
-  handleClose?: () => void;
+  handleClose: () => void;
 }
 
 // PDF styles
@@ -48,13 +56,24 @@ const styles = StyleSheet.create({
   },
 });
 
+type ExportedProduct = Pick<
+  AdminSingleProductType,
+  | "id"
+  | "name"
+  | "brand"
+  | "productCategory"
+  | "buyingPrice"
+  | "price"
+  | "discountPrice"
+>;
+
 // PDF Document component
 const ProductListPdfDocument = ({
   products,
   category,
   brand,
 }: {
-  products: any[];
+  products: ExportedProduct[];
   category?: string;
   brand?: string;
 }) => (
@@ -90,7 +109,7 @@ const ProductListPdfDocument = ({
           </Text>
         </View>
         {/* Table Rows */}
-        {products.map((item: any, idx: number) => (
+        {products.map((item, idx) => (
           <View style={styles.tableRow} key={item.id || idx}>
             <Text style={styles.tableCellSerial}>{idx + 1}</Text>
             <Text style={styles.tableCell}>{item.id}</Text>
@@ -107,7 +126,7 @@ const ProductListPdfDocument = ({
   </Document>
 );
 
-const ProductListPdf = ({ totalSize }: Props) => {
+const ProductListPdf = ({ totalSize, handleClose }: Props) => {
   const searchParams = new URLSearchParams(useLocation().search);
   const id = searchParams.get("id") ?? "";
   const name = searchParams.get("name") ?? "";
@@ -129,43 +148,57 @@ const ProductListPdf = ({ totalSize }: Props) => {
     page: page ? Number(page) : 1,
     stock: stock ? stock : "",
   });
-  const { data: products, isLoading } = useQuery(getKey(), api, {
+  const { data: products, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
   const productRows = products?.results ?? [];
 
+  const document = (
+    <ProductListPdfDocument
+      products={productRows}
+      category={category}
+      brand={brand}
+    />
+  );
+
   return (
-    <div className="w-[80vw] rounded bg-white p-6 shadow-lg">
-      <div className="clear-left mb-4 flex gap-4">
-        <PDFDownloadLink
-          document={
-            <ProductListPdfDocument
-              products={productRows}
-              category={category}
-              brand={brand}
-            />
-          }
-          fileName="product-list.pdf"
-          className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-        >
-          {({ loading }) => (loading ? "Preparing PDF..." : "Download PDF")}
-        </PDFDownloadLink>
-      </div>
-      {isLoading && <div>Loading...</div>}
-      {!isLoading && !productRows.length && <div>No products found.</div>}
-      {!isLoading && productRows.length > 0 && (
-        <div style={{ height: 600 }}>
+    <Dialog
+      open
+      flush
+      onClose={handleClose}
+      size="xl"
+      title="Product list PDF"
+      description="The products that match the current filters."
+      footer={
+        productRows.length ? (
+          <PDFDownloadLink
+            document={document}
+            fileName="product-list.pdf"
+            className={buttonClass("primary")}
+          >
+            {({ loading }) => (loading ? "Preparing PDF" : "Download PDF")}
+          </PDFDownloadLink>
+        ) : undefined
+      }
+    >
+      {isLoading ? (
+        <TableSkeleton rows={8} />
+      ) : isError ? (
+        <ErrorState
+          message="The products could not be loaded."
+          onRetry={() => refetch()}
+        />
+      ) : productRows.length ? (
+        <div className="h-[65dvh]">
           <PDFViewer width="100%" height="100%">
-            <ProductListPdfDocument
-              products={productRows}
-              category={category}
-              brand={brand}
-            />
+            {document}
           </PDFViewer>
         </div>
+      ) : (
+        <EmptyState title="No products found" />
       )}
-    </div>
+    </Dialog>
   );
 };
 

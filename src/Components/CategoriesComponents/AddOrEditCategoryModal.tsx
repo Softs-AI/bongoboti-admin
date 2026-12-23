@@ -1,3 +1,10 @@
+import {
+  FormDialog,
+  FormGrid,
+  FormSection,
+  SelectField,
+  TextField,
+} from "@/Components/ui";
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import {
   getAdminSingleCategoryDetailsApi,
@@ -8,307 +15,206 @@ import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import AdminFormModal, {
-  FormActions,
-  FormField,
-  FormSection,
-} from "@/Components/ReusableComponents/AdminFormModal";
-import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
 import AdminImageSelector from "../ReusableComponents/AdminImageSelector";
+import {
+  EMPTY_SEO,
+  toNameSlug,
+  uploadPickedImage,
+} from "../ReusableComponents/catalogueForm";
 import CustomTextEditorTwo from "../ReusableComponents/CustomTextEditorTwo";
+import SeoFields from "../ReusableComponents/SeoFields";
+import { RecordDialogProps } from "../ReusableComponents/useRecordDialog";
 import { handleDeleteImageFromAws } from "../utils/deleteImage";
-import SeoFieldMeter from "@/Components/ReusableComponents/SeoFieldMeter";
-interface Props {
-  handleUpdateBanners: () => void;
-  handleClose: () => void;
-  type: string;
-  editData?: SingleCategory;
+
+const EMPTY_CATEGORY = {
+  imageUrl: "",
+  banner: "",
+  name: "",
+  description: "",
+  ...EMPTY_SEO,
+};
+
+interface Props extends RecordDialogProps<SingleCategory> {
   categoryType: "blog" | "product";
 }
 
 const AddOrEditCategoryModal = ({
-  handleUpdateBanners,
-  handleClose,
+  open,
+  onClose,
+  onSaved,
   type,
-  editData,
+  record,
   categoryType,
 }: Props) => {
-  const [currentFile, setCurrentFile] = useState<any>("");
-  const [bannerFile, setBannerFile] = useState<any>("");
-  const [isUploading, setIsUploading] = useState<boolean>(false);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+  const isEdit = type === "edit";
+  const [form, setForm] = useState(EMPTY_CATEGORY);
+  // Shown for reference: the saved slug always follows the name.
   const [slug, setSlug] = useState("");
-  const [metaTitle, setMetaTitle] = useState("");
-  const [metaDescription, setMetaDescription] = useState("");
-  const [imageAlt, setImageAlt] = useState("");
-  const [keywords, setKeywords] = useState("");
-
-  const [selectedProductType, setSelectedProductType] = useState<{
+  const [productType, setProductType] = useState<{
     id: string;
     name: string;
   } | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const change = (values: Partial<typeof EMPTY_CATEGORY>) =>
+    setForm((current) => ({ ...current, ...values }));
 
   const { api, getKey } = getAdminSingleCategoryDetailsApi({
-    id: editData?.slug as string,
+    id: record?.slug as string,
   });
-  const { data, isLoading } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
-    enabled: type === "edit",
+    enabled: isEdit,
   });
-  /* ------------------ Product Types API ------------------ */
-  const { api: getProductTypesApi, getKey: getProductTypesKey } =
-    getAdminProductTypesApi({
-      categoryType: "product",
-    });
 
+  const { api: productTypesApi, getKey: getProductTypesKey } =
+    getAdminProductTypesApi({ categoryType: "product" });
   const { data: productTypes } = useQuery(
     getProductTypesKey(),
-    getProductTypesApi,
-    {
-      refetchOnWindowFocus: false,
-    },
+    productTypesApi,
+    { refetchOnWindowFocus: false },
   );
 
-  const handleUploadFilesOnAws = async (file: any, handleSet: any) => {
+  useEffect(() => {
+    const category = data?.result;
+    if (!isEdit || !category) return;
+    setForm({
+      imageUrl: category.imageUrl,
+      banner: category.banner,
+      name: category.name,
+      description: category.description,
+      metaTitle: category.metaTitle,
+      metaDescription: category.metaDescription,
+      imageAlt: category.imageAlt,
+      keywords: category.keywords,
+    });
+    setSlug(category.slug);
+    setProductType({ id: category.productTypeId, name: category.productType });
+  }, [isEdit, data]);
+
+  const handleSubmit = async () => {
+    setIsSaving(true);
+    const payload = {
+      ...form,
+      slug: toNameSlug(form.name),
+      productType: productType?.name,
+      productTypeId: productType?.id,
+      brief: "",
+      description: form.description ?? "",
+      categoryType,
+    };
     try {
-      if (file?.name) {
-        const data = {
-          filename: file.name,
-          extension: "png",
-          contentType: file.type,
-        };
-        const res = await axios.post(`${BASE_URL_ADMIN}/aws/upload-one`, data);
-
-        handleSet(res.data?.key);
-        await fetch(res.data.signed_url, {
-          method: "PUT",
-          headers: {
-            "Content-Type": file.type,
-          },
-          body: file,
-        });
-        toast.success("File Uploaded");
-      } else {
-        toast.error("Invalid file");
-      }
-    } catch (error) {
-      console.log(error);
-      toast.error("Error on file upload");
-    }
-  };
-
-  const handleSaveBannerOnDatabase = async () => {
-    try {
-      const data = {
-        imageUrl: currentFile,
-        banner: bannerFile,
-        name: name,
-        slug: name
-          ?.replace(/ /g, "-")
-          ?.replace(/[^a-zA-Z0-9-]/g, "")
-          ?.toLowerCase()
-          ?.replace("--", "-"),
-        productType: selectedProductType?.name,
-        productTypeId: selectedProductType?.id,
-        brief: "",
-        description: description ?? "",
-        metaTitle,
-        metaDescription,
-        imageAlt,
-        keywords,
-        categoryType,
-      };
-
-      if (type === "new") {
-        await axios.post(`${BASE_URL_ADMIN}/categories/add-new`, data);
-        setIsUploading(false);
-        toast.success("Image uploaded successfully");
-        handleUpdateBanners();
-        handleClose();
-      } else {
-        if (currentFile !== null && editData?.imageUrl !== currentFile) {
-          await handleDeleteImageFromAws(editData?.imageUrl);
-        }
+      if (isEdit) {
+        if (form.imageUrl !== null && record?.imageUrl !== form.imageUrl)
+          await handleDeleteImageFromAws(record?.imageUrl);
         await axios.patch(
-          `${BASE_URL_ADMIN}/categories/update/${editData?.id}`,
-          data,
+          `${BASE_URL_ADMIN}/categories/update/${record?.id}`,
+          payload,
         );
-        setIsUploading(false);
-        toast.success("Image uploaded successfully");
-        handleUpdateBanners();
-        handleClose();
+      } else {
+        await axios.post(`${BASE_URL_ADMIN}/categories/add-new`, payload);
       }
-    } catch (error) {
+      toast.success("Image uploaded successfully");
+      onSaved();
+      onClose();
+    } catch {
       toast.error("Error on file banner");
-      setIsUploading(false);
+    } finally {
+      setIsSaving(false);
     }
   };
-
-  useEffect(() => {
-    if (type === "edit" && editData) {
-      setName(data?.result?.name as string);
-      setDescription(data?.result?.description as string);
-      setMetaDescription(data?.result?.metaDescription as string);
-      setMetaTitle(data?.result?.metaTitle as string);
-      setKeywords(data?.result?.keywords as string);
-      setImageAlt(data?.result?.imageAlt as string);
-      setSlug(data?.result?.slug as string);
-      setCurrentFile(data?.result?.imageUrl);
-      setBannerFile(data?.result?.banner);
-      setSelectedProductType({
-        id: data?.result?.productTypeId as string,
-        name: data?.result?.productType as string,
-      });
-    }
-  }, [type, editData, isLoading, data]);
-
-  useEffect(() => {
-    if (type === "new" && name?.length) {
-      setSlug(
-        name
-          ?.replace(/ /g, "-")
-          ?.replace(/[^a-zA-Z0-9-]/g, "")
-          ?.toLowerCase()
-          ?.replace("--", "-"),
-      );
-    }
-  }, [name]);
 
   return (
-    <AdminFormModal
-      title={type === "edit" ? "Update category" : "Add new category"}
-      subtitle={type === "edit" ? name : undefined}
-      onClose={handleClose}
-      footer={
-        <FormActions
-          onCancel={handleClose}
-          onSave={handleSaveBannerOnDatabase}
-          isSaving={isUploading}
-          disabled={isUploading ||
-          name?.length === 0 ||
-          selectedProductType?.name?.length === 0}
-          saveLabel={type === "new" ? "Save category" : "Update category"}
-        />
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      size="xl"
+      title={isEdit ? "Edit category" : "Add category"}
+      description={isEdit ? record?.name : undefined}
+      submitLabel="Save category"
+      onSubmit={handleSubmit}
+      saving={isSaving}
+      loading={isEdit && isLoading}
+      loadError={isEdit && isError && "The category could not be loaded."}
+      onRetry={refetch}
+      submitDisabled={
+        form.name?.length === 0 || productType?.name?.length === 0
       }
     >
       <FormSection title="Category details">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-          <div className="grid grid-cols-2 gap-3 md:col-span-5">
-            <AdminImageSelector
-              label="Banner (1980 × 200)"
-              newImage={bannerFile}
-              previousImage={editData?.banner!}
-              setNewImage={(e) => handleUploadFilesOnAws(e, setBannerFile)}
-            />
-            <AdminImageSelector
-              label="Logo (50 × 50)"
-              newImage={currentFile}
-              previousImage={editData?.imageUrl!}
-              setNewImage={(e) => handleUploadFilesOnAws(e, setCurrentFile)}
-            />
-          </div>
-          <div className="grid content-start gap-4 md:col-span-7">
-            <FormField label="Product type" required>
-              <select
-                className={getFieldClass(false, "cursor-pointer px-2.5")}
-                value={selectedProductType?.id ?? ""}
-                onChange={(e) => {
-                  const selected: any = productTypes?.results?.find(
-                    (item: SingleCategory) => item._id === e.target.value,
-                  );
-
-                  setSelectedProductType({
-                    id: selected._id as string,
-                    name: selected.slug as string,
-                  });
-                }}
-              >
-                <option value="" disabled>
-                  Select product type
-                </option>
-
-                {productTypes?.results?.map((type: SingleCategory) => (
-                  <option key={type._id} value={type._id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            <FormField label="Category name" required>
-              <input
-                type="text"
-                value={name}
-                className={getFieldClass(false, "px-3")}
-                placeholder="Enter category name"
-                onChange={(e) => setName(e.target.value)}
-              />
-            </FormField>
-            <FormField label="Category slug" hint="Used in the storefront URL. Filled in from the name.">
-              <input
-                type="text"
-                value={slug}
-                className={getFieldClass(false, "px-3")}
-                placeholder="category-slug"
-                onChange={(e) => setSlug(e.target.value)}
-              />
-            </FormField>
-          </div>
-        </div>
+        <FormGrid>
+          <TextField
+            label="Category name"
+            required
+            value={form.name ?? ""}
+            placeholder="Enter category name"
+            onChange={({ target }) => {
+              change({ name: target.value });
+              if (!isEdit && target.value)
+                setSlug(toNameSlug(target.value) ?? "");
+            }}
+          />
+          <TextField
+            label="Slug"
+            helper="Used in the website address. Filled in from the name."
+            value={slug ?? ""}
+            placeholder="category-slug"
+            onChange={(event) => setSlug(event.target.value)}
+          />
+          <SelectField
+            label="Product type"
+            required
+            className="sm:col-span-full"
+            placeholder="Select product type"
+            value={productType?.id ?? ""}
+            options={(productTypes?.results ?? []).map((item) => ({
+              value: item._id,
+              label: item.name,
+            }))}
+            onChange={({ target }) => {
+              const selected = productTypes?.results.find(
+                (item) => item._id === target.value,
+              );
+              if (selected)
+                setProductType({ id: selected._id, name: selected.slug });
+            }}
+          />
+          <AdminImageSelector
+            label="Logo (50 × 50)"
+            newImage={form.imageUrl}
+            previousImage={record?.imageUrl}
+            setNewImage={(file) =>
+              uploadPickedImage(file, (imageUrl) => change({ imageUrl }))
+            }
+          />
+          <AdminImageSelector
+            label="Banner (1980 × 200)"
+            newImage={form.banner}
+            previousImage={record?.banner}
+            setNewImage={(file) =>
+              uploadPickedImage(file, (banner) => change({ banner }))
+            }
+          />
+        </FormGrid>
       </FormSection>
-
-      <FormSection title="SEO" subtitle="Optional. Shapes how this appears in search.">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <FormField label="Meta title">
-            <input
-              type="text"
-              value={metaTitle}
-              className={getFieldClass(false, "px-3")}
-              placeholder="Enter meta title"
-              onChange={(e) => setMetaTitle(e.target.value)}
-            />
-            <SeoFieldMeter kind="title" value={metaTitle} showWordCount />
-          </FormField>
-          <FormField label="Image alt">
-            <input
-              type="text"
-              value={imageAlt}
-              className={getFieldClass(false, "px-3")}
-              placeholder="Describe the category image"
-              onChange={(e) => setImageAlt(e.target.value)}
-            />
-            <SeoFieldMeter kind="alt" value={imageAlt} />
-          </FormField>
-          <FormField label="Meta description">
-            <textarea
-              value={metaDescription}
-              className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
-              placeholder="One or two sentences shown in search results"
-              onChange={(e) => setMetaDescription(e.target.value)}
-            />
-            <SeoFieldMeter kind="description" value={metaDescription} showWordCount />
-          </FormField>
-          <FormField label="Keywords">
-            <textarea
-              value={keywords}
-              className={getFieldClass(false, "h-24 resize-y px-3 py-2")}
-              placeholder="dhakai jamdani, tangail saree"
-              onChange={(e) => setKeywords(e.target.value)}
-            />
-            <SeoFieldMeter kind="keywords" value={keywords} />
-          </FormField>
-        </div>
-      </FormSection>
-
-      <FormSection title="Category description">
-        <CustomTextEditorTwo
-          placeholder="Write your content here"
-          value={description || ""}
-          handleChange={(value) => setDescription(value)}
-          label=""
+      <FormSection
+        title="Search results"
+        description="Optional. How the category appears on Google."
+      >
+        <SeoFields
+          values={form}
+          onChange={change}
+          imageAltPlaceholder="Describe the category image"
         />
       </FormSection>
-    </AdminFormModal>
+      <FormSection title="Description">
+        <CustomTextEditorTwo
+          label=""
+          placeholder="Write about the category"
+          value={form.description || ""}
+          handleChange={(description) => change({ description })}
+        />
+      </FormSection>
+    </FormDialog>
   );
 };
 

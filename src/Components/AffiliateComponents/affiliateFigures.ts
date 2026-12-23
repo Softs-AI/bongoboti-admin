@@ -1,13 +1,13 @@
-import { StatItem, Tone } from "@/Components/ui";
+import { formatNumber, formatTaka, StatItem, Tone } from "@/Components/ui";
 import { SingleStatusWiseDataOfAffiliate } from "@/services/affiliateServices";
 
 export const taka = (value?: number) =>
   value === undefined || value === null || Number.isNaN(Number(value))
     ? "–"
-    : `৳${Number(value).toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}`;
+    : formatTaka(value, 2);
+
+export const count = (value?: number) =>
+  value === undefined ? "–" : formatNumber(value);
 
 export const paymentTone = (status?: string): Tone => {
   const value = status?.toUpperCase();
@@ -70,25 +70,25 @@ export const orderStats = (
   {
     key: "orders",
     label: "Total orders",
-    value: data?.totalOrderCount ?? "–",
+    value: count(data?.totalOrderCount),
     hint: `${taka(data?.totalOrderAmount)} in orders`,
   },
   {
     key: "pending",
     label: "Pending",
-    value: data?.totalPendingOrderCount ?? "–",
+    value: count(data?.totalPendingOrderCount),
     hint: `${taka(data?.totalPendingEarning)}, added when delivered`,
   },
   {
     key: "cancelled",
     label: "Cancelled",
-    value: data?.totalCancelledOrderCount ?? "–",
+    value: count(data?.totalCancelledOrderCount),
     hint: `${taka(data?.totalCancelledOrderAmount)} lost`,
   },
   {
     key: "returned",
     label: "Returned",
-    value: data?.totalReturnedOrderCount ?? "–",
+    value: count(data?.totalReturnedOrderCount),
     hint: `${taka(data?.totalReturnedOrderAmount)} lost`,
   },
 ];

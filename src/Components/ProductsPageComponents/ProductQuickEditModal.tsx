@@ -1,7 +1,6 @@
 import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import { FormEventHandler, ReactNode, useId } from "react";
-import AdminFormModal from "../ReusableComponents/AdminFormModal";
-import { Button } from "../ui";
+import { Button, Dialog, DialogSize } from "../ui";
 
 interface Props {
   title: string;
@@ -11,7 +10,7 @@ interface Props {
   isDirty: boolean;
   isSaving: boolean;
   saveLabel: string;
-  maxWidth?: string;
+  size?: DialogSize;
   children: ReactNode;
 }
 
@@ -24,20 +23,22 @@ const ProductQuickEditModal = ({
   isDirty,
   isSaving,
   saveLabel,
-  maxWidth = "max-w-md",
+  size = "sm",
   children,
 }: Props) => {
   const formId = useId();
 
   return (
-    <AdminFormModal
-      title={title}
-      subtitle={product.name}
-      maxWidth={maxWidth}
+    <Dialog
+      open
+      dismissible={false}
       onClose={onClose}
+      size={size}
+      title={title}
+      description={product.name}
       footer={
         <>
-          <span className="mr-auto text-xs text-gray-500">
+          <span role="status" className="mr-auto text-xs text-gray-500">
             {isDirty ? "Unsaved changes" : "No changes yet"}
           </span>
           <Button onClick={onClose}>Cancel</Button>
@@ -46,17 +47,22 @@ const ProductQuickEditModal = ({
             form={formId}
             variant="primary"
             loading={isSaving}
-            disabled={!isDirty || isSaving}
+            disabled={!isDirty}
           >
-            {isSaving ? "Saving..." : saveLabel}
+            {saveLabel}
           </Button>
         </>
       }
     >
-      <form id={formId} onSubmit={onSubmit} className="flex flex-col gap-4">
+      <form
+        id={formId}
+        onSubmit={onSubmit}
+        noValidate
+        className="flex flex-col gap-5"
+      >
         {children}
       </form>
-    </AdminFormModal>
+    </Dialog>
   );
 };
 

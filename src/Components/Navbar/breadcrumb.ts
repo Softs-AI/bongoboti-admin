@@ -10,10 +10,10 @@ const PRODUCTS: Crumb = { label: "Products", to: ROUTES.PRODUCTS.HOME };
 const ORDERS: Crumb = { label: "Orders", to: ROUTES.ORDERS.HOME };
 const REPORTS: Crumb = { label: "Reports", to: ROUTES.REPORTS("daily") };
 const HOMEPAGE: Crumb = { label: "Homepage setup" };
-const UNSUCCESS: Crumb = { label: "Unsuccess items" };
+const UNSUCCESS: Crumb = { label: "Abandoned items" };
 const AFFILIATE: Crumb = { label: "Affiliate", to: ROUTES.AFFILIATE.HOME };
 const COUPONS: Crumb = { label: "Coupons" };
-const BLOGS: Crumb = { label: "Blogs", to: ROUTES.BLOGS.HOME };
+const BLOGS: Crumb = { label: "Blog posts", to: ROUTES.BLOGS.HOME };
 const ADMIN: Crumb = { label: "Admin" };
 const ACCOUNT: Crumb = { label: "Account" };
 const CONTENT: Crumb = { label: "Content pages" };
@@ -67,30 +67,30 @@ const TRAILS: [string, ...Crumb[]][] = [
   ["/unsuccess-cart", UNSUCCESS, { label: "Cart" }],
   ["/unsuccess-checkout", UNSUCCESS, { label: "Checkout" }],
   ["/banners", HOMEPAGE, { label: "Banners" }],
-  ["/special-offer", HOMEPAGE, { label: "Upper offers" }],
+  ["/special-offer", HOMEPAGE, { label: "Special offers" }],
   [
     "/special-offers/create",
     HOMEPAGE,
-    { label: "Upper offers", to: ROUTES.OFFERS.SPECIAL_OFFER },
+    { label: "Special offers", to: ROUTES.OFFERS.SPECIAL_OFFER },
     { label: "New" },
   ],
   [
     "/special-offers/edit/:id",
     HOMEPAGE,
-    { label: "Upper offers", to: ROUTES.OFFERS.SPECIAL_OFFER },
+    { label: "Special offers", to: ROUTES.OFFERS.SPECIAL_OFFER },
     { label: "Edit" },
   ],
-  ["/homepage", HOMEPAGE, { label: "Home content" }],
+  ["/homepage", HOMEPAGE, { label: "Homepage content" }],
   [
     "/homepage/create",
     HOMEPAGE,
-    { label: "Home content", to: ROUTES.HOMEPAGE },
+    { label: "Homepage content", to: ROUTES.HOMEPAGE },
     { label: "New" },
   ],
   [
     "/homepage/edit/:id",
     HOMEPAGE,
-    { label: "Home content", to: ROUTES.HOMEPAGE },
+    { label: "Homepage content", to: ROUTES.HOMEPAGE },
     { label: "Edit" },
   ],
   ["/reels", HOMEPAGE, { label: "Reels" }],
@@ -111,7 +111,7 @@ const TRAILS: [string, ...Crumb[]][] = [
     { label: "Media center", to: ROUTES.MEDIA_CENTER },
     { label: "Folder" },
   ],
-  ["/sms-panel", { label: "Elit Buzz" }],
+  ["/sms-panel", { label: "SMS panel" }],
   ["/customers", { label: "Customers", to: ROUTES.USERS.HOME }],
   [
     "/customers/:id",

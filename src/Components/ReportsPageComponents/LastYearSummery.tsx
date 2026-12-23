@@ -1,4 +1,4 @@
-import { Badge, ErrorState } from "@/Components/ui";
+import { Badge, Column, DataTable, ErrorState, Panel, SelectField } from "@/Components/ui";
 import { getYearlyOrderSummeryApi } from "@/services/dashboardServices";
 import { MonthlySummery } from "@/Types/dashboardTypes";
 import { useQuery } from "@tanstack/react-query";
@@ -11,12 +11,6 @@ import {
 } from "../ReusableComponents/ReportsUI/reportFormatters";
 import ReportSectionHeader from "../ReusableComponents/ReportsUI/ReportSectionHeader";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
-import {
-  reportControlClass,
-  reportRowClass,
-  reportTdClass,
-  reportThClass,
-} from "../ReusableComponents/ReportsUI/reportStyles";
 import PeriodReportBody from "./PeriodReportBody";
 
 const LastYearSummery = () => {
@@ -99,88 +93,79 @@ const LastYearSummery = () => {
 
   const hasData = months.some((month) => month.totalOrderCount > 0);
 
-  const monthTable = (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[820px] text-left text-sm">
-        <thead className="bg-gray-50">
-          <tr>
-            <th className={reportThClass}>Month</th>
-            {["Orders", "Total", "Delivered", "Cancelled", "Units", "Profit"].map(
-              (heading) => (
-                <th key={heading} className={`${reportThClass} text-right`}>
-                  {heading}
-                </th>
-              ),
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {months.map((month) => (
-            <tr key={month.month} className={reportRowClass}>
-              <td className={reportTdClass}>
-                <span className="mr-2">{month.month}</span>
-                {bestMonth &&
-                month.month === bestMonth.month &&
-                totals.totalOrderAmount > 0 ? (
-                  <Badge tone="brand">Best</Badge>
-                ) : null}
-              </td>
-              <td className={`${reportTdClass} text-right`}>
-                {formatNumber(month.totalOrderCount)}
-              </td>
-              <td
-                className={`${reportTdClass} text-right font-medium text-gray-900`}
-              >
-                {formatTaka(month.totalOrderAmount)}
-              </td>
-              <td className={`${reportTdClass} text-right`}>
-                {formatTaka(month.deliveredOrderAmount)}
-              </td>
-              <td className={`${reportTdClass} text-right`}>
-                {formatTaka(month.cancelledOrderAmount)}
-              </td>
-              <td className={`${reportTdClass} text-right`}>
-                {formatNumber(month.totalDeliveredProducts)}
-              </td>
-              <td className={`${reportTdClass} text-right`}>
-                {formatTaka(month.totalProfitOnDeliveredProducts)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  const figure = (
+    key: Exclude<keyof MonthlySummery, "month">,
+    header: string,
+    format: (value?: number) => string,
+    className?: string,
+  ): Column<MonthlySummery> => ({
+    key,
+    header,
+    align: "right",
+    sortable: true,
+    sortValue: (month) => Number(month[key] ?? 0),
+    className,
+    cell: (month) => format(Number(month[key] ?? 0)),
+  });
+
+  const columns: Column<MonthlySummery>[] = [
+    {
+      key: "month",
+      header: "Month",
+      sortable: true,
+      sortValue: (month) => months.indexOf(month),
+      sticky: "left",
+      cell: (month) => (
+        <span className="flex items-center gap-2 whitespace-nowrap text-gray-900">
+          {month.month}
+          {bestMonth &&
+          month.month === bestMonth.month &&
+          totals.totalOrderAmount > 0 ? (
+            <Badge tone="brand">Best</Badge>
+          ) : null}
+        </span>
+      ),
+    },
+    figure("totalOrderCount", "Orders", formatNumber),
+    figure(
+      "totalOrderAmount",
+      "Total",
+      formatTaka,
+      "font-medium text-gray-900!",
+    ),
+    figure("deliveredOrderAmount", "Delivered", formatTaka),
+    figure("cancelledOrderAmount", "Cancelled", formatTaka),
+    figure("totalDeliveredProducts", "Units", formatNumber),
+    figure("totalProfitOnDeliveredProducts", "Profit", formatTaka),
+  ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <ReportSectionHeader
         title={`${selectedYear}, month by month`}
         actions={
-          <select
-            aria-label="Year"
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(parseInt(e.target.value))}
-            className={reportControlClass}
-          >
-            {availableYears().map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
+          <SelectField
+              aria-label="Year"
+              className="w-24"
+              value={String(selectedYear)}
+              onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+              options={availableYears().map((year) => ({
+                value: String(year),
+                label: String(year),
+              }))}
+            />
         }
       />
 
       {isLoading ? (
-        <ReportSkeleton />
+        <ReportSkeleton figures={5} />
       ) : isError ? (
-        <div className="rounded-lg border border-line bg-surface">
+        <Panel flush>
           <ErrorState
             message="This year could not be loaded."
             onRetry={() => refetch()}
           />
-        </div>
+        </Panel>
       ) : !hasData ? (
         <ReportEmptyState
           title={`No sales recorded in ${selectedYear}`}
@@ -205,7 +190,17 @@ const LastYearSummery = () => {
           chartType={chartType}
           onChartTypeChange={setChartType}
           tableTitle="Month by month"
-          table={monthTable}
+          table={
+            <DataTable
+              bare
+              label="Month by month"
+              rows={months}
+              rowKey={(month) => month.month}
+              columns={columns}
+              minWidth={820}
+              density="compact"
+            />
+          }
           isFetching={isFetching}
         />
       )}

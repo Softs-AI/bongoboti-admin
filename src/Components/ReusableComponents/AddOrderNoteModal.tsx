@@ -1,11 +1,10 @@
+import { Button, Dialog, TextAreaField } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { adminAddOrderNoteApi } from "@/services/adminOrdersServices";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import toast from "react-hot-toast";
-import AdminFormModal, { FormActions, FormField } from "./AdminFormModal";
-import { getFieldClass } from "./formFieldStyles";
 
 interface Props {
   handleClose: () => void;
@@ -15,69 +14,73 @@ interface Props {
 const AddOrderNoteModal = ({ handleClose, orderDetails }: Props) => {
   const queryClient = useQueryClient();
   const { userDetails }: ContextDataType = useContext(DataContext);
-  const [deliveryCost, setDeliveryCost] = useState<string>("");
+  const [note, setNote] = useState("");
 
   const { api: addNoteApi } = adminAddOrderNoteApi();
-  const { mutateAsync: addNoteMutateAsync, isLoading } = useMutation(addNoteApi, {
-    onSuccess: () => {
-      queryClient.invalidateQueries(["getAdminOrdersListApi"]);
-      queryClient.invalidateQueries(["getTodaysOrderSummeryApi"]);
-      queryClient.invalidateQueries(["adminGetOrdersDetailsApi"]);
-      handleClose();
+  const { mutateAsync: addNoteMutateAsync, isLoading } = useMutation(
+    addNoteApi,
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["getAdminOrdersListApi"]);
+        queryClient.invalidateQueries(["getTodaysOrderSummeryApi"]);
+        queryClient.invalidateQueries(["adminGetOrdersDetailsApi"]);
+        handleClose();
+      },
     },
-  });
+  );
 
   const handleAddOrderNote = () => {
-    const data = {
-      orderId: orderDetails?.orderId,
-      name: userDetails?.name,
-      message: deliveryCost,
-    };
     toast.promise(
-      addNoteMutateAsync(data),
+      addNoteMutateAsync({
+        orderId: orderDetails?.orderId,
+        name: userDetails?.name,
+        message: note,
+      }),
       {
-        success: "Note Added Successful",
-        error: "Error add note",
-        loading: "Adding New Note",
+        success: "Note added",
+        error: "The note could not be added",
+        loading: "Adding note",
       },
-      {
-        id: "update-delivery-note",
-      },
+      { id: "update-delivery-note" },
     );
   };
 
   return (
-    <AdminFormModal
+    <Dialog
+      open
+      dismissible={false}
+      onClose={handleClose}
+      size="sm"
       title="Add note"
-      subtitle={
+      description={
         orderDetails?.orderId ? `Order ${orderDetails.orderId}` : undefined
       }
-      maxWidth="max-w-lg"
-      onClose={handleClose}
       footer={
-        <FormActions
-          onCancel={handleClose}
-          onSave={handleAddOrderNote}
-          isSaving={isLoading}
-          saveLabel="Save note"
-        />
+        <>
+          <Button onClick={handleClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            loading={isLoading}
+            onClick={handleAddOrderNote}
+          >
+            Save note
+          </Button>
+        </>
       }
     >
-      <FormField label="Note" required>
-        <textarea
-          autoFocus
-          className={getFieldClass(false, "h-28 resize-y px-3 py-2")}
-          onChange={(e) => setDeliveryCost(e.target.value)}
-          value={deliveryCost}
-          required
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              handleAddOrderNote();
-            }
-          }}
-        />
-      </FormField>
-    </AdminFormModal>
+      <TextAreaField
+        label="Note"
+        required
+        autoFocus
+        rows={5}
+        helper="Enter saves the note."
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !isLoading) handleAddOrderNote();
+        }}
+      />
+    </Dialog>
   );
 };
 

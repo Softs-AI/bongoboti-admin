@@ -31,16 +31,15 @@ const ReturnComponent = () => {
     }
   };
   return (
-    <div>
-      <CommonContentUpdateComponent
-        label="Return & Refund"
-        handleUpdate={handleUpdate}
-        previousValue={data?.result?.content ?? ""}
-        isLoading={isLoading || isUploading}
-        isError={isError}
-        onRetry={refetch}
-      />
-    </div>
+    <CommonContentUpdateComponent
+      label="Return and refund"
+      handleUpdate={handleUpdate}
+      previousValue={data?.result?.content ?? ""}
+      isLoading={isLoading}
+      isSaving={isUploading}
+      isError={isError}
+      onRetry={refetch}
+    />
   );
 };
 

@@ -1,6 +1,5 @@
 import { TrafficTimelinePoint } from "@/Types/systemHealthTypes";
 import { useMemo } from "react";
-import { STATUS_SERIES_COLORS } from "../ReusableComponents/Graphs/chartOptions";
 import { formatClock } from "./systemHealthHelpers";
 
 /**
@@ -19,7 +18,7 @@ const RequestTrafficChart = ({
       const peak = Math.max(
         ...points.map((point) => point.requests),
         ...points.map((point) => point.errors),
-        1
+        1,
       );
       // Round the axis up to something readable (10, 20, 50 ...).
       const axisMax = Math.max(Math.ceil(peak / 5) * 5, 5);
@@ -37,11 +36,16 @@ const RequestTrafficChart = ({
       const requests = toPath("requests");
 
       const tickValues = [0, 0.25, 0.5, 0.75, 1].map((fraction) =>
-        Math.round(axisMax * fraction)
+        Math.round(axisMax * fraction),
       );
 
       const labelIndexes = points.length
-        ? [0, Math.floor(points.length / 3), Math.floor((points.length * 2) / 3), points.length - 1]
+        ? [
+            0,
+            Math.floor(points.length / 3),
+            Math.floor((points.length * 2) / 3),
+            points.length - 1,
+          ]
         : [];
 
       return {
@@ -59,10 +63,7 @@ const RequestTrafficChart = ({
 
   if (!points.length) {
     return (
-      <div
-        className="flex items-center justify-center text-sm text-gray-500"
-        style={{ height }}
-      >
+      <div className="flex h-24 items-center justify-center text-ui text-gray-500">
         Waiting for request data
       </div>
     );
@@ -96,17 +97,17 @@ const RequestTrafficChart = ({
                 x2="100"
                 y1={line}
                 y2={line}
-                stroke="#e5e7eb"
+                className="stroke-line"
                 strokeWidth="1"
                 vectorEffect="non-scaling-stroke"
               />
             ))}
 
-            <path d={requestArea} fill={STATUS_SERIES_COLORS["In Progress"]} fillOpacity="0.07" />
+            <path d={requestArea} className="fill-chart-1/8" />
             <path
               d={requestLine}
               fill="none"
-              stroke={STATUS_SERIES_COLORS["In Progress"]}
+              className="stroke-chart-1"
               strokeWidth="1.6"
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -115,7 +116,8 @@ const RequestTrafficChart = ({
             <path
               d={errorLine}
               fill="none"
-              stroke={STATUS_SERIES_COLORS.Cancelled}
+              className="stroke-red-500"
+              strokeDasharray="4 3"
               strokeWidth="1.4"
               strokeLinejoin="round"
               strokeLinecap="round"

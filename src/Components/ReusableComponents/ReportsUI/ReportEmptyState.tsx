@@ -1,14 +1,15 @@
-import { EmptyState } from "@/Components/ui";
+import { EmptyState, Panel } from "@/Components/ui";
 
-interface Props {
+const ReportEmptyState = ({
+  title,
+  message,
+}: {
   title: string;
   message: string;
-}
-
-const ReportEmptyState = ({ title, message }: Props) => (
-  <div className="rounded-lg border border-line bg-surface">
+}) => (
+  <Panel flush>
     <EmptyState title={title} message={message} />
-  </div>
+  </Panel>
 );
 
 export default ReportEmptyState;

@@ -1,6 +1,7 @@
+import { formatTaka, formatDay } from "@/Components/ui";
 import { SingleIncompleteOrderDetails } from "@/Types/adminOrdersTypes";
 
-export const money = (value?: number) => `৳${(value || 0).toLocaleString()}`;
+export const money = (value?: number) => formatTaka(value, 2);
 
 /** Cart value at the prices shown to the customer, before delivery. */
 export const estimateIncompleteTotal = (order?: SingleIncompleteOrderDetails) =>
@@ -28,17 +29,11 @@ export const parseIpAddress = (raw?: unknown): string => {
   }
 };
 
+/** With seconds: these events follow each other closely. */
 export const formatDateTimeFull = (date?: string) =>
   date
-    ? new Intl.DateTimeFormat("en-US", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      }).format(new Date(date))
-    : "N/A";
+    ? `${formatDay(date)}, ${new Date(date).toLocaleTimeString("en-US")}`
+    : "–";
 
 /** "3d 4h", "12m", "40s" — the two largest units. */
 export const formatDuration = (milliseconds: number) => {

@@ -1,17 +1,90 @@
 import {
-  AdminTable,
-  adminRowClass,
-  adminTd,
-  adminTdRight,
-  adminTh,
-  adminThRight,
-} from "@/Components/ReusableComponents/AdminTable/AdminTable";
-import { Badge, Panel } from "@/Components/ui";
+  Badge,
+  CellFigure,
+  CellMain,
+  Column,
+  DataTable,
+  Panel,
+  formatTaka,
+} from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import { CustomerProfile } from "@/services/adminCustomerProfileServices";
 import { Link } from "react-router-dom";
-import { BarList, Empty, Thumb } from "./CustomerProfileParts";
-import { formatDate, taka } from "./customerProfileUtils";
+import { BarList, Empty } from "./CustomerProfileParts";
+import { formatDate, imageUrl } from "./customerProfileUtils";
+
+type Purchase = CustomerProfile["products"][number];
+
+const columns: Column<Purchase>[] = [
+  {
+    key: "product",
+    header: "Product",
+    cell: (product) => (
+      <CellMain
+        image={imageUrl(product.image) || null}
+        title={product.name}
+        meta={[product.brand, product.size].filter(Boolean).join(", ")}
+        aside={
+          product.orders > 1 ? (
+            <Badge tone="success" className="shrink-0">
+              Bought again
+            </Badge>
+          ) : null
+        }
+      />
+    ),
+  },
+  {
+    key: "quantity",
+    header: "Qty",
+    align: "right",
+    sortable: true,
+    sortValue: (product) => product.quantity,
+    cell: (product) => (
+      <CellFigure
+        value={product.quantity}
+        meta={
+          product.delivered !== product.quantity
+            ? `${product.delivered} delivered`
+            : undefined
+        }
+      />
+    ),
+  },
+  {
+    key: "orders",
+    header: "Orders",
+    align: "right",
+    sortable: true,
+    sortValue: (product) => product.orders,
+    cell: (product) => product.orders,
+  },
+  {
+    key: "spent",
+    header: "Spent",
+    align: "right",
+    sortable: true,
+    sortValue: (product) => product.amount,
+    cell: (product) => <CellFigure strong value={formatTaka(product.amount)} />,
+  },
+  {
+    key: "last",
+    header: "Last bought",
+    className: "whitespace-nowrap",
+    cell: (product) => (
+      <>
+        {formatDate(product.lastOrderedAt)}
+        <Link
+          to={ROUTES.ORDERS.VIEW(product.lastOrderId)}
+          target="_blank"
+          className="block text-xs text-gray-500 hover:text-brand-600 hover:underline"
+        >
+          {product.lastOrderId}
+        </Link>
+      </>
+    ),
+  },
+];
 
 const CustomerProductsTab = ({ profile }: { profile: CustomerProfile }) => {
   const { products, brands, categories } = profile;
@@ -23,70 +96,33 @@ const CustomerProductsTab = ({ profile }: { profile: CustomerProfile }) => {
     );
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <Panel title={`Products bought (${products.length})`} flush>
-        <div className="overflow-x-auto rounded-b-lg">
-          <AdminTable minWidth="min-w-[680px]">
-            <thead>
-              <tr>
-                <th className={adminTh}>Product</th>
-                <th className={adminThRight}>Qty</th>
-                <th className={adminThRight}>Orders</th>
-                <th className={adminThRight}>Spent</th>
-                <th className={adminTh}>Last bought</th>
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((p) => (
-                <tr key={`${p.productId}-${p.name}`} className={adminRowClass()}>
-                  <td className={adminTd}>
-                    <div className="flex items-center gap-3">
-                      <Thumb src={p.image} alt={p.name} />
-                      <div className="min-w-0">
-                        <p className="max-w-[320px] truncate font-medium text-gray-900" title={p.name}>
-                          {p.name}
-                        </p>
-                        <p className="text-xs text-gray-500">{[p.brand, p.size].filter(Boolean).join(", ")}</p>
-                      </div>
-                      {p.orders > 1 ? <Badge tone="success">Bought again</Badge> : null}
-                    </div>
-                  </td>
-                  <td className={adminTdRight}>
-                    {p.quantity}
-                    {p.delivered !== p.quantity ? (
-                      <p className="text-xs text-gray-500">{p.delivered} delivered</p>
-                    ) : null}
-                  </td>
-                  <td className={adminTdRight}>{p.orders}</td>
-                  <td className={`${adminTdRight} font-medium text-gray-900`}>{taka(p.amount)}</td>
-                  <td className={`${adminTd} whitespace-nowrap`}>
-                    {formatDate(p.lastOrderedAt)}
-                    <Link
-                      to={ROUTES.ORDERS.VIEW(p.lastOrderId)}
-                      target="_blank"
-                      className="block text-xs font-medium text-brand-600 hover:underline"
-                    >
-                      {p.lastOrderId}
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </AdminTable>
-        </div>
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <Panel
+        title={`Products bought (${products.length})`}
+        flush
+        className="overflow-hidden"
+      >
+        <DataTable
+          bare
+          label="Products bought"
+          rows={products}
+          rowKey={(product) => `${product.productId}-${product.name}`}
+          columns={columns}
+          minWidth={680}
+        />
       </Panel>
 
-      <div className="min-w-0 space-y-4">
+      <div className="min-w-0 space-y-5">
         <Panel title="Favourite brands">
           <BarList
             rows={brands.slice(0, 8).map((b) => ({ key: b.name, label: b.name, value: b.amount, sub: `${b.quantity} pcs` }))}
-            format={taka}
+            format={formatTaka}
           />
         </Panel>
         <Panel title="Categories">
           <BarList
             rows={categories.slice(0, 8).map((c) => ({ key: c.name, label: c.name, value: c.amount, sub: `${c.quantity} pcs` }))}
-            format={taka}
+            format={formatTaka}
           />
         </Panel>
       </div>

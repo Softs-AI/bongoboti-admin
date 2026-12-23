@@ -1,42 +1,107 @@
-import { ReactNode } from "react";
-import { FiArrowLeft } from "react-icons/fi";
-import { Link } from "react-router-dom";
+import { formatNumber } from "./format";
+import { Motif } from "./Motif";
+import { PageIconContext } from "./pageIcon";
+import { ReactNode, useContext } from "react";
 
-/** Title row at the top of every page. Sits on the canvas, not in a card. */
+const PageIcon = () => {
+  const Icon = useContext(PageIconContext);
+  return (
+    <span
+      aria-hidden
+      className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-brand-600 text-white shadow-primary outline-3 outline-brand-100 sm:size-14"
+    >
+      <Motif size={28} className="text-white/18" />
+      <Icon className="relative size-5.5 sm:size-6" />
+    </span>
+  );
+};
+
+/** Heading band at the top of every page. The icon is the page's menu icon. */
 export const PageHeader = ({
   title,
   count,
+  status,
   description,
-  back,
   actions,
+  className = "",
 }: {
   title: ReactNode;
   /** Total shown beside the title, e.g. 128. */
   count?: number | string;
+  /** Badge beside the title, for one record's state. */
+  status?: ReactNode;
   description?: ReactNode;
-  back?: { to: string; label: string };
   actions?: ReactNode;
+  className?: string;
 }) => (
-  <header className="mb-4 flex shrink-0 flex-wrap items-start justify-between gap-x-6 gap-y-3">
+  <header
+    className={`relative mb-5 flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-line bg-surface px-4 py-4 shadow-panel sm:min-h-22 sm:px-5 ${className}`}
+  >
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-y-0 right-0 w-2/3 overflow-hidden rounded-r-lg mask-l-from-10% sm:w-1/2"
+    >
+      <Motif size={44} className="text-brand-600/12" />
+    </div>
+    <div className="relative flex min-w-0 items-center gap-3.5 sm:gap-4">
+      <PageIcon />
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <h1 className="min-w-0 text-title font-semibold break-words text-gray-900">
+            {title}
+          </h1>
+          {count !== undefined ? (
+            <span className="rounded-sm bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-600 tabular-nums">
+              {typeof count === "number" ? formatNumber(count) : count}
+            </span>
+          ) : null}
+          {status}
+        </div>
+        {description ? (
+          <div className="mt-0.5 max-w-[70ch] text-sm text-gray-500">
+            {description}
+          </div>
+        ) : null}
+      </div>
+    </div>
+    {actions ? (
+      <div className="relative flex flex-wrap items-center gap-2">
+        {actions}
+      </div>
+    ) : null}
+  </header>
+);
+
+/** Title for a block that sits on the canvas without a panel around it. */
+export const SectionHeader = ({
+  title,
+  count,
+  description,
+  actions,
+  className = "",
+}: {
+  title: ReactNode;
+  count?: number | string;
+  description?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+}) => (
+  <header
+    className={`mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 ${className}`}
+  >
     <div className="min-w-0">
-      {back ? (
-        <Link
-          to={back.to}
-          className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-gray-900"
-        >
-          <FiArrowLeft aria-hidden /> {back.label}
-        </Link>
-      ) : null}
-      <h1 className="flex items-baseline gap-2 text-xl leading-7 font-semibold tracking-tight text-gray-900">
-        <span className="min-w-0 break-words">{title}</span>
+      <h2 className="text-heading font-semibold text-gray-900">
+        {title}
         {count !== undefined ? (
-          <span className="text-sm font-normal tracking-normal text-gray-500 tabular-nums">
-            {count}
+          <span className="ml-2 text-sm font-normal text-gray-500 tabular-nums">
+            {typeof count === "number" ? formatNumber(count) : count}
           </span>
         ) : null}
-      </h1>
+      </h2>
       {description ? (
-        <p className="mt-0.5 max-w-2xl text-sm text-gray-500">{description}</p>
+        <p className="mt-0.5 max-w-[70ch] text-xs text-gray-500">
+          {description}
+        </p>
       ) : null}
     </div>
     {actions ? (
@@ -51,6 +116,7 @@ export const Panel = ({
   title,
   description,
   actions,
+  footer,
   flush = false,
   className = "",
   children,
@@ -59,31 +125,50 @@ export const Panel = ({
   title?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  footer?: ReactNode;
   /** Drops the body padding, for tables and lists. */
   flush?: boolean;
   className?: string;
   children: ReactNode;
-}) => (
-  <section
-    id={id}
-    className={`min-w-0 scroll-mt-20 rounded-lg border border-line bg-surface ${className}`}
-  >
-    {title || actions ? (
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
-          {description ? (
-            <p className="mt-0.5 text-xs text-gray-500">{description}</p>
+}) => {
+  const hasHeader = Boolean(title || actions);
+  return (
+    <section
+      id={id}
+      className={`min-w-0 scroll-mt-5 rounded-lg border border-line bg-surface shadow-panel ${className}`}
+    >
+      {hasHeader ? (
+        <header
+          className={`flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 ${
+            flush ? "border-b border-line py-2.5" : "pt-4"
+          }`}
+        >
+          <div className="min-w-0">
+            <h2 className="text-heading font-semibold text-gray-900">
+              {title}
+            </h2>
+            {description ? (
+              <p className="mt-0.5 max-w-[70ch] text-xs text-gray-500">
+                {description}
+              </p>
+            ) : null}
+          </div>
+          {actions ? (
+            <div className="flex flex-wrap items-center gap-2">{actions}</div>
           ) : null}
-        </div>
-        {actions ? (
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
-        ) : null}
-      </header>
-    ) : null}
-    <div className={flush ? "" : "p-4"}>{children}</div>
-  </section>
-);
+        </header>
+      ) : null}
+      <div className={flush ? "" : hasHeader ? "px-5 pt-4 pb-5" : "p-5"}>
+        {children}
+      </div>
+      {footer ? (
+        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">
+          {footer}
+        </footer>
+      ) : null}
+    </section>
+  );
+};
 
 /** One wrapping row for search, filters and list-level actions. */
 export const Toolbar = ({
@@ -93,7 +178,9 @@ export const Toolbar = ({
   className?: string;
   children: ReactNode;
 }) => (
-  <div className={`mb-3 flex shrink-0 flex-wrap items-center gap-2 ${className}`}>
+  <div
+    className={`mb-3 flex shrink-0 flex-wrap items-center gap-2 ${className}`}
+  >
     {children}
   </div>
 );

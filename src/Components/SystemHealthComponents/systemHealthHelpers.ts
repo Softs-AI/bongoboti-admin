@@ -1,13 +1,15 @@
-import { Tone } from "@/Components/ui";
+import { Tone, formatNumber } from "@/Components/ui";
 import { ComponentState } from "@/Types/systemHealthTypes";
 
-export const STATE_TONES: Record<ComponentState, { tone: Tone; label: string }> =
-  {
-    operational: { tone: "success", label: "Operational" },
-    degraded: { tone: "warning", label: "Degraded" },
-    down: { tone: "danger", label: "Down" },
-    unknown: { tone: "neutral", label: "Unknown" },
-  };
+export const STATE_TONES: Record<
+  ComponentState,
+  { tone: Tone; label: string }
+> = {
+  operational: { tone: "success", label: "Operational" },
+  degraded: { tone: "warning", label: "Degraded" },
+  down: { tone: "danger", label: "Down" },
+  unknown: { tone: "neutral", label: "Unknown" },
+};
 
 export const formatUptime = (seconds?: number) => {
   if (!seconds || seconds < 0) return "–";
@@ -34,5 +36,5 @@ export const formatClock = (value?: string) => {
 
 export const compactNumber = (value?: number) => {
   if (value === undefined || value === null) return "–";
-  return value.toLocaleString();
+  return formatNumber(value);
 };

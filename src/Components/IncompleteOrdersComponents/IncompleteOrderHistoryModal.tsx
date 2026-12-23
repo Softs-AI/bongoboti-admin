@@ -3,9 +3,14 @@ import {
   SingleIncompleteOrderDetails,
 } from "@/Types/adminOrdersTypes";
 import { ReactNode } from "react";
-import AdminFormModal from "../ReusableComponents/AdminFormModal";
-import StatusViewer from "../ReusableComponents/StatusViewer";
-import { Button, StatStrip } from "../ui";
+import {
+  Alert,
+  Button,
+  DescriptionList,
+  Dialog,
+  StatStrip,
+  StatusBadge,
+} from "../ui";
 import {
   estimateIncompleteTotal,
   formatDateTimeFull,
@@ -69,17 +74,19 @@ const IncompleteOrderHistoryModal = ({
     : [];
 
   return (
-    <AdminFormModal
+    <Dialog
+      open
+      dismissible={false}
+      size="lg"
       title={
         hasRecent
           ? "This customer has ordered before"
           : "No previous order found"
       }
-      subtitle={`${incompleteOrder.name}, ${incompleteOrder.phoneNumber}`}
-      maxWidth="max-w-3xl"
+      description={`${incompleteOrder.name}, ${incompleteOrder.phoneNumber}`}
       onClose={onClose}
       footer={
-        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <>
           <Button variant="ghost" onClick={onClose}>
             Close
           </Button>
@@ -97,11 +104,11 @@ const IncompleteOrderHistoryModal = ({
           >
             Process order
           </Button>
-        </div>
+        </>
       }
     >
       {hasRecent ? (
-        <>
+        <div className="flex flex-col gap-5">
           {gap !== null ? (
             <p className="text-sm text-gray-700">
               {gap >= 0 ? (
@@ -129,10 +136,10 @@ const IncompleteOrderHistoryModal = ({
             <OrderPanel
               title="Latest placed order"
               rows={[
-                ["Order ID", recentOrder?.orderId || "N/A"],
+                ["Order ID", recentOrder?.orderId || "–"],
                 [
                   "Status",
-                  <StatusViewer
+                  <StatusBadge
                     key="status"
                     status={recentOrder?.orderStatus as string}
                   />,
@@ -142,24 +149,24 @@ const IncompleteOrderHistoryModal = ({
               ]}
               items={
                 recentOrder?.products?.map((product) => ({
-                  name: product?.name || "N/A",
+                  name: product?.name || "–",
                   quantity: product.quantity,
                 })) ?? []
               }
             />
             <IncompletePanel order={incompleteOrder} />
           </div>
-        </>
+        </div>
       ) : (
-        <>
-          <p className="rounded-md bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+        <div className="flex flex-col gap-5">
+          <Alert tone="warning">
             {incompleteOrder.phoneNumber} has no placed orders, so this checkout
             was likely abandoned. Call the customer and process it.
-          </p>
+          </Alert>
           <IncompletePanel order={incompleteOrder} />
-        </>
+        </div>
       )}
-    </AdminFormModal>
+    </Dialog>
   );
 };
 
@@ -173,13 +180,13 @@ const IncompletePanel = ({
   <OrderPanel
     title="This incomplete checkout"
     rows={[
-      ["Status", <StatusViewer key="status" status={order.status} />],
+      ["Status", <StatusBadge key="status" status={order.status} />],
       ["Cart value", `${money(estimateIncompleteTotal(order))} + delivery`],
       ["Tried at", formatDateTimeFull(order.createdAt)],
     ]}
     items={
       order.products?.map((product) => ({
-        name: product?.productDetails?.name || "N/A",
+        name: product?.productDetails?.name || "–",
         quantity: product.quantity,
       })) ?? []
     }
@@ -197,32 +204,23 @@ const OrderPanel = ({
 }) => (
   <section className="min-w-0">
     <h3 className="mb-2 text-sm font-semibold text-gray-900">{title}</h3>
-    <dl>
-      {rows.map(([label, value]) => (
-        <div
-          key={label}
-          className="flex items-baseline justify-between gap-4 py-1 text-sm"
-        >
-          <dt className="shrink-0 text-gray-500">{label}</dt>
-          <dd className="min-w-0 text-right break-words text-gray-900 tabular-nums">
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-    <ul className="m-0 mt-2 max-h-44 list-none overflow-y-auto border-t border-line pt-2">
+    <DescriptionList
+      layout="inline"
+      items={rows.map(([label, value]) => ({ label, value }))}
+    />
+    <ul className="mt-2.5 max-h-44 overflow-y-auto border-t border-line pt-2">
       {items.length ? (
         items.map((item, index) => (
           <li
             key={index}
-            className="mb-0 flex justify-between gap-4 py-1 text-sm text-gray-700"
+            className="flex justify-between gap-4 py-1 text-ui text-gray-700"
           >
             <span className="min-w-0">{item.name}</span>
             <span className="shrink-0 tabular-nums">× {item.quantity}</span>
           </li>
         ))
       ) : (
-        <li className="mb-0 text-sm text-gray-500">No items</li>
+        <li className="text-ui text-gray-500">No items</li>
       )}
     </ul>
   </section>

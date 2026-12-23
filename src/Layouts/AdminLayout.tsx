@@ -1,5 +1,7 @@
 import DashboardMenu from "@/Components/DashboardMenu/DashboardMenu";
+import { findPageIcon } from "@/Components/DashboardMenu/menu";
 import Navbar from "@/Components/Navbar/Navbar";
+import { PageIconContext } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { ROUTES } from "@/Routes";
 import { getOverallCountApi } from "@/services/dashboardServices";
@@ -84,6 +86,10 @@ export default function AdminLayout() {
 
   const isModalDrawer = !isDesktop && isDrawerOpen;
   const collapsed = isDesktop && isRail;
+  const pageIcon = findPageIcon(
+    location.pathname,
+    new URLSearchParams(location.search).get("type") ?? "",
+  );
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-canvas">
@@ -113,9 +119,7 @@ export default function AdminLayout() {
           accessToken={accessToken}
           overAllCount={data as OverAllCountResponseType}
           collapsed={collapsed}
-          onExpand={() =>
-            isDesktop ? setRail(false) : setIsDrawerOpen(true)
-          }
+          onExpand={() => (isDesktop ? setRail(false) : setIsDrawerOpen(true))}
           onClose={isDesktop ? undefined : () => setIsDrawerOpen(false)}
         />
       </aside>
@@ -142,16 +146,20 @@ export default function AdminLayout() {
           }
           overAllCount={data as OverAllCountResponseType}
         />
-        {/* Definite height: pages that use h-full fill this area exactly.
-            Relative: absolutely placed content scrolls here, not the document. */}
+        {/* The one page scroller. Definite height: pages that use h-full fill this
+            area exactly. Relative: absolutely placed content scrolls here, not
+            the document. The scrollbar's 12px are always reserved and taken off
+            the right padding, so moving between pages doesn't shift them. */}
         <main
           id="main-content"
           ref={contentRef}
           tabIndex={-1}
-          className="relative min-h-0 flex-1 overflow-auto bg-canvas p-4 outline-none lg:p-6"
+          className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-canvas p-4 outline-none lg:p-6 pointer-fine:pr-1 pointer-fine:[scrollbar-gutter:stable] lg:pointer-fine:pr-3"
         >
           <PageBoundary resetKey={location.pathname}>
-            <Outlet />
+            <PageIconContext.Provider value={pageIcon}>
+              <Outlet />
+            </PageIconContext.Provider>
           </PageBoundary>
         </main>
       </div>

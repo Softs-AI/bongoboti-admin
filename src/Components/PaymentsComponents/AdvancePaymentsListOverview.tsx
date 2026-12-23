@@ -1,28 +1,21 @@
-import {
-  AdminListFooter,
-  AdminTable,
-  AdminTableWrap,
-  adminListPageClass,
-  adminRowClass,
-  adminTd,
-  adminTdRight,
-  adminTh,
-  adminThRight,
-} from "@/Components/ReusableComponents/AdminTable/AdminTable";
-import {
-  SearchField,
-  SelectField,
-} from "@/Components/ReusableComponents/FilterControls/FilterControls";
-import StatusViewer from "@/Components/ReusableComponents/StatusViewer";
+import RowActionMenu from "@/Components/ReusableComponents/RowActionMenu/RowActionMenu";
 import {
   Button,
+  CellFigure,
+  CellMain,
+  Column,
+  DataTable,
   EmptyState,
-  ErrorState,
-  IconButton,
+  FilterBar,
+  FilterSelect,
+  formatDay,
+  formatTaka,
+  formatTimeOfDay,
   PageHeader,
-  TableSkeleton,
+  SearchField,
+  StatusBadge,
   Tabs,
-  Toolbar,
+  confirmDialog,
 } from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import {
@@ -33,11 +26,14 @@ import {
   type SingleAdvancePayment,
 } from "@/services/adminAdvancePaymentsServices";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "react-hot-toast";
-import { FiCreditCard, FiTrash2 } from "react-icons/fi";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import Swal from "sweetalert2";
-import { dialogOptions, escapeHtml } from "../utils/commonModal";
+import { FiCreditCard, FiTrash2, FiX } from "react-icons/fi";
+import { useLocation, useNavigate } from "react-router-dom";
+import AdvancePaymentReviewDialog, {
+  PaymentReview,
+} from "./AdvancePaymentReviewDialog";
+import { METHOD_LABEL } from "./advancePaymentMethods";
 
 /**
  * Review queue for advance bKash/Nagad payments customers report themselves.
@@ -61,37 +57,14 @@ const METHOD_FILTERS: { label: string; value: string }[] = [
   { label: "Bank (NPSB)", value: "bank" },
 ];
 
-const METHOD_LABEL: Record<string, string> = {
-  bkash: "bKash",
-  nagad: "Nagad",
-  bank: "Bank (NPSB)",
-};
-
-/** Where to go looking for the transaction when reviewing a row. */
-const STATEMENT_LABEL: Record<string, string> = {
-  bkash: "bKash merchant",
-  nagad: "Nagad merchant",
-  bank: "Bank transfer",
-};
-
-const formatDateTime = (value: string) => {
-  const date = new Date(value);
-  return (
+const formatDateTime = (value: string) => (
     <>
-      {new Intl.DateTimeFormat("en-US", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }).format(date)}
+      {formatDay(value)}
       <span className="block text-xs text-gray-500">
-        {new Intl.DateTimeFormat("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-        }).format(date)}
+        {formatTimeOfDay(value)}
       </span>
     </>
-  );
-};
+);
 
 const AdvancePaymentsListOverview = () => {
   const searchParams = new URLSearchParams(useLocation().search);
@@ -113,6 +86,8 @@ const AdvancePaymentsListOverview = () => {
     transactionId,
     paymentMethod,
   });
+
+  const [review, setReview] = useState<PaymentReview>();
 
   const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: true,
@@ -154,101 +129,200 @@ const AdvancePaymentsListOverview = () => {
     );
   };
 
-  const handleConfirm = (payment: SingleAdvancePayment) => {
-    Swal.fire({
-      ...dialogOptions(),
-      title: "Confirm this payment?",
-      html: `<div style="text-align:left;font-size:13px">
-        <div><b>TrxID:</b> ${escapeHtml(payment.transactionId)}</div>
-        <div><b>Amount:</b> ৳${escapeHtml(payment.amount)}</div>
-        <div><b>From:</b> ${escapeHtml(payment.accountNumber)} (${escapeHtml(
-          METHOD_LABEL[payment.paymentMethod] ?? payment.paymentMethod,
-        )})</div>
-        <div><b>Order:</b> ${escapeHtml(payment.orderId)}</div>
-        <hr style="margin:8px 0" />
-        <div>Check this transaction in your ${
-          STATEMENT_LABEL[payment.paymentMethod] ?? "account"
-        } statement first. Confirming adds ৳${escapeHtml(
-          payment.amount,
-        )} to the order's paid amount.</div>
-      </div>`,
-      input: "text",
-      inputLabel: "Note (optional)",
-      confirmButtonText: "Confirm payment",
-    }).then((result) => {
-      if (!result.isConfirmed) return;
-      toast.promise(
-        reviewMutateAsync({
-          id: payment._id,
-          status: "confirmed",
-          reviewNote: result.value ?? "",
-        }),
-        {
-          loading: "Confirming payment",
-          success: "Payment confirmed",
-          error: "Could not confirm payment",
-        },
-        { id: "review-advance-payment" },
-      );
-    });
+  const submitReview = (
+    { payment, decision }: PaymentReview,
+    reviewNote: string,
+  ) => {
+    setReview(undefined);
+    toast.promise(
+      reviewMutateAsync({ id: payment._id, status: decision, reviewNote }),
+      decision === "confirmed"
+        ? {
+            loading: "Confirming payment",
+            success: "Payment confirmed",
+            error: "Could not confirm payment",
+          }
+        : {
+            loading: "Rejecting payment",
+            success: "Payment rejected",
+            error: "Could not reject payment",
+          },
+      { id: "review-advance-payment" },
+    );
   };
 
-  const handleReject = (payment: SingleAdvancePayment) => {
-    Swal.fire({
-      ...dialogOptions(true),
-      title: "Reject this payment?",
-      text:
-        payment.status === "confirmed"
-          ? `This payment is currently confirmed. Rejecting it removes ৳${payment.amount} from the order's paid amount.`
-          : "Tell the customer why, so support can explain it if they call.",
-      input: "text",
-      inputLabel: "Reason",
-      inputPlaceholder: "e.g. TrxID not found in statement",
-      confirmButtonText: "Reject payment",
-      inputValidator: (value) =>
-        value?.trim() ? undefined : "Please give a reason",
-    }).then((result) => {
-      if (!result.isConfirmed) return;
-      toast.promise(
-        reviewMutateAsync({
-          id: payment._id,
-          status: "rejected",
-          reviewNote: result.value ?? "",
-        }),
-        {
-          loading: "Rejecting payment",
-          success: "Payment rejected",
-          error: "Could not reject payment",
-        },
-        { id: "review-advance-payment" },
-      );
-    });
-  };
-
-  const handleDelete = (payment: SingleAdvancePayment) => {
-    Swal.fire({
-      ...dialogOptions(true),
+  const handleDelete = async (payment: SingleAdvancePayment) => {
+    const confirmed = await confirmDialog({
       title: "Delete this submission?",
-      text: "This can't be undone.",
-      confirmButtonText: "Delete",
-    }).then((result) => {
-      if (!result.isConfirmed) return;
-      toast.promise(
-        deleteMutateAsync(payment._id),
-        {
-          loading: "Deleting submission",
-          success: "Submission deleted",
-          error: "Could not delete submission",
-        },
-        { id: "delete-advance-payment" },
-      );
+      description: "This can't be undone.",
+      confirmLabel: "Delete submission",
+      danger: true,
     });
+    if (!confirmed) return;
+    toast.promise(
+      deleteMutateAsync(payment._id),
+      {
+        loading: "Deleting submission",
+        success: "Submission deleted",
+        error: "Could not delete submission",
+      },
+      { id: "delete-advance-payment" },
+    );
   };
 
   const counts = data?.counts;
 
+  const columns: Column<SingleAdvancePayment>[] = [
+    {
+      key: "transaction",
+      header: "Transaction",
+      sticky: "left",
+      cell: (payment) => (
+        <CellMain
+          className="max-w-44"
+          title={payment.transactionId}
+          meta={
+            <>
+              {/* The amount column is out of sight on a phone. */}
+              <span className="font-medium text-gray-900 sm:hidden">
+                {formatTaka(payment.amount, 2)}{" "}
+              </span>
+              {METHOD_LABEL[payment.paymentMethod] ?? payment.paymentMethod} from{" "}
+              {payment.accountNumber}
+            </>
+          }
+        />
+      ),
+    },
+    {
+      key: "amount",
+      header: "Amount",
+      align: "right",
+      cell: (payment) => (
+        <CellFigure strong value={formatTaka(payment.amount, 2)} />
+      ),
+    },
+    {
+      key: "order",
+      header: "Order",
+      className: "whitespace-nowrap tabular-nums",
+      cell: (payment) => (
+        <CellMain
+          to={
+            payment.order?._id
+              ? ROUTES.ORDERS.VIEW(payment.order._id)
+              : undefined
+          }
+          title={payment.orderId}
+        />
+      ),
+    },
+    {
+      key: "customer",
+      header: "Customer",
+      cell: (payment) => (
+        <CellMain
+          className="max-w-36"
+          title={payment.customerName}
+          meta={payment.customerPhone}
+        />
+      ),
+    },
+    {
+      key: "total",
+      header: "Order total",
+      align: "right",
+      cell: ({ order }) =>
+        order ? (
+          <CellFigure
+            value={formatTaka(order.totalAmount, 2)}
+            meta={
+              <>
+                Paid {formatTaka(order.paidAmount, 2)}, due{" "}
+                <span
+                  className={(order.dueAmount ?? 0) > 0 ? "text-red-700" : ""}
+                >
+                  {formatTaka(order.dueAmount, 2)}
+                </span>
+              </>
+            }
+          />
+        ) : (
+          <span className="text-xs text-gray-500">No order</span>
+        ),
+    },
+    {
+      key: "submitted",
+      header: "Submitted",
+      className: "whitespace-nowrap",
+      cell: (payment) => formatDateTime(payment.createdAt),
+    },
+    {
+      key: "status",
+      header: "Status",
+      className: "max-w-40",
+      cell: (payment) => (
+        <>
+          <StatusBadge status={payment.status} />
+          {payment.reviewedByName ? (
+            <p
+              className="mt-1 line-clamp-2 text-xs text-gray-500"
+              title={payment.reviewNote || undefined}
+            >
+              By {payment.reviewedByName}
+              {payment.reviewNote ? `: ${payment.reviewNote}` : ""}
+            </p>
+          ) : null}
+        </>
+      ),
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      sticky: "right",
+      cell: (payment) => (
+        <div className="flex items-center justify-end gap-1">
+          {payment.status !== "confirmed" ? (
+            <Button
+              size="sm"
+              onClick={() => setReview({ payment, decision: "confirmed" })}
+            >
+              Confirm
+            </Button>
+          ) : null}
+          <RowActionMenu
+            label={`More actions for ${payment.transactionId}`}
+            title={payment.transactionId}
+            groups={[
+              [
+                {
+                  key: "reject",
+                  label: "Reject payment",
+                  icon: <FiX />,
+                  hidden: payment.status === "rejected",
+                  onClick: () => setReview({ payment, decision: "rejected" }),
+                },
+              ],
+              [
+                {
+                  key: "delete",
+                  label: "Delete submission",
+                  icon: <FiTrash2 />,
+                  danger: true,
+                  hidden: payment.status === "confirmed",
+                  onClick: () => handleDelete(payment),
+                },
+              ],
+            ]}
+          />
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className={`${adminListPageClass} max-lg:h-auto`}>
+    <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="Advance payments"
         count={data?.totalCount}
@@ -272,7 +346,7 @@ const AdvancePaymentsListOverview = () => {
         onChange={(value) => handleFilter(value, "status")}
       />
 
-      <Toolbar>
+      <FilterBar>
         <SearchField
           placeholder="Transaction ID"
           value={transactionId}
@@ -281,6 +355,7 @@ const AdvancePaymentsListOverview = () => {
         />
         <SearchField
           placeholder="Mobile number"
+          inputMode="tel"
           value={phoneNumber}
           onSubmit={(value) => handleFilter(value, "phoneNumber")}
           className="w-full sm:w-44"
@@ -291,170 +366,49 @@ const AdvancePaymentsListOverview = () => {
           onSubmit={(value) => handleFilter(value, "orderId")}
           className="w-full sm:w-40"
         />
-        <SelectField
+        <FilterSelect
           allLabel="All methods"
           value={paymentMethod}
           options={METHOD_FILTERS}
           onChange={(value) => handleFilter(value, "paymentMethod")}
           className="w-full sm:w-40"
         />
-      </Toolbar>
+      </FilterBar>
 
-      <AdminTableWrap>
-        {isLoading ? (
-          <TableSkeleton />
-        ) : isError ? (
-          <ErrorState
-            message="Advance payments could not be loaded."
-            onRetry={() => refetch()}
-          />
-        ) : data?.results?.length ? (
-          <AdminTable minWidth="min-w-[1120px]">
-            <thead>
-              <tr>
-                <th className={`${adminThRight} w-12`}>No.</th>
-                <th className={adminTh}>Transaction</th>
-                <th className={adminThRight}>Amount (৳)</th>
-                <th className={adminTh}>Order</th>
-                <th className={adminTh}>Customer</th>
-                <th className={adminThRight}>Order total (৳)</th>
-                <th className={adminTh}>Submitted</th>
-                <th className={adminTh}>Status</th>
-                <th className={adminThRight}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.results.map(
-                (payment: SingleAdvancePayment, index: number) => (
-                  <tr className={adminRowClass(index)} key={payment._id}>
-                    <td className={`${adminTdRight} text-xs! text-gray-500!`}>
-                      {(Number(page) - 1) * PAGE_SIZE + index + 1}
-                    </td>
-                    <td className={adminTd}>
-                      <p className="font-medium break-all text-gray-900">
-                        {payment.transactionId}
-                      </p>
-                      <p className="text-xs text-gray-500 tabular-nums">
-                        {METHOD_LABEL[payment.paymentMethod] ??
-                          payment.paymentMethod}{" "}
-                        from {payment.accountNumber}
-                      </p>
-                    </td>
-                    <td
-                      className={`${adminTdRight} font-semibold text-gray-900!`}
-                    >
-                      {payment.amount?.toLocaleString()}
-                    </td>
-                    <td className={`${adminTd} whitespace-nowrap tabular-nums`}>
-                      {payment.order?._id ? (
-                        <Link
-                          to={ROUTES.ORDERS.VIEW(payment.order._id)}
-                          className="font-medium text-gray-900 underline decoration-gray-300 underline-offset-4 hover:text-brand-600"
-                        >
-                          {payment.orderId}
-                        </Link>
-                      ) : (
-                        payment.orderId
-                      )}
-                    </td>
-                    <td className={adminTd}>
-                      <p className="text-gray-900">{payment.customerName}</p>
-                      <p className="text-xs text-gray-500 tabular-nums">
-                        {payment.customerPhone}
-                      </p>
-                    </td>
-                    <td className={`${adminTdRight} whitespace-nowrap`}>
-                      {payment.order ? (
-                        <>
-                          <p className="text-gray-900">
-                            {payment.order.totalAmount}
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            Paid {payment.order.paidAmount ?? 0}, due{" "}
-                            <span
-                              className={
-                                (payment.order.dueAmount ?? 0) > 0
-                                  ? "text-red-700"
-                                  : ""
-                              }
-                            >
-                              {payment.order.dueAmount ?? 0}
-                            </span>
-                          </p>
-                        </>
-                      ) : (
-                        <span className="text-xs text-gray-500">No order</span>
-                      )}
-                    </td>
-                    <td className={`${adminTd} whitespace-nowrap`}>
-                      {formatDateTime(payment.createdAt)}
-                    </td>
-                    <td className={`${adminTd} max-w-52`}>
-                      <StatusViewer status={payment.status} />
-                      {payment.reviewedByName ? (
-                        <p
-                          className="mt-1 line-clamp-2 text-xs text-gray-500"
-                          title={payment.reviewNote || undefined}
-                        >
-                          By {payment.reviewedByName}
-                          {payment.reviewNote ? `: ${payment.reviewNote}` : ""}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td className={`${adminTd} text-right!`}>
-                      <div className="flex items-center justify-end gap-1">
-                        {payment.status !== "confirmed" ? (
-                          <Button
-                            size="sm"
-                            title="Confirm payment"
-                            onClick={() => handleConfirm(payment)}
-                          >
-                            Confirm
-                          </Button>
-                        ) : null}
-                        {payment.status !== "rejected" ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            title="Reject payment"
-                            onClick={() => handleReject(payment)}
-                          >
-                            Reject
-                          </Button>
-                        ) : null}
-                        {payment.status !== "confirmed" ? (
-                          <IconButton
-                            label="Delete submission"
-                            tone="danger"
-                            onClick={() => handleDelete(payment)}
-                          >
-                            <FiTrash2 className="size-3.5" />
-                          </IconButton>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ),
-              )}
-            </tbody>
-          </AdminTable>
-        ) : (
+      <DataTable
+        fill
+        label="Advance payments"
+        rows={data?.results ?? []}
+        rowKey={(payment) => payment._id}
+        columns={columns}
+        loading={isLoading}
+        error={isError ? "Advance payments could not be loaded." : undefined}
+        onRetry={() => refetch()}
+        minWidth={1120}
+        pagination={{
+          page: Number(page),
+          pageSize: PAGE_SIZE,
+          total: data?.totalCount ?? 0,
+          totalPages: data?.totalPage || 1,
+          onPageChange: (value) => handleFilter(value.toString(), "page"),
+        }}
+        empty={
           <EmptyState
             icon={<FiCreditCard />}
             title="No advance payments found"
             message="Payments that customers report for their orders appear here for review."
           />
-        )}
-      </AdminTableWrap>
-
-      <AdminListFooter
-        totalCount={data?.totalCount ?? 0}
-        page={Number(page)}
-        pageSize={PAGE_SIZE}
-        totalPages={data?.totalPage ? data.totalPage : 1}
-        onPageChange={(value: number) => handleFilter(value.toString(), "page")}
-        emptyLabel="No submissions"
+        }
       />
+
+      {review ? (
+        <AdvancePaymentReviewDialog
+          key={review.payment._id}
+          review={review}
+          onClose={() => setReview(undefined)}
+          onSubmit={(note) => submitReview(review, note)}
+        />
+      ) : null}
     </div>
   );
 };

@@ -1,21 +1,14 @@
-import { FiCalendar } from "react-icons/fi";
+import { SingleBrand } from "@/services/adminBannerBrandAndXategoryServices";
 import TaxonomyFormModal from "../ReusableComponents/TaxonomyFormModal";
+import { RecordDialogProps } from "../ReusableComponents/useRecordDialog";
 
-interface Props {
-  type: string;
-  handleUpdateBanners: () => void;
-  handleClose: () => void;
-  editBrandData?: any;
-}
-
-const AddOrEditOccasionModal = (props: Props) => (
+const AddOrEditOccasionModal = (props: RecordDialogProps<SingleBrand>) => (
   <TaxonomyFormModal
     {...props}
     config={{
       singular: "Occasion",
       apiPath: "occasions",
       folderName: "occasions",
-      icon: <FiCalendar className="size-3.5" />,
       namePlaceholder: "e.g. Wedding, Eid, Puja, Party",
       briefPlaceholder: "Describe this occasion in a sentence or two",
     }}

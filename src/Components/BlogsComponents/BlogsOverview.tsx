@@ -1,5 +1,5 @@
 import { ROUTES } from "@/Routes";
-import { AWS_IMAGE_URL, CLIENT_SIDE_URL } from "@/environment/environment";
+import { CLIENT_SIDE_URL } from "@/environment/environment";
 import {
   getAdminCategoryListApi,
   SingleCategory,
@@ -21,35 +21,28 @@ import {
   FiExternalLink,
   FiFileText,
   FiPlus,
-  FiSearch,
   FiStar,
   FiTrash2,
   FiUsers,
 } from "react-icons/fi";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import RowActionMenu from "../ReusableComponents/RowActionMenu/RowActionMenu";
 import {
-  adminTableClass,
-  adminTableWrapClass,
-  adminTd,
-  adminTdRight,
-  adminTh,
-  adminThRight,
-} from "../ReusableComponents/AdminTable/AdminTable";
-import { SelectField } from "../ReusableComponents/FilterControls/FilterControls";
-import CustomPagination from "../ReusableComponents/PaginationComponent/CustomPagination";
-import {
+  Avatar,
   Badge,
   Button,
+  DataTable,
   EmptyState,
-  ErrorState,
-  IconButton,
+  FilterBar,
+  FilterSelect,
   PageHeader,
-  StatStrip,
-  TableSkeleton,
   Tabs,
-  Toolbar,
+  Thumb,
   buttonClass,
   type Tone,
+  formatNumber,
+  formatDay,
+  formatTimeOfDay,
 } from "../ui";
 import { deleteModal } from "../utils/commonModal";
 
@@ -69,13 +62,6 @@ const STATUS_TONE: Record<string, Tone> = {
   draft: "neutral",
 };
 
-const iconLinkClass =
-  "inline-flex size-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900";
-
-const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const timeFmt = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit" });
-const imgSrc = (key?: string) =>
-  key ? (/^https?:\/\//.test(key) ? key : `${AWS_IMAGE_URL}/${key}`) : "";
 const siteUrl = CLIENT_SIDE_URL ?? "https://bongoboti.com";
 
 function StatusCell({ blog }: { blog: SingleBlog }) {
@@ -87,20 +73,57 @@ function StatusCell({ blog }: { blog: SingleBlog }) {
       </Badge>
       {state !== "draft" && blog.publishedAt ? (
         <p className="mt-1 text-xs whitespace-nowrap text-gray-500 tabular-nums">
-          {dateFmt.format(new Date(blog.publishedAt))}
-          {state === "scheduled" ? <>, {timeFmt.format(new Date(blog.publishedAt))}</> : null}
+          {formatDay(blog.publishedAt)}
+          {state === "scheduled" ? (
+            <>, {formatTimeOfDay(blog.publishedAt)}</>
+          ) : null}
         </p>
       ) : (
         <p className="mt-1 text-xs whitespace-nowrap text-gray-500 tabular-nums">
-          Edited {dateFmt.format(new Date(blog.updatedAt))}
+          Edited {formatDay(blog.updatedAt)}
         </p>
       )}
     </div>
   );
 }
 
+const PostCell = ({ blog }: { blog: SingleBlog }) => {
+  const categoryName = blogCategoryName(blog.category);
+  return (
+    <div className="flex max-w-xl min-w-72 items-center gap-3">
+      <Thumb src={blog.image} className="h-11 w-18" />
+      <div className="min-w-0">
+        <Link
+          to={ROUTES.BLOGS.EDIT(blog.id)}
+          title={blog.title}
+          className="line-clamp-2 rounded-sm font-medium text-gray-900 underline-offset-2 hover:text-brand-600 hover:underline"
+        >
+          {blog.isFeatured ? (
+            <FiStar
+              role="img"
+              aria-label="Featured"
+              className="-mt-0.5 mr-1 inline size-3.5 fill-amber-400 text-amber-500"
+            />
+          ) : null}
+          {blog.title}
+        </Link>
+        <p className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-gray-500">
+          <span
+            className={`shrink-0 ${categoryName ? "text-gray-700" : "text-red-700"}`}
+          >
+            {categoryName || "No category"}
+          </span>
+          <span className="truncate" title={`/${blog.slug}`}>
+            /{blog.slug}
+          </span>
+          {blog.noIndex ? <Badge>Noindex</Badge> : null}
+        </p>
+      </div>
+    </div>
+  );
+};
+
 const BlogsOverview = () => {
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Number(params.get("page")) || 1);
   const status = (params.get("status") as BlogListTab) || "all";
@@ -113,7 +136,9 @@ const BlogsOverview = () => {
 
   const update = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
-    Object.entries(patch).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+    Object.entries(patch).forEach(([key, value]) =>
+      value ? next.set(key, value) : next.delete(key),
+    );
     if (!("page" in patch)) next.delete("page");
     setParams(next);
   };
@@ -134,14 +159,20 @@ const BlogsOverview = () => {
     category,
     author,
   });
-  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
-    refetchOnWindowFocus: false,
-    keepPreviousData: true,
-  });
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(
+    getKey(),
+    api,
+    {
+      refetchOnWindowFocus: false,
+      keepPreviousData: true,
+    },
+  );
 
-  const { api: categoriesApi, getKey: categoriesKey } = getAdminCategoryListApi({
-    categoryType: "blog",
-  });
+  const { api: categoriesApi, getKey: categoriesKey } = getAdminCategoryListApi(
+    {
+      categoryType: "blog",
+    },
+  );
   const { data: categories } = useQuery(categoriesKey(), categoriesApi, {
     refetchOnWindowFocus: false,
   });
@@ -151,12 +182,18 @@ const BlogsOverview = () => {
   });
 
   const { api: deleteApi } = adminDeleteBlogApi();
-  const { mutateAsync: deleteBlog } = useMutation(deleteApi, { onSuccess: () => refetch() });
+  const { mutateAsync: deleteBlog } = useMutation(deleteApi, {
+    onSuccess: () => refetch(),
+  });
   const handleDelete = (blog: SingleBlog) =>
     deleteModal("Blogs", () =>
       toast.promise(
         deleteBlog(blog.id),
-        { loading: "Deleting post…", success: "Post deleted", error: "Could not delete the post" },
+        {
+          loading: "Deleting post…",
+          success: "Post deleted",
+          error: "Could not delete the post",
+        },
         { id: "delete-blog" },
       ),
     );
@@ -164,44 +201,38 @@ const BlogsOverview = () => {
   const counts = data?.counts;
   const posts = data?.results ?? [];
   const total = data?.totalCount ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const filtered = Boolean(search || category || author);
   const clearFilters = () => {
     setSearchDraft("");
     setParams(status === "all" ? {} : { status });
   };
-  const incompleteAuthors = authors.filter((a) => a.postCount > 0 && !a.profileComplete).length;
+  const incompleteAuthors = authors.filter(
+    (a) => a.postCount > 0 && !a.profileComplete,
+  ).length;
 
   return (
-    <div>
+    <div className="flex flex-col sm:h-full">
       <PageHeader
         title="Blog posts"
-        description="Write, schedule and track articles on bongoboti.com/blogs."
+        description={`Articles on bongoboti.com/blogs${
+          counts?.views === undefined
+            ? ""
+            : `, ${formatNumber(counts.views)} views in total`
+        }.`}
         actions={
           <>
-            <Link to={ROUTES.BLOGS.AUTHORS} className={buttonClass("secondary", "md")}>
+            <Link to={ROUTES.BLOGS.AUTHORS} className={buttonClass("outline")}>
               <FiUsers aria-hidden /> Authors
               {incompleteAuthors ? (
                 <Badge tone="warning">{incompleteAuthors} incomplete</Badge>
               ) : null}
             </Link>
-            <Link to={ROUTES.BLOGS.ADD_NEW} className={buttonClass("primary", "md")}>
+            <Link to={ROUTES.BLOGS.ADD_NEW} className={buttonClass("primary")}>
               <FiPlus aria-hidden /> New post
             </Link>
           </>
         }
       />
-
-      <div className="mb-4">
-        <StatStrip
-          items={[
-            { key: "Published", label: "Published", value: counts?.published ?? 0 },
-            { key: "Scheduled", label: "Scheduled", value: counts?.scheduled ?? 0 },
-            { key: "Drafts", label: "Drafts", value: counts?.draft ?? 0 },
-            { key: "Total views", label: "Total views", value: (counts?.views ?? 0).toLocaleString() },
-          ]}
-        />
-      </div>
 
       <Tabs
         label="Post status"
@@ -215,22 +246,17 @@ const BlogsOverview = () => {
         className="mb-3"
       />
 
-      <Toolbar>
-        <div className="relative w-full sm:w-64">
-          <FiSearch
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-gray-400"
-          />
-          <input
-            type="search"
-            aria-label="Search posts"
-            value={searchDraft}
-            onChange={(e) => setSearchDraft(e.target.value)}
-            placeholder="Search title, URL, tag, ID"
-            className="h-8 w-full rounded-md border border-gray-300 bg-white pr-2 pl-8 text-sm transition-colors outline-none placeholder:text-gray-400 hover:border-gray-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15"
-          />
-        </div>
-        <SelectField
+      <FilterBar
+        search={{
+          value: searchDraft,
+          onSubmit: setSearchDraft,
+          live: true,
+          placeholder: "Search title, URL, tag, ID",
+          className: "w-full sm:w-72",
+        }}
+        onClear={filtered ? clearFilters : undefined}
+      >
+        <FilterSelect
           value={category}
           allLabel="All categories"
           options={(categories?.results ?? []).map((c: SingleCategory) => ({
@@ -238,154 +264,113 @@ const BlogsOverview = () => {
             label: c.name,
           }))}
           onChange={(value) => update({ category: value })}
-          className="w-40"
         />
-        <SelectField
+        <FilterSelect
           value={author}
           allLabel="All authors"
           options={authors
             .filter((a) => a.postCount > 0)
             .map((a) => ({ value: a._id, label: a.name }))}
           onChange={(value) => update({ author: value })}
-          className="w-40"
         />
-        {filtered ? (
-          <Button variant="ghost" size="sm" onClick={clearFilters}>
-            Clear filters
-          </Button>
-        ) : null}
-      </Toolbar>
+      </FilterBar>
 
-      {isLoading ? (
-        <div className="overflow-hidden rounded-lg border border-line bg-surface">
-          <TableSkeleton rows={8} />
-        </div>
-      ) : isError ? (
-        <ErrorState message="Could not load the posts." onRetry={refetch} />
-      ) : posts.length ? (
-        <div className={`${adminTableWrapClass} transition-opacity ${isFetching ? "opacity-60" : ""}`}>
-          <table className={`${adminTableClass} min-w-[860px]`}>
-            <thead>
-              <tr>
-                <th className={adminTh}>Post</th>
-                <th className={adminTh}>Author</th>
-                <th className={adminTh}>Status</th>
-                <th className={adminThRight}>Read</th>
-                <th className={adminThRight}>Views</th>
-                <th className={adminThRight}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {posts.map((blog) => {
-                const categoryName = blogCategoryName(blog.category);
-                return (
-                  <tr key={blog._id} className="transition-colors hover:bg-gray-50">
-                    <td className={adminTd}>
-                      <div className="flex max-w-xl min-w-72 items-center gap-3">
-                        {blog.image ? (
-                          <img
-                            src={imgSrc(blog.image)}
-                            alt=""
-                            loading="lazy"
-                            className="h-11 w-18 shrink-0 rounded-md border border-line object-cover"
-                          />
-                        ) : (
-                          <span className="h-11 w-18 shrink-0 rounded-md bg-gray-100" />
-                        )}
-                        <div className="min-w-0">
-                          <Link
-                            to={ROUTES.BLOGS.EDIT(blog.id)}
-                            className="line-clamp-2 leading-snug font-medium text-gray-900 hover:text-brand-600"
-                          >
-                            {blog.isFeatured ? (
-                              <FiStar
-                                className="-mt-0.5 mr-1 inline size-3.5 fill-amber-400 text-amber-500"
-                                aria-label="Featured"
-                              />
-                            ) : null}
-                            {blog.title}
-                          </Link>
-                          <p className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-gray-500">
-                            {categoryName ? (
-                              <span className="shrink-0 text-gray-700">{categoryName}</span>
-                            ) : (
-                              <span className="shrink-0 text-red-600">No category</span>
-                            )}
-                            <span className="truncate" title={`/${blog.slug}`}>
-                              /{blog.slug}
-                            </span>
-                            {blog.noIndex ? <Badge>Noindex</Badge> : null}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className={adminTd}>
-                      {blog.authorDetails ? (
-                        <div className="flex items-center gap-2">
-                          {blog.authorDetails.profilePicture ? (
-                            <img
-                              src={imgSrc(blog.authorDetails.profilePicture)}
-                              alt=""
-                              className="size-6 rounded-full object-cover"
-                            />
-                          ) : (
-                            <span
-                              aria-hidden
-                              className="flex size-6 items-center justify-center rounded-full bg-brand-100 text-xs font-medium text-brand-700"
-                            >
-                              {blog.authorDetails.name?.[0]?.toUpperCase()}
-                            </span>
-                          )}
-                          <span className="max-w-32 truncate" title={blog.authorDetails.name}>
-                            {blog.authorDetails.name}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-gray-400">—</span>
-                      )}
-                    </td>
-                    <td className={adminTd}>
-                      <StatusCell blog={blog} />
-                    </td>
-                    <td className={adminTdRight}>
-                      {blog.readingTime ? `${blog.readingTime} min` : "—"}
-                    </td>
-                    <td className={adminTdRight}>{(blog.views ?? 0).toLocaleString()}</td>
-                    <td className={adminTdRight}>
-                      <div className="flex items-center justify-end">
-                        {blogPublicState(blog) === "published" ? (
-                          <a
-                            href={`${siteUrl}/blogs/${blog.slug}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            title="View on site"
-                            aria-label={`View ${blog.title} on site`}
-                            className={iconLinkClass}
-                          >
-                            <FiExternalLink aria-hidden className="size-3.5" />
-                          </a>
-                        ) : null}
-                        <Link
-                          to={ROUTES.BLOGS.EDIT(blog.id)}
-                          title="Edit"
-                          aria-label={`Edit ${blog.title}`}
-                          className={iconLinkClass}
-                        >
-                          <FiEdit2 aria-hidden className="size-3.5" />
-                        </Link>
-                        <IconButton label="Delete" tone="danger" onClick={() => handleDelete(blog)}>
-                          <FiTrash2 className="size-3.5" />
-                        </IconButton>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="rounded-lg border border-line bg-surface">
+      <DataTable
+        fill
+        label="Blog posts"
+        rows={posts}
+        rowKey={(blog) => blog._id}
+        minWidth={900}
+        loading={isLoading}
+        fetching={isFetching}
+        error={isError ? "Could not load the posts." : undefined}
+        onRetry={() => refetch()}
+        columns={[
+          {
+            key: "post",
+            header: "Post",
+            cell: (blog) => <PostCell blog={blog} />,
+          },
+          {
+            key: "author",
+            header: "Author",
+            cell: (blog) =>
+              blog.authorDetails ? (
+                <div className="flex items-center gap-2">
+                  <Avatar
+                    size="xs"
+                    name={blog.authorDetails.name}
+                    picture={blog.authorDetails.profilePicture}
+                  />
+                  <span
+                    className="max-w-32 truncate"
+                    title={blog.authorDetails.name}
+                  >
+                    {blog.authorDetails.name}
+                  </span>
+                </div>
+              ) : null,
+          },
+          {
+            key: "status",
+            header: "Status",
+            cell: (blog) => <StatusCell blog={blog} />,
+          },
+          {
+            key: "read",
+            header: "Read",
+            align: "right",
+            className: "whitespace-nowrap",
+            cell: (blog) =>
+              blog.readingTime ? `${blog.readingTime} min` : null,
+          },
+          {
+            key: "views",
+            header: "Views",
+            align: "right",
+            cell: (blog) => formatNumber(blog.views),
+          },
+          {
+            key: "actions",
+            header: "",
+            align: "right",
+            sticky: "right",
+            width: 48,
+            cell: (blog) => (
+              <RowActionMenu
+                label={`Actions for ${blog.title}`}
+                groups={[
+                  [
+                    {
+                      key: "edit",
+                      label: "Edit",
+                      icon: <FiEdit2 />,
+                      to: ROUTES.BLOGS.EDIT(blog.id),
+                    },
+                    {
+                      key: "view",
+                      label: "View on site",
+                      icon: <FiExternalLink />,
+                      to: `${siteUrl}/blogs/${blog.slug}`,
+                      newTab: true,
+                      hidden: blogPublicState(blog) !== "published",
+                    },
+                  ],
+                  [
+                    {
+                      key: "delete",
+                      label: "Delete",
+                      icon: <FiTrash2 />,
+                      danger: true,
+                      onClick: () => handleDelete(blog),
+                    },
+                  ],
+                ]}
+              />
+            ),
+          },
+        ]}
+        empty={
           <EmptyState
             icon={<FiFileText />}
             title={
@@ -397,36 +382,18 @@ const BlogsOverview = () => {
             }
             action={
               filtered ? (
-                <Button onClick={clearFilters}>Clear filters</Button>
-              ) : (
-                <Link to={ROUTES.BLOGS.ADD_NEW} className={buttonClass("secondary", "md")}>
-                  Write a new post
-                </Link>
-              )
+                <Button onClick={clearFilters}>Clear all</Button>
+              ) : undefined
             }
           />
-        </div>
-      )}
-
-      {total > 0 ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-gray-500 tabular-nums">
-            Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
-          </p>
-          {totalPages > 1 ? (
-            <CustomPagination
-              className="justify-end"
-              currentPage={page}
-              totalPages={totalPages}
-              handlePageChange={(value: number) => {
-                const next = new URLSearchParams(params);
-                next.set("page", String(value));
-                navigate(`${ROUTES.BLOGS.HOME}?${next.toString()}`);
-              }}
-            />
-          ) : null}
-        </div>
-      ) : null}
+        }
+        pagination={{
+          page,
+          pageSize: PAGE_SIZE,
+          total,
+          onPageChange: (value) => update({ page: String(value) }),
+        }}
+      />
     </div>
   );
 };

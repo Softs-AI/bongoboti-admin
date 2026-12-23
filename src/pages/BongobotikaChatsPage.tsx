@@ -1,11 +1,7 @@
 import BongobotikaChatsOverview from "@/Components/BongobotikaChatComponents/BongobotikaChatsOverview";
 
 const BongobotikaChatsPage = () => {
-  return (
-    <div>
-      <BongobotikaChatsOverview />
-    </div>
-  );
+  return <BongobotikaChatsOverview />;
 };
 
 export default BongobotikaChatsPage;

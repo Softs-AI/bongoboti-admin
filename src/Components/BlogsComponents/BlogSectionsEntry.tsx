@@ -1,17 +1,12 @@
 import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
 import axios from "axios";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import toast from "react-hot-toast";
-import {
-  FiChevronDown,
-  FiChevronUp,
-  FiEdit2,
-  FiTrash2,
-} from "react-icons/fi";
+import { FiChevronDown, FiChevronUp, FiEdit2, FiTrash2 } from "react-icons/fi";
 import AdminImageSelector from "../ReusableComponents/AdminImageSelector";
-import { Badge, Button, IconButton } from "../ui";
-import { inputClass } from "./blogEditorStyles";
 import CustomTextEditorTwo from "../ReusableComponents/CustomTextEditorTwo";
+import RowActionMenu from "../ReusableComponents/RowActionMenu/RowActionMenu";
+import { Badge, Button, TextField } from "../ui";
 
 export interface BlogSection {
   content: string;
@@ -20,45 +15,161 @@ export interface BlogSection {
   imageCaption?: string;
 }
 
-/** Alt text + caption inputs shown under a section image. */
-const ImageMetaFields = ({
-  alt,
-  caption,
-  setAlt,
-  setCaption,
+type SectionDraft = Required<BlogSection>;
+
+const EMPTY_DRAFT: SectionDraft = {
+  content: "",
+  image: "",
+  imageAlt: "",
+  imageCaption: "",
+};
+
+const toSection = (draft: SectionDraft): BlogSection => ({
+  content: draft.content,
+  image: draft.image || "",
+  imageAlt: draft.image ? draft.imageAlt.trim() : "",
+  imageCaption: draft.image ? draft.imageCaption.trim() : "",
+});
+
+const uploadSectionImage = async (
+  file: File | null,
+  setKey: (key: string) => void,
+) => {
+  if (!file) {
+    setKey("");
+    return;
+  }
+  try {
+    const res = await axios.post(`${BASE_URL_ADMIN}/aws/upload-others`, {
+      folderName: "blogImages",
+      filename: file.name,
+      extension: "png",
+      contentType: file.type,
+    });
+
+    setKey(res.data?.key);
+    await fetch(res.data.signed_url, {
+      method: "PUT",
+      headers: { "Content-Type": file.type },
+      body: file,
+    });
+    toast.success("Image uploaded successfully");
+  } catch {
+    toast.error("Error on file upload");
+  }
+};
+
+/** Text, optional image and the buttons that finish one section. */
+const SectionForm = ({
+  draft,
+  onChange,
+  previousImage = "",
+  actions,
 }: {
-  alt: string;
-  caption: string;
-  setAlt: (v: string) => void;
-  setCaption: (v: string) => void;
-}) => (
-  <div className="mt-3 space-y-3">
-    <label className="block">
-      <span className="mb-1.5 block text-xs font-medium text-gray-700">
-        Image alt text <span className="font-normal text-gray-500">(SEO + screen readers)</span>
-      </span>
-      <input
-        value={alt}
-        maxLength={300}
-        onChange={(e) => setAlt(e.target.value)}
-        placeholder="e.g. A Dhakai Jamdani saree draped on a chair"
-        className={inputClass}
+  draft: SectionDraft;
+  onChange: (update: (draft: SectionDraft) => SectionDraft) => void;
+  previousImage?: string;
+  actions: ReactNode;
+}) => {
+  const patch = (changes: Partial<SectionDraft>) =>
+    onChange((previous) => ({ ...previous, ...changes }));
+
+  return (
+    <div className="space-y-5">
+      <CustomTextEditorTwo
+        placeholder="Write section content (headings, lists, links…)"
+        value={draft.content}
+        handleChange={(content) => patch({ content })}
+        label="Section content"
       />
-    </label>
-    <label className="block">
-      <span className="mb-1.5 block text-xs font-medium text-gray-700">
-        Caption <span className="font-normal text-gray-500">(optional, shown under image)</span>
-      </span>
-      <input
-        value={caption}
-        maxLength={300}
-        onChange={(e) => setCaption(e.target.value)}
-        placeholder="Short caption"
-        className={inputClass}
-      />
-    </label>
-  </div>
-);
+      <div className="flex flex-col gap-x-5 gap-y-4 sm:flex-row">
+        <div className="w-40 shrink-0">
+          <AdminImageSelector
+            label="Image (optional)"
+            newImage={draft.image}
+            previousImage={previousImage}
+            setNewImage={(file) =>
+              uploadSectionImage(file, (image) => patch({ image }))
+            }
+          />
+        </div>
+        {draft.image ? (
+          <div className="min-w-0 flex-1 space-y-5">
+            <TextField
+              label="Image alt text"
+              helper="For search engines and screen readers."
+              value={draft.imageAlt}
+              maxLength={300}
+              onChange={(e) => patch({ imageAlt: e.target.value })}
+              placeholder="e.g. A Dhakai Jamdani saree draped on a chair"
+            />
+            <TextField
+              label="Caption"
+              helper="Optional, shown under the image."
+              value={draft.imageCaption}
+              maxLength={300}
+              onChange={(e) => patch({ imageCaption: e.target.value })}
+              placeholder="Short caption"
+            />
+          </div>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{actions}</div>
+    </div>
+  );
+};
+
+const SectionPreview = ({ section }: { section: BlogSection }) => {
+  const [expanded, setExpanded] = useState(false);
+  const isLong = section.content.replace(/<[^>]+>/g, " ").length > 320;
+  return (
+    <div className="min-w-0 flex-1">
+      {section.content ? (
+        <>
+          <div
+            className={`text-sm leading-relaxed break-words text-gray-900 [&_a]:text-brand-600 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 ${
+              isLong && !expanded ? "max-h-32 overflow-hidden" : ""
+            }`}
+            dangerouslySetInnerHTML={{ __html: section.content }}
+          />
+          {isLong ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mt-1 -ml-2.5"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((previous) => !previous)}
+            >
+              {expanded ? "Show less" : "Show all"}
+            </Button>
+          ) : null}
+        </>
+      ) : (
+        <p className="text-sm text-gray-500">No content</p>
+      )}
+      {section.image ? (
+        <div className="mt-3 flex items-center gap-3">
+          <img
+            src={`${AWS_IMAGE_URL}/${section.image}`}
+            alt={section.imageAlt ?? ""}
+            loading="lazy"
+            className="size-16 shrink-0 rounded-md border border-line object-cover"
+          />
+          <div className="min-w-0 text-xs text-gray-500">
+            {section.imageAlt ? (
+              <p className="break-words">Alt: {section.imageAlt}</p>
+            ) : (
+              <p className="font-medium text-amber-800">Missing alt text</p>
+            )}
+            {section.imageCaption ? (
+              <p className="break-words">Caption: {section.imageCaption}</p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+};
 
 interface BlogSectionProps {
   blogSections?: BlogSection[];
@@ -69,345 +180,171 @@ export const BlogSectionEntry = ({
   blogSections,
   setBlogSections,
 }: BlogSectionProps) => {
-  /** Inline edit (existing row) */
-  const [image, setImage] = useState<string>("");
-  const [content, setContent] = useState<string>("");
-  const [imageAlt, setImageAlt] = useState<string>("");
-  const [imageCaption, setImageCaption] = useState<string>("");
-  /** Add-new-section form at bottom (separate so opening edit does not clear draft) */
-  const [newImage, setNewImage] = useState<string>("");
-  const [newContent, setNewContent] = useState<string>("");
-  const [newImageAlt, setNewImageAlt] = useState<string>("");
-  const [newImageCaption, setNewImageCaption] = useState<string>("");
-  const [editInfo, setEditInfo] = useState({
-    isEditing: false,
-    index: -1,
-  });
+  /** Kept apart from the edit form, so opening an edit doesn't clear it. */
+  const [newDraft, setNewDraft] = useState(EMPTY_DRAFT);
+  const [editDraft, setEditDraft] = useState(EMPTY_DRAFT);
+  const [editIndex, setEditIndex] = useState(-1);
 
   const sections = blogSections ?? [];
+  const isEditing = editIndex >= 0;
 
-  const handleSetOption = (value: BlogSection) => {
-    if (sections.length) {
-      setBlogSections([...sections, value]);
-    } else {
-      setBlogSections([value]);
-    }
+  const closeEdit = () => {
+    setEditIndex(-1);
+    setEditDraft(EMPTY_DRAFT);
   };
 
-  const handleUpdateOption = (value: BlogSection) => {
-    if (!sections.length || editInfo.index < 0) return;
-    const copied = [...sections];
-    copied[editInfo.index] = value;
-    setBlogSections(copied);
-    setEditInfo({ isEditing: false, index: -1 });
-    setContent("");
-    setImage("");
-    setImageAlt("");
-    setImageCaption("");
+  const startEdit = (section: BlogSection, index: number) => {
+    setEditIndex(index);
+    setEditDraft({
+      content: section.content ?? "",
+      image: section.image ?? "",
+      imageAlt: section.imageAlt ?? "",
+      imageCaption: section.imageCaption ?? "",
+    });
+  };
+
+  const submitEdit = () => {
+    if (!editDraft.content.length) return;
+    setBlogSections(
+      sections.map((section, index) =>
+        index === editIndex ? toSection(editDraft) : section,
+      ),
+    );
+    closeEdit();
+  };
+
+  const submitNew = () => {
+    if (!newDraft.content.length) return;
+    setBlogSections([...sections, toSection(newDraft)]);
+    setNewDraft(EMPTY_DRAFT);
   };
 
   const handleRemove = (index: number) => {
     const next = sections.filter((_, i) => i !== index);
     setBlogSections(next.length ? next : null);
-
-    if (editInfo.isEditing) {
-      if (index === editInfo.index) {
-        setEditInfo({ isEditing: false, index: -1 });
-        setContent("");
-        setImage("");
-      } else if (index < editInfo.index) {
-        setEditInfo({
-          isEditing: true,
-          index: editInfo.index - 1,
-        });
-      }
-    }
+    if (index === editIndex) closeEdit();
+    else if (index < editIndex) setEditIndex(editIndex - 1);
   };
 
   const moveSection = (index: number, direction: -1 | 1) => {
-    if (editInfo.isEditing) return;
-    const j = index + direction;
-    if (j < 0 || j >= sections.length) return;
+    const target = index + direction;
+    if (isEditing || target < 0 || target >= sections.length) return;
     const next = [...sections];
-    [next[index], next[j]] = [next[j], next[index]];
+    [next[index], next[target]] = [next[target], next[index]];
     setBlogSections(next);
-    // Keep edit index following the same block if user moved rows (optional); skip for simplicity
   };
-
-  const startEdit = (sin: BlogSection, index: number) => {
-    setEditInfo({ isEditing: true, index });
-    setImage(sin.image ?? "");
-    setContent(sin.content ?? "");
-    setImageAlt(sin.imageAlt ?? "");
-    setImageCaption(sin.imageCaption ?? "");
-  };
-
-  const cancelEdit = () => {
-    setEditInfo({ isEditing: false, index: -1 });
-    setContent("");
-    setImage("");
-  };
-
-  const uploadSectionImage = async (
-    file: File | null,
-    setKey: (k: string) => void
-  ) => {
-    if (!file) {
-      setKey("");
-      return;
-    }
-    try {
-      const data = {
-        folderName: "blogImages",
-        filename: file.name,
-        extension: "png",
-        contentType: file.type,
-      };
-      const res = await axios.post(`${BASE_URL_ADMIN}/aws/upload-others`, data);
-
-      setKey(res.data?.key);
-      await fetch(res.data.signed_url, {
-        method: "PUT",
-        headers: {
-          "Content-Type": file.type,
-        },
-        body: file,
-      });
-      toast.success("Image uploaded successfully");
-    } catch {
-      toast.error("Error on file upload");
-    }
-  };
-
-  const stripHtml = (html: string) =>
-    html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-
-  const submitNewSection = () => {
-    if (!newContent?.length) return;
-    handleSetOption({
-      content: newContent,
-      image: newImage || "",
-      imageAlt: newImage ? newImageAlt.trim() : "",
-      imageCaption: newImage ? newImageCaption.trim() : "",
-    });
-    setNewImage("");
-    setNewContent("");
-    setNewImageAlt("");
-    setNewImageCaption("");
-  };
-
-  const submitInlineEdit = () => {
-    if (!content?.length) return;
-    handleUpdateOption({
-      content,
-      image: image || "",
-      imageAlt: image ? imageAlt.trim() : "",
-      imageCaption: image ? imageCaption.trim() : "",
-    });
-  };
-
-  const isRowEditing = (index: number) =>
-    editInfo.isEditing && editInfo.index === index;
-
-  const anotherRowIsEditing = editInfo.isEditing;
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-gray-600">
-        Sections appear in this order. Edit one in place, or add a new one at the
-        bottom.
-      </p>
-
-      {sections.length > 0 ? (
-        <ol className="m-0 list-none divide-y divide-line border-y border-line">
-          {sections.map((sin, index) => (
+    <div className="space-y-5">
+      {sections.length ? (
+        <ol className="m-0 list-none divide-y divide-line border-b border-line">
+          {sections.map((section, index) => (
             <li
-              key={`blog-section-${index}-${sin.image || "no-img"}`}
-              className="m-0 py-4"
+              key={`${index}-${section.image || "no-image"}`}
+              className="m-0 py-4 first:pt-0"
             >
-              {isRowEditing(index) ? (
+              {index === editIndex ? (
                 <div className="space-y-4">
                   <Badge dot tone="warning">
                     Editing section {index + 1}
                   </Badge>
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                    <div className="lg:col-span-8">
-                      <CustomTextEditorTwo
-                        placeholder="Write section content (headings, lists, links…)"
-                        value={content || ""}
-                        handleChange={(value) => setContent(value)}
-                        label="Section content"
-                      />
-                      {content ? (
-                        <p className="mt-1 text-xs text-gray-500">
-                          Preview text: {stripHtml(content).slice(0, 120)}
-                          {stripHtml(content).length > 120 ? "…" : ""}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="lg:col-span-4">
-                      <AdminImageSelector
-                        label="Section image (optional)"
-                        newImage={image}
-                        previousImage={sin.image ?? ""}
-                        setNewImage={(e) => uploadSectionImage(e, setImage)}
-                      />
-                      {image ? (
-                        <ImageMetaFields
-                          alt={imageAlt}
-                          caption={imageCaption}
-                          setAlt={setImageAlt}
-                          setCaption={setImageCaption}
-                        />
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="primary"
-                      onClick={submitInlineEdit}
-                      disabled={!content?.length}
-                    >
-                      Save section
-                    </Button>
-                    <Button onClick={cancelEdit}>Cancel</Button>
-                  </div>
+                  <SectionForm
+                    draft={editDraft}
+                    onChange={setEditDraft}
+                    previousImage={section.image ?? ""}
+                    actions={
+                      <>
+                        <Button
+                          onClick={submitEdit}
+                          disabled={!editDraft.content.length}
+                        >
+                          Save section
+                        </Button>
+                        <Button variant="ghost" onClick={closeEdit}>
+                          Cancel
+                        </Button>
+                      </>
+                    }
+                  />
                 </div>
               ) : (
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex min-w-0 flex-1 gap-3">
-                    <span className="w-5 shrink-0 text-right text-sm leading-relaxed text-gray-500 tabular-nums">
-                      {index + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className="max-h-32 max-w-none overflow-y-auto text-sm leading-relaxed text-gray-800 [&_a]:text-brand-600 [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-5"
-                        dangerouslySetInnerHTML={{
-                          __html: sin?.content
-                            ? sin.content
-                            : "<p class='text-gray-500'>No content</p>",
-                        }}
-                      />
-                      {sin.image ? (
-                        <div className="mt-3">
-                          <img
-                            src={`${AWS_IMAGE_URL}/${sin.image}`}
-                            alt={sin.imageAlt ?? ""}
-                            className="size-20 rounded-md border border-line object-cover"
-                          />
-                          {sin.imageAlt ? (
-                            <p className="mt-1 text-xs text-gray-500">Alt: {sin.imageAlt}</p>
-                          ) : (
-                            <p className="mt-1 text-xs font-medium text-amber-700">
-                              Missing alt text
-                            </p>
-                          )}
-                          {sin.imageCaption ? (
-                            <p className="text-xs italic text-gray-500">{sin.imageCaption}</p>
-                          ) : null}
-                        </div>
-                      ) : (
-                        <p className="mt-2 text-xs text-gray-500">
-                          No section image
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    <IconButton
-                      label="Move up"
-                      disabled={index === 0 || anotherRowIsEditing}
-                      onClick={() => moveSection(index, -1)}
-                    >
-                      <FiChevronUp className="size-4" />
-                    </IconButton>
-                    <IconButton
-                      label="Move down"
-                      disabled={
-                        index === sections.length - 1 || anotherRowIsEditing
-                      }
-                      onClick={() => moveSection(index, 1)}
-                    >
-                      <FiChevronDown className="size-4" />
-                    </IconButton>
-                    <IconButton
-                      label={`Edit section ${index + 1}`}
-                      disabled={anotherRowIsEditing}
-                      onClick={() => startEdit(sin, index)}
-                    >
-                      <FiEdit2 className="size-3.5" />
-                    </IconButton>
-                    <IconButton
-                      label={`Remove section ${index + 1}`}
-                      tone="danger"
-                      onClick={() => handleRemove(index)}
-                    >
-                      <FiTrash2 className="size-3.5" />
-                    </IconButton>
-                  </div>
+                <div className="flex items-start gap-3">
+                  <span className="w-5 shrink-0 text-right text-xs leading-6 text-gray-500 tabular-nums">
+                    {index + 1}
+                  </span>
+                  <SectionPreview section={section} />
+                  <RowActionMenu
+                    label={`Actions for section ${index + 1}`}
+                    groups={[
+                      [
+                        {
+                          key: "edit",
+                          label: "Edit",
+                          icon: <FiEdit2 />,
+                          disabled: isEditing,
+                          onClick: () => startEdit(section, index),
+                        },
+                        {
+                          key: "up",
+                          label: "Move up",
+                          icon: <FiChevronUp />,
+                          disabled: index === 0 || isEditing,
+                          onClick: () => moveSection(index, -1),
+                        },
+                        {
+                          key: "down",
+                          label: "Move down",
+                          icon: <FiChevronDown />,
+                          disabled: index === sections.length - 1 || isEditing,
+                          onClick: () => moveSection(index, 1),
+                        },
+                      ],
+                      [
+                        {
+                          key: "remove",
+                          label: "Remove",
+                          icon: <FiTrash2 />,
+                          danger: true,
+                          onClick: () => handleRemove(index),
+                        },
+                      ],
+                    ]}
+                  />
                 </div>
               )}
             </li>
           ))}
         </ol>
-      ) : (
-        <p className="border-y border-line py-6 text-center text-sm text-gray-500">
-          No sections yet. Write the first one below.
-        </p>
-      )}
+      ) : null}
 
-      {!editInfo.isEditing ? (
-        <div>
-          <h3 className="mb-3 text-sm font-semibold text-gray-900">
-            {sections.length ? "Add another section" : "Add first section"}
-          </h3>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-8">
-              <CustomTextEditorTwo
-                placeholder="Write section content (headings, lists, links…)"
-                value={newContent || ""}
-                handleChange={(value) => setNewContent(value)}
-                label="Section content"
-              />
-              {newContent ? (
-                <p className="mt-1 text-xs text-gray-500">
-                  Preview text: {stripHtml(newContent).slice(0, 120)}
-                  {stripHtml(newContent).length > 120 ? "…" : ""}
-                </p>
-              ) : null}
-            </div>
-            <div className="lg:col-span-4">
-              <AdminImageSelector
-                label="Section image (optional)"
-                newImage={newImage}
-                previousImage=""
-                setNewImage={(e) => uploadSectionImage(e, setNewImage)}
-              />
-              {newImage ? (
-                <ImageMetaFields
-                  alt={newImageAlt}
-                  caption={newImageCaption}
-                  setAlt={setNewImageAlt}
-                  setCaption={setNewImageCaption}
-                />
-              ) : null}
-            </div>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button onClick={submitNewSection} disabled={!newContent?.length}>
-              Add section to post
-            </Button>
-            {!newContent?.length ? (
-              <span className="text-xs text-gray-500">
-                Write some content first.
-              </span>
-            ) : null}
-          </div>
-        </div>
-      ) : (
-        <p className="text-sm text-gray-500">
+      {isEditing ? (
+        <p className="text-ui text-gray-500">
           Finish or cancel editing the section above before adding a new one.
         </p>
+      ) : (
+        <div>
+          <h3 className="mb-3 text-ui font-medium text-gray-900">
+            {sections.length
+              ? "Add another section"
+              : "Write the first section"}
+          </h3>
+          <SectionForm
+            draft={newDraft}
+            onChange={setNewDraft}
+            actions={
+              <>
+                <Button onClick={submitNew} disabled={!newDraft.content.length}>
+                  Add section to post
+                </Button>
+                {!newDraft.content.length ? (
+                  <span className="text-xs text-gray-500">
+                    Write some content first.
+                  </span>
+                ) : null}
+              </>
+            }
+          />
+        </div>
       )}
     </div>
   );

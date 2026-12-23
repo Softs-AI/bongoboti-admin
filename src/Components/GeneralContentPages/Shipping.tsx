@@ -31,16 +31,15 @@ const Shipping = () => {
     }
   };
   return (
-    <div>
-      <CommonContentUpdateComponent
-        label="Shipping & Delivery"
-        handleUpdate={handleUpdate}
-        previousValue={data?.result?.content ?? ""}
-        isLoading={isLoading || isUploading}
-        isError={isError}
-        onRetry={refetch}
-      />
-    </div>
+    <CommonContentUpdateComponent
+      label="Shipping and delivery"
+      handleUpdate={handleUpdate}
+      previousValue={data?.result?.content ?? ""}
+      isLoading={isLoading}
+      isSaving={isUploading}
+      isError={isError}
+      onRetry={refetch}
+    />
   );
 };
 

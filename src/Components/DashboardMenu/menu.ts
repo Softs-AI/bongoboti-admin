@@ -9,6 +9,7 @@ import {
   FiClock,
   FiCreditCard,
   FiEdit3,
+  FiFileText,
   FiGrid,
   FiHome,
   FiImage,
@@ -256,12 +257,12 @@ export const getMenuItems = (
         },
         {
           key: "special-offer",
-          label: "Upper offers",
+          label: "Special offers",
           href: ROUTES.OFFERS.SPECIAL_OFFER,
         },
         {
           key: "home-content",
-          label: "Home content",
+          label: "Homepage content",
           href: ROUTES.HOMEPAGE,
         },
         {
@@ -305,7 +306,7 @@ export const getMenuItems = (
     },
     {
       key: "unsuccessItems",
-      label: "Unsuccess items",
+      label: "Abandoned items",
       icon: FiAlertTriangle,
       roles: ["super-admin", "admin", "biller"],
       children: [
@@ -428,7 +429,7 @@ export const getMenuItems = (
     // },
     {
       key: "elit-buzz",
-      label: "Elit Buzz",
+      label: "SMS panel",
       icon: FiMessageSquare,
       href: ROUTES.ELIT_BUZZ("1"),
       roles: ["super-admin", "admin", "biller"],
@@ -518,4 +519,32 @@ export const findActiveHref = (pathname: string, type: string) => {
     })
     .sort((a, b) => b.split("?")[0].length - a.split("?")[0].length);
   return candidates[0];
+};
+
+/** Pages whose path is not under their menu entry's path. */
+const ICONS_BY_PATH: [string, IconType][] = [
+  // Without a period in the URL no report entry matches.
+  ["/reports", FiBarChart2],
+  ["/payments", FiCreditCard],
+  ["/special-offers", FiHome],
+  ["/add-new-landing-page", FiLayout],
+  ["/edit-landing-page", FiLayout],
+  ["/bongobotika-chats", FiMessageSquare],
+];
+
+/** Icon of the menu entry the page belongs to, for its heading. */
+export const findPageIcon = (pathname: string, type: string): IconType => {
+  const href = findActiveHref(pathname, type);
+  const entry = href
+    ? getMenuItems().find(
+        (item) =>
+          item.href === href ||
+          item.children?.some((child) => child.href === href),
+      )
+    : undefined;
+  return (
+    entry?.icon ??
+    ICONS_BY_PATH.find(([path]) => pathname.startsWith(path))?.[1] ??
+    FiFileText
+  );
 };

@@ -1,4 +1,4 @@
-import AdminFormModal from "@/Components/ReusableComponents/AdminFormModal";
+import { buttonClass, Dialog } from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import { getAdminSingleUserOrderDetailsApi } from "@/services/adminUsersServices";
 import { UnsuccessUserDetails } from "@/services/unsuccessItemsServices";
@@ -13,27 +13,31 @@ interface Props {
 
 const CustomerOrderHistoryModal = ({ user, handleClose }: Props) => {
   const { api, getKey } = getAdminSingleUserOrderDetailsApi(user._id);
-  const { data, isLoading } = useQuery(getKey(), api, {
+  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
   });
 
   return (
-    <AdminFormModal
-      title={`Orders from ${user.name || "unnamed customer"}`}
-      subtitle={[user.mobileNumber, user.email].filter(Boolean).join(", ")}
+    <Dialog
+      open
+      flush
+      size="xl"
       onClose={handleClose}
-      maxWidth="max-w-[1200px]"
+      title={`Orders from ${user.name || "unnamed customer"}`}
+      description={[user.mobileNumber, user.email].filter(Boolean).join(", ")}
       footer={
-        <Link
-          to={ROUTES.USERS.VIEW(user._id)}
-          className="mr-auto text-sm font-medium text-brand-600 hover:underline"
-        >
+        <Link to={ROUTES.USERS.VIEW(user._id)} className={buttonClass()}>
           Open customer profile
         </Link>
       }
     >
-      <UserOrderList orders={data?.result?.orders} isLoading={isLoading} />
-    </AdminFormModal>
+      <UserOrderList
+        orders={data?.result?.orders}
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={() => refetch()}
+      />
+    </Dialog>
   );
 };
 

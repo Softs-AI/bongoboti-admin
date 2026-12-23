@@ -1,5 +1,10 @@
-import { getFieldClass } from "@/Components/ReusableComponents/formFieldStyles";
-import { Segmented } from "@/Components/ui";
+import {
+  Checkbox,
+  DateTimeField,
+  Field,
+  Segmented,
+  TextField,
+} from "@/Components/ui";
 import { OfferSchedule, OfferScheduleMode } from "@/services/offerSettingsApis";
 import {
   WEEK_DAYS,
@@ -13,8 +18,6 @@ const MODES: { value: OfferScheduleMode; label: string }[] = [
   { value: "dateRange", label: "Date range" },
   { value: "weekly", label: "Weekly" },
 ];
-
-const inputClass = getFieldClass(false, "mt-1.5 px-3");
 
 interface Props {
   schedule: OfferSchedule;
@@ -34,9 +37,14 @@ const OfferScheduleEditor = ({ schedule, onChange }: Props) => {
     });
 
   return (
-    <div className="space-y-3 border-t border-line pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-medium text-gray-700">Schedule</span>
+    <div className="space-y-4 border-t border-line pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h3 className="text-xs font-medium text-gray-700">Schedule</h3>
+          <p className="mt-0.5 text-xs text-gray-500">
+            {describeSchedule(schedule)}. Bangladesh time.
+          </p>
+        </div>
         <Segmented
           label="When this offer runs"
           value={schedule.mode}
@@ -45,74 +53,53 @@ const OfferScheduleEditor = ({ schedule, onChange }: Props) => {
         />
       </div>
 
-      {schedule.mode === "dateRange" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="text-xs font-medium text-gray-700">
-            Starts
-            <input
-              type="datetime-local"
-              className={inputClass}
-              value={toDhakaInput(schedule.startAt)}
-              onChange={(e) => update({ startAt: fromDhakaInput(e.target.value) })}
-            />
-          </label>
-          <label className="text-xs font-medium text-gray-700">
-            Ends
-            <input
-              type="datetime-local"
-              className={inputClass}
-              value={toDhakaInput(schedule.endAt)}
-              onChange={(e) => update({ endAt: fromDhakaInput(e.target.value) })}
-            />
-          </label>
+      {schedule.mode === "dateRange" ? (
+        <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+          <DateTimeField
+            clearable
+            label="Starts"
+            value={toDhakaInput(schedule.startAt)}
+            onChange={(value) => update({ startAt: fromDhakaInput(value) })}
+          />
+          <DateTimeField
+            clearable
+            label="Ends"
+            value={toDhakaInput(schedule.endAt)}
+            onChange={(value) => update({ endAt: fromDhakaInput(value) })}
+          />
         </div>
-      )}
+      ) : null}
 
-      {schedule.mode === "weekly" && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-1">
-            {WEEK_DAYS.map((label, day) => (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={schedule.weekDays.includes(day)}
-                onClick={() => toggleDay(day)}
-                className={`h-8 min-w-11 rounded-md border px-2 text-xs font-medium transition-colors ${
-                  schedule.weekDays.includes(day)
-                    ? "border-brand-600 bg-brand-50 text-brand-700"
-                    : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+      {schedule.mode === "weekly" ? (
+        <>
+          <Field group label="Days">
+            <div className="flex flex-wrap gap-x-5 gap-y-2.5">
+              {WEEK_DAYS.map((label, day) => (
+                <Checkbox
+                  key={label}
+                  label={label}
+                  checked={schedule.weekDays.includes(day)}
+                  onChange={() => toggleDay(day)}
+                />
+              ))}
+            </div>
+          </Field>
+          <div className="grid grid-cols-2 gap-4">
+            <TextField
+              label="From"
+              type="time"
+              value={schedule.startTime}
+              onChange={(event) => update({ startTime: event.target.value })}
+            />
+            <TextField
+              label="To"
+              type="time"
+              value={schedule.endTime}
+              onChange={(event) => update({ endTime: event.target.value })}
+            />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-xs font-medium text-gray-700">
-              From
-              <input
-                type="time"
-                className={inputClass}
-                value={schedule.startTime}
-                onChange={(e) => update({ startTime: e.target.value })}
-              />
-            </label>
-            <label className="text-xs font-medium text-gray-700">
-              To
-              <input
-                type="time"
-                className={inputClass}
-                value={schedule.endTime}
-                onChange={(e) => update({ endTime: e.target.value })}
-              />
-            </label>
-          </div>
-        </div>
-      )}
-
-      <p className="text-xs text-gray-500">
-        {describeSchedule(schedule)} · Bangladesh time
-      </p>
+        </>
+      ) : null}
     </div>
   );
 };

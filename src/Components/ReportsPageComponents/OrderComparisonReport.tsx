@@ -1,11 +1,15 @@
 import {
   Button,
+  Column,
+  DataTable,
+  DateRangeField,
   Delta,
   ErrorState,
   PageHeader,
   Panel,
   Segmented,
 } from "@/Components/ui";
+import { BarChart, ChartDownload } from "@/Components/ui/charts";
 import { getOrdersComparisonReportApi } from "@/services/dashboardServices";
 import {
   ComparisonChange,
@@ -16,26 +20,21 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
-  axisChartOptions,
-  CHART_COLORS,
-} from "../ReusableComponents/Graphs/chartOptions";
-import ChartFigure from "../ReusableComponents/Graphs/ChartFigure";
-import {
-  formatCompact,
   formatNumber,
   formatTaka,
+  shortenDateLabel,
   toInputValue,
 } from "../ReusableComponents/ReportsUI/reportFormatters";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
-import {
-  reportControlClass,
-  reportRowClass,
-  reportTdClass,
-  reportThClass,
-} from "../ReusableComponents/ReportsUI/reportStyles";
 import ReportTabs from "./ReportTabs";
 
 type ChartMetric = "amount" | "orders";
+
+interface MetricRow {
+  label: string;
+  key: ComparisonChangeKey;
+  type: "amount" | "count";
+}
 
 const addDays = (value: string, days: number) => {
   const date = new Date(`${value}T00:00:00`);
@@ -54,6 +53,9 @@ const firstDayOfMonth = () => {
   return toInputValue(new Date(now.getFullYear(), now.getMonth(), 1));
 };
 
+const formatOf = (row: MetricRow) =>
+  row.type === "amount" ? formatTaka : formatNumber;
+
 /** A plain signed difference, e.g. "+৳1,200". */
 const formatDifference = (
   change: ComparisonChange | undefined,
@@ -66,24 +68,21 @@ const formatDifference = (
 
 const PeriodFigure = ({
   period,
-  color,
+  marker,
 }: {
   period?: ComparisonPeriodReport;
-  color: string;
+  /** Matches the period's mark in the chart. */
+  marker: string;
 }) => (
-  <div className="min-w-0 bg-surface px-4 py-4">
+  <div className="min-w-0 bg-surface px-5 py-4">
     <p className="flex items-center gap-1.5 text-xs text-gray-500">
-      <span
-        aria-hidden
-        className="size-2 shrink-0 rounded-full"
-        style={{ backgroundColor: color }}
-      />
+      <span aria-hidden className={`shrink-0 rounded-full ${marker}`} />
       <span className="truncate font-medium text-gray-700">
         {period?.label ?? "–"}
       </span>
       <span className="shrink-0">{period?.dayCount ?? 0} days</span>
     </p>
-    <p className="mt-1 text-2xl font-semibold tracking-tight text-gray-900 tabular-nums">
+    <p className="mt-1 text-figure font-semibold text-gray-900 tabular-nums">
       {formatTaka(period?.summary?.totalOrderAmount)}
     </p>
     <p className="mt-0.5 text-xs text-gray-500 tabular-nums">
@@ -106,8 +105,6 @@ const buildDefaultRange = (): OrderComparisonQuery => {
 };
 
 const OrderComparisonReport = () => {
-  const today = toInputValue(new Date());
-
   // Edits stay in `draft` until Compare is pressed; only `appliedRange` feeds
   // the query, so picking dates never fires a request on its own.
   const [draft, setDraft] = useState<OrderComparisonQuery>(buildDefaultRange);
@@ -116,9 +113,6 @@ const OrderComparisonReport = () => {
   const [metric, setMetric] = useState<ChartMetric>("amount");
 
   const { currentStart, currentEnd, compareStart, compareEnd } = draft;
-
-  const setRangeField = (field: keyof OrderComparisonQuery, value: string) =>
-    setDraft((previous) => ({ ...previous, [field]: value }));
 
   const isRangeValid =
     !!currentStart &&
@@ -172,50 +166,14 @@ const OrderComparisonReport = () => {
         {
           name: result?.previous?.label ?? "Compare",
           data: timeline.map((point) => point.previous?.[key] ?? 0),
+          comparison: true,
         },
       ],
     };
   }, [result, metric]);
 
   const isAmount = metric === "amount";
-  const baseOptions = axisChartOptions({
-    categories,
-    exportable: true,
-    formatAxis: (value) =>
-      isAmount
-        ? `৳${formatCompact(value)}`
-        : Number.isInteger(value)
-          ? formatNumber(value)
-          : "",
-    formatValue: (value) =>
-      isAmount ? formatTaka(value) : `${formatNumber(value)} orders`,
-  });
-  const chartOptions = {
-    ...baseOptions,
-    plotOptions: { bar: { columnWidth: "65%", borderRadius: 2 } },
-    stroke: { show: true, width: 1, colors: ["transparent"] },
-    tooltip: {
-      ...baseOptions.tooltip,
-      x: {
-        formatter: (
-          _: number,
-          { dataPointIndex }: { dataPointIndex: number },
-        ) => {
-          const point = result?.timeline?.[dataPointIndex];
-          if (!point) return "";
-          return `${point.label}: ${point.current?.label ?? "–"} vs ${
-            point.previous?.label ?? "–"
-          }`;
-        },
-      },
-    },
-  };
-
-  const metricRows: {
-    label: string;
-    key: ComparisonChangeKey;
-    type: "amount" | "count";
-  }[] = [
+  const metricRows: MetricRow[] = [
     { label: "Total sales", key: "totalOrderAmount", type: "amount" },
     { label: "Total orders", key: "totalOrderCount", type: "count" },
     { label: "Delivered sales", key: "deliveredOrderAmount", type: "amount" },
@@ -230,65 +188,78 @@ const OrderComparisonReport = () => {
     },
   ];
 
+  const columns: Column<MetricRow>[] = [
+    { key: "figure", header: "Figure", cell: (row) => row.label },
+    {
+      key: "current",
+      header: result?.current?.label ?? "Current",
+      align: "right",
+      className: "font-medium text-gray-900!",
+      cell: (row) => formatOf(row)(result?.change?.[row.key]?.current),
+    },
+    {
+      key: "previous",
+      header: result?.previous?.label ?? "Compare",
+      align: "right",
+      cell: (row) => formatOf(row)(result?.change?.[row.key]?.previous),
+    },
+    {
+      key: "difference",
+      header: "Difference",
+      align: "right",
+      cell: (row) => formatDifference(result?.change?.[row.key], formatOf(row)),
+    },
+    {
+      key: "change",
+      header: "Change",
+      align: "right",
+      cell: (row) => {
+        const change = result?.change?.[row.key];
+        return change ? (
+          <Delta
+            value={change.percentage}
+            invert={row.key === "cancelledOrderCount"}
+          />
+        ) : null;
+      },
+    },
+  ];
+
   const totalAmountChange = result?.change?.totalOrderAmount;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader
         title="Sales reports"
-        description="Orders, sales and profit for any period."
+        description="Orders, sales and profit for any period"
       />
       <ReportTabs active="comparison" />
 
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <fieldset className="min-w-0">
-          <legend className="mb-1.5 text-xs font-medium text-gray-700">
-            Current period
-          </legend>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="date"
-              aria-label="Current period, start"
-              value={currentStart}
-              max={currentEnd || today}
-              onChange={(e) => setRangeField("currentStart", e.target.value)}
-              className={reportControlClass}
-            />
-            <span className="text-sm text-gray-500">to</span>
-            <input
-              type="date"
-              aria-label="Current period, end"
-              value={currentEnd}
-              min={currentStart}
-              onChange={(e) => setRangeField("currentEnd", e.target.value)}
-              className={reportControlClass}
-            />
-          </div>
-        </fieldset>
-        <fieldset className="min-w-0">
-          <legend className="mb-1.5 text-xs font-medium text-gray-700">
-            Compare with
-          </legend>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="date"
-              aria-label="Compare with, start"
-              value={compareStart}
-              max={compareEnd}
-              onChange={(e) => setRangeField("compareStart", e.target.value)}
-              className={reportControlClass}
-            />
-            <span className="text-sm text-gray-500">to</span>
-            <input
-              type="date"
-              aria-label="Compare with, end"
-              value={compareEnd}
-              min={compareStart}
-              onChange={(e) => setRangeField("compareEnd", e.target.value)}
-              className={reportControlClass}
-            />
-          </div>
-        </fieldset>
+      <div className="flex flex-wrap items-end gap-3">
+        <DateRangeField
+          label="Current period"
+          className="w-full sm:w-60"
+          value={{ from: currentStart, to: currentEnd }}
+          onChange={({ from, to }) =>
+            setDraft((previous) => ({
+              ...previous,
+              currentStart: from,
+              currentEnd: to,
+            }))
+          }
+        />
+        <DateRangeField
+          label="Compare with"
+          className="w-full sm:w-60"
+          value={{ from: compareStart, to: compareEnd }}
+          onChange={({ from, to }) =>
+            setDraft((previous) => ({
+              ...previous,
+              compareStart: from,
+              compareEnd: to,
+            }))
+          }
+        />
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={applyPreviousPeriod}>Use previous period</Button>
           <Button
@@ -307,38 +278,32 @@ const OrderComparisonReport = () => {
         </div>
       </div>
 
-      {!isRangeValid ? (
-        <p role="alert" className="text-xs text-red-600">
-          End date cannot be before start date. Please correct the range.
-        </p>
-      ) : null}
-
       {isLoading ? (
         <ReportSkeleton />
       ) : isError ? (
-        <div className="rounded-lg border border-line bg-surface">
+        <Panel flush>
           <ErrorState
             message="The comparison could not be loaded."
             onRetry={() => refetch()}
           />
-        </div>
+        </Panel>
       ) : !result ? null : (
         <div
           aria-busy={isFetching}
-          className={`space-y-4 transition-opacity duration-150 ${isFetching ? "opacity-60" : ""}`}
+          className={`space-y-5 transition-opacity duration-150 ${isFetching ? "opacity-60" : ""}`}
         >
           <section
             aria-label="Period totals"
-            className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 xl:grid-cols-4"
+            className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-line bg-line shadow-panel sm:grid-cols-2 xl:grid-cols-4"
           >
-            <PeriodFigure period={result.current} color={CHART_COLORS.current} />
+            <PeriodFigure period={result.current} marker="size-2 bg-chart-1" />
             <PeriodFigure
               period={result.previous}
-              color={CHART_COLORS.comparison}
+              marker="size-2 bg-chart-3"
             />
-            <div className="min-w-0 bg-surface px-4 py-4">
+            <div className="min-w-0 bg-surface px-5 py-4">
               <p className="text-xs font-medium text-gray-500">Sales change</p>
-              <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-2xl font-semibold tracking-tight text-gray-900 tabular-nums">
+              <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-figure font-semibold text-gray-900 tabular-nums">
                 {formatDifference(totalAmountChange, formatTaka)}
                 {totalAmountChange ? (
                   <Delta value={totalAmountChange.percentage} />
@@ -349,14 +314,14 @@ const OrderComparisonReport = () => {
                 <Delta value={result.change?.totalOrderCount?.percentage ?? 0} />
               </p>
             </div>
-            <div className="min-w-0 bg-surface px-4 py-4">
+            <div className="min-w-0 bg-surface px-5 py-4">
               <p className="text-xs font-medium text-gray-500">Peak</p>
-              <p className="mt-1 text-2xl font-semibold tracking-tight text-gray-900">
+              <p className="mt-1 text-figure font-semibold text-gray-900">
                 {result.peak?.current?.label ?? "–"}
               </p>
               <p className="mt-0.5 text-xs text-gray-700 tabular-nums">
                 {result.peak?.current?.date
-                  ? `${result.peak.current.date}, `
+                  ? `${shortenDateLabel(result.peak.current.date.slice(0, 10))}, `
                   : ""}
                 {formatTaka(result.peak?.current?.totalOrderAmount)} from{" "}
                 {formatNumber(result.peak?.current?.totalOrderCount)} orders
@@ -372,80 +337,51 @@ const OrderComparisonReport = () => {
             title={isAmount ? "Sales side by side" : "Orders side by side"}
             description="Each period lined up from its first day"
             actions={
-              <Segmented
-                label="Chart figure"
-                value={metric}
-                onChange={setMetric}
-                options={[
-                  { value: "amount", label: "Sales" },
-                  { value: "orders", label: "Orders" },
-                ]}
-              />
+              <>
+                <Segmented
+                  label="Chart figure"
+                  value={metric}
+                  onChange={setMetric}
+                  options={[
+                    { value: "amount", label: "Sales" },
+                    { value: "orders", label: "Orders" },
+                  ]}
+                />
+                <ChartDownload
+                  name={isAmount ? "Sales comparison" : "Orders comparison"}
+                  column="Day"
+                  categories={categories}
+                  series={series}
+                />
+              </>
             }
           >
-            <ChartFigure
+            <BarChart
               label={`${isAmount ? "Sales" : "Orders"}, ${result.current?.label ?? "current period"} against ${result.previous?.label ?? "compare period"}`}
-              type="bar"
-              options={chartOptions}
+              categories={categories}
               series={series}
               height={360}
+              format={
+                isAmount ? "taka" : (value) => `${formatNumber(value)} orders`
+              }
+              tooltipTitle={(index) => {
+                const point = result.timeline?.[index];
+                return point
+                  ? `${point.label}: ${point.current?.label ?? "–"} vs ${point.previous?.label ?? "–"}`
+                  : "";
+              }}
             />
           </Panel>
 
-          <Panel title="All figures" flush>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className={reportThClass}>Figure</th>
-                    <th className={`${reportThClass} text-right`}>
-                      {result.current?.label}
-                    </th>
-                    <th className={`${reportThClass} text-right`}>
-                      {result.previous?.label}
-                    </th>
-                    <th className={`${reportThClass} text-right`}>
-                      Difference
-                    </th>
-                    <th className={`${reportThClass} text-right`}>Change</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {metricRows.map((row) => {
-                    const change = result.change?.[row.key];
-                    const format =
-                      row.type === "amount" ? formatTaka : formatNumber;
-
-                    return (
-                      <tr key={row.key} className={reportRowClass}>
-                        <td className={reportTdClass}>{row.label}</td>
-                        <td
-                          className={`${reportTdClass} text-right font-medium text-gray-900`}
-                        >
-                          {format(change?.current)}
-                        </td>
-                        <td className={`${reportTdClass} text-right`}>
-                          {format(change?.previous)}
-                        </td>
-                        <td className={`${reportTdClass} text-right`}>
-                          {formatDifference(change, format)}
-                        </td>
-                        <td className={`${reportTdClass} text-right`}>
-                          {change ? (
-                            <Delta
-                              value={change.percentage}
-                              invert={row.key === "cancelledOrderCount"}
-                            />
-                          ) : (
-                            "–"
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          <Panel title="All figures" flush className="overflow-hidden">
+            <DataTable
+              bare
+              label="All figures"
+              rows={metricRows}
+              rowKey={(row) => row.key}
+              columns={columns}
+              minWidth={640}
+            />
           </Panel>
         </div>
       )}

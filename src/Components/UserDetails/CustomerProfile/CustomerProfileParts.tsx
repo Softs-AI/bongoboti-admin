@@ -1,47 +1,8 @@
 import { ReactNode } from "react";
-import { imageUrl } from "./customerProfileUtils";
 
+/** One quiet line for a panel with nothing in it. */
 export const Empty = ({ children }: { children: ReactNode }) => (
-  <p className="py-4 text-center text-sm text-gray-500">{children}</p>
-);
-
-export const PanelLink = ({
-  onClick,
-  children,
-}: {
-  onClick: () => void;
-  children: ReactNode;
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="text-xs font-medium text-brand-600 hover:underline"
-  >
-    {children}
-  </button>
-);
-
-export const Thumb = ({
-  src,
-  alt = "",
-  size = "size-10",
-}: {
-  src?: string;
-  alt?: string;
-  size?: string;
-}) => (
-  <span
-    className={`${size} block shrink-0 overflow-hidden rounded-md border border-line bg-gray-50`}
-  >
-    {src ? (
-      <img
-        src={imageUrl(src)}
-        alt={alt}
-        loading="lazy"
-        className="h-full w-full object-contain"
-      />
-    ) : null}
-  </span>
+  <p className="py-4 text-center text-ui text-gray-500">{children}</p>
 );
 
 /** Horizontal bars: share of the largest value. */
@@ -63,7 +24,7 @@ export const BarList = ({
     <ul className="m-0 list-none p-0 flex flex-col gap-3">
       {rows.map((row) => (
         <li key={row.key} className="m-0">
-          <div className="flex items-baseline justify-between gap-3 text-sm">
+          <div className="flex items-baseline justify-between gap-3 text-ui">
             <span className="min-w-0 truncate text-gray-700">{row.label}</span>
             <span className="shrink-0 tabular-nums">
               {row.sub ? (

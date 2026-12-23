@@ -1,3 +1,4 @@
+import { Change } from "@/Components/ui/charts";
 import { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -5,7 +6,6 @@ import {
   formatTaka,
   percentOf,
 } from "../ReportsUI/reportFormatters";
-import ChangeLine from "./ChangeLine";
 
 type StatusKey =
   | "pending"
@@ -36,23 +36,21 @@ const FILL: Record<StatusKey, string> = {
 const OrderStatusBreakdown = ({
   statuses,
   total = 0,
-  heading = "Order status",
   note,
 }: {
   statuses: StatusFigure[];
   total?: number;
-  heading?: string;
   note?: ReactNode;
 }) => (
-  <div className="px-4 py-3">
+  <div className="@container px-5 py-4">
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h2 className="text-xs font-medium text-gray-500">{heading}</h2>
+      <h2 className="text-xs font-medium text-gray-500">Order status</h2>
       {note ? <p className="text-xs text-gray-500">{note}</p> : null}
     </div>
 
     <div
       aria-hidden
-      className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full bg-gray-100"
+      className="mt-2.5 flex h-2 gap-0.5 overflow-hidden rounded-full bg-gray-100"
     >
       {statuses.map(({ key, count }) =>
         count && total ? (
@@ -65,7 +63,7 @@ const OrderStatusBreakdown = ({
       )}
     </div>
 
-    <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+    <dl className="mt-3.5 grid grid-cols-2 gap-x-6 gap-y-4 @lg:grid-cols-3 @2xl:grid-cols-5">
       {statuses.map((status) => (
         <div key={status.key} className="min-w-0">
           <dt className="flex items-center gap-1.5 text-xs text-gray-700">
@@ -76,7 +74,7 @@ const OrderStatusBreakdown = ({
             {status.to ? (
               <Link
                 to={status.to}
-                className="font-medium underline decoration-gray-300 underline-offset-2 hover:text-brand-600"
+                className="rounded-sm underline decoration-gray-300 underline-offset-2 transition-colors hover:text-brand-600"
               >
                 {status.label}
               </Link>
@@ -84,8 +82,8 @@ const OrderStatusBreakdown = ({
               status.label
             )}
           </dt>
-          <dd className="mt-0.5">
-            <p className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+          <dd className="mt-1">
+            <p className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
               <span
                 className={`text-base ${status.count ? "font-semibold text-gray-900" : "text-gray-500"}`}
               >
@@ -96,13 +94,13 @@ const OrderStatusBreakdown = ({
                   {percentOf(status.count, total)}%
                 </span>
               ) : null}
-              {status.count || status.amount ? (
-                <span className="text-xs text-gray-700">
-                  {formatTaka(status.amount)}
-                </span>
-              ) : null}
             </p>
-            <ChangeLine
+            {status.count || status.amount ? (
+              <p className="text-xs text-gray-700 tabular-nums">
+                {formatTaka(status.amount)}
+              </p>
+            ) : null}
+            <Change
               current={status.amount}
               previous={status.previousAmount}
               format={formatTaka}

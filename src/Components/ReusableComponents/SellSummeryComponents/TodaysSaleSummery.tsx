@@ -1,49 +1,26 @@
+import { Panel } from "@/Components/ui";
+import { Kpi, KpiRow } from "@/Components/ui/charts";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { ROUTES } from "@/Routes";
 import { DailyOrderMetrics, SelectedDate } from "@/Types/dashboardTypes";
-import { ReactNode, useContext } from "react";
+import { ReactElement, useContext } from "react";
 import {
   formatDayLabel,
   formatNumber,
   formatTaka,
 } from "../ReportsUI/reportFormatters";
-import ChangeLine from "./ChangeLine";
-import OrderStatusBreakdown from "./OrderStatusBreakdown";
+import OrderStatusBreakdown, { StatusFigure } from "./OrderStatusBreakdown";
 
 interface Props {
   summery?: DailyOrderMetrics;
   totalOrderedProducts?: number;
   estimatedProfit?: number;
   previousData?: SelectedDate;
-  /** Extra figure at the end of the top row. */
-  extra?: ReactNode;
+  /** A `Kpi` for the end of the row. */
+  extra?: ReactElement;
 }
 
-export const DayFigure = ({
-  label,
-  value,
-  primary = false,
-  children,
-}: {
-  label: ReactNode;
-  value: ReactNode;
-  /** The one figure the day is judged by. */
-  primary?: boolean;
-  children?: ReactNode;
-}) => (
-  <div className="min-w-0 bg-surface px-4 py-4">
-    <p className="text-xs font-medium text-gray-500">{label}</p>
-    <p
-      className={`mt-1 mb-0.5 font-semibold tracking-tight text-gray-900 tabular-nums ${
-        primary ? "text-2xl leading-9 sm:text-3xl" : "text-2xl leading-9"
-      }`}
-    >
-      {value}
-    </p>
-    {children}
-  </div>
-);
-
+/** One day: sales and orders first, then profit, units and order status. */
 const TodaysSaleSummery = ({
   summery,
   totalOrderedProducts,
@@ -58,44 +35,82 @@ const TodaysSaleSummery = ({
   const versus = previousDay ? `vs ${previousDay}` : undefined;
   const isQuiet = !summery?.totalOrderCount && !previous?.totalOrderCount;
 
+  const statuses: StatusFigure[] = [
+    {
+      key: "pending",
+      label: "Pending",
+      count: summery?.pendingOrderCount,
+      amount: summery?.pendingOrderAmount,
+      previousAmount: previous?.pendingOrderAmount,
+      to: ROUTES.ORDERS.FILTER({ orderStatus: "Pending", page: 1 }),
+    },
+    {
+      key: "confirmed",
+      label: "Confirmed",
+      count: summery?.inProgressOrderCount,
+      amount: summery?.inProgressOrderAmount,
+      previousAmount: previous?.inProgressOrderAmount,
+    },
+    {
+      key: "delivered",
+      label: "Delivered",
+      count: summery?.deliveredOrderCount,
+      amount: summery?.deliveredOrderAmount,
+      previousAmount: previous?.deliveredOrderAmount,
+    },
+    {
+      key: "cancelled",
+      label: "Cancelled",
+      count: summery?.cancelledOrderCount,
+      amount: summery?.cancelledOrderAmount,
+      previousAmount: previous?.cancelledOrderAmount,
+    },
+    {
+      key: "returned",
+      label: "Returned",
+      count: summery?.refundedOrderCount,
+      amount: summery?.refundedOrderAmount,
+      previousAmount: previous?.refundedOrderAmount,
+    },
+  ];
+
   return (
-    <section
-      aria-label="Day summary"
-      className="overflow-hidden rounded-lg border border-line bg-surface"
-    >
-      <div
-        className={`grid grid-cols-2 gap-px bg-line ${
-          extra ? "max-xl:[&>*:last-child]:col-span-2 xl:grid-cols-5" : "xl:grid-cols-4"
-        }`}
-      >
-        <DayFigure
-          primary
+    <Panel flush className="overflow-hidden">
+      <KpiRow bare label="Day summary">
+        <Kpi
+          emphasis
           label="Sales"
           value={formatTaka(summery?.totalOrderAmount)}
-        >
-          <ChangeLine
-            current={summery?.totalOrderAmount}
-            previous={previous?.totalOrderAmount}
-            format={formatTaka}
-            suffix={versus}
-          />
-        </DayFigure>
-
+          change={{
+            current: summery?.totalOrderAmount,
+            previous: previous?.totalOrderAmount,
+            format: formatTaka,
+            versus,
+          }}
+        />
+        <Kpi
+          label="Orders"
+          value={formatNumber(summery?.totalOrderCount)}
+          change={{
+            current: summery?.totalOrderCount,
+            previous: previous?.totalOrderCount,
+            format: formatNumber,
+            versus,
+          }}
+        />
         {isSuperAdmin ? (
-          <DayFigure
-            primary
+          <Kpi
             label="Estimated profit"
             value={formatTaka(estimatedProfit)}
-          >
-            <ChangeLine
-              current={estimatedProfit}
-              previous={previousData?.estimatedProfit}
-              format={formatTaka}
-              suffix={versus}
-            />
-          </DayFigure>
+            change={{
+              current: estimatedProfit,
+              previous: previousData?.estimatedProfit,
+              format: formatTaka,
+              versus,
+            }}
+          />
         ) : (
-          <DayFigure
+          <Kpi
             label="Profit change"
             value={
               estimatedProfit !== undefined &&
@@ -103,41 +118,25 @@ const TodaysSaleSummery = ({
                 ? formatTaka(estimatedProfit - previousData.estimatedProfit)
                 : "–"
             }
-          >
-            <p className="text-xs text-gray-500">{versus}</p>
-          </DayFigure>
-        )}
-
-        <DayFigure
-          label="Orders"
-          value={formatNumber(summery?.totalOrderCount)}
-        >
-          <ChangeLine
-            current={summery?.totalOrderCount}
-            previous={previous?.totalOrderCount}
-            format={formatNumber}
-            suffix={versus}
+            hint={versus}
           />
-        </DayFigure>
-
-        <DayFigure
+        )}
+        <Kpi
           label="Products ordered"
           value={formatNumber(totalOrderedProducts)}
-        >
-          <ChangeLine
-            current={totalOrderedProducts}
-            previous={previousData?.totalOrderedProducts}
-            format={formatNumber}
-            suffix={versus}
-          />
-        </DayFigure>
-
+          change={{
+            current: totalOrderedProducts,
+            previous: previousData?.totalOrderedProducts,
+            format: formatNumber,
+            versus,
+          }}
+        />
         {extra}
-      </div>
+      </KpiRow>
 
       <div className="border-t border-line">
         {isQuiet ? (
-          <p className="px-4 py-3 text-sm text-gray-500">
+          <p className="px-5 py-3.5 text-ui text-gray-500">
             No orders on this day
             {previousDay ? `, and none on ${previousDay} either` : ""}.
           </p>
@@ -145,48 +144,11 @@ const TodaysSaleSummery = ({
           <OrderStatusBreakdown
             total={summery?.totalOrderCount}
             note={summery?.totalOrderCount ? undefined : "No orders on this day"}
-            statuses={[
-              {
-                key: "pending",
-                label: "Pending",
-                count: summery?.pendingOrderCount,
-                amount: summery?.pendingOrderAmount,
-                previousAmount: previous?.pendingOrderAmount,
-                to: ROUTES.ORDERS.FILTER({ orderStatus: "Pending", page: 1 }),
-              },
-              {
-                key: "confirmed",
-                label: "Confirmed",
-                count: summery?.inProgressOrderCount,
-                amount: summery?.inProgressOrderAmount,
-                previousAmount: previous?.inProgressOrderAmount,
-              },
-              {
-                key: "delivered",
-                label: "Delivered",
-                count: summery?.deliveredOrderCount,
-                amount: summery?.deliveredOrderAmount,
-                previousAmount: previous?.deliveredOrderAmount,
-              },
-              {
-                key: "cancelled",
-                label: "Cancelled",
-                count: summery?.cancelledOrderCount,
-                amount: summery?.cancelledOrderAmount,
-                previousAmount: previous?.cancelledOrderAmount,
-              },
-              {
-                key: "returned",
-                label: "Returned",
-                count: summery?.refundedOrderCount,
-                amount: summery?.refundedOrderAmount,
-                previousAmount: previous?.refundedOrderAmount,
-              },
-            ]}
+            statuses={statuses}
           />
         )}
       </div>
-    </section>
+    </Panel>
   );
 };
 

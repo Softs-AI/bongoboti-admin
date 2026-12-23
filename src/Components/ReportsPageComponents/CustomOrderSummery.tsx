@@ -1,4 +1,4 @@
-import { ErrorState } from "@/Components/ui";
+import { ErrorState, Panel } from "@/Components/ui";
 import { getCustomOrderSummeryApi } from "@/services/dashboardServices";
 import { SevenAndThirtyDaysResult } from "@/Types/dashboardTypes";
 import { useQuery } from "@tanstack/react-query";
@@ -127,7 +127,7 @@ const CustomOrderSummery = () => {
     : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <ReportSectionHeader
         title="Custom range"
         description={
@@ -149,14 +149,14 @@ const CustomOrderSummery = () => {
       />
 
       {isLoading ? (
-        <ReportSkeleton />
+        <ReportSkeleton figures={5} />
       ) : isError ? (
-        <div className="rounded-lg border border-line bg-surface">
+        <Panel flush>
           <ErrorState
             message="This range could not be loaded."
             onRetry={() => refetch()}
           />
-        </div>
+        </Panel>
       ) : !report.length ? (
         <ReportEmptyState
           title="No orders in this range"

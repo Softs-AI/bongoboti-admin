@@ -19,19 +19,18 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { FiPackage } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
-import Modal from "../ReusableComponents/Modal/Modal";
-import {
-  AdminListFooter,
-  adminListPageClass,
-  adminTableWrapClass,
-} from "../ReusableComponents/AdminTable/AdminTable";
-import { Button, EmptyState, ErrorState, TableSkeleton } from "../ui";
+import { Button, EmptyState } from "../ui";
 import ProductListPdf from "./ProductListPdf";
 import ProductsFilterBar from "./ProductsFilterBar";
 import ProductsTable from "./ProductsTable";
 
-const toSelectOptions = (list: { value: any; label: any }[] = []) =>
-  list.map((o) => ({ value: String(o.value), label: String(o.label) }));
+const PAGE_SIZE = 40;
+
+const toSelectOptions = (list: { value: unknown; label: unknown }[]) =>
+  list.map((option) => ({
+    value: String(option.value),
+    label: String(option.label),
+  }));
 
 const ProductsList = () => {
   const navigate = useNavigate();
@@ -46,7 +45,7 @@ const ProductsList = () => {
   const productType = searchParams.get("productType") ?? "";
   const showInHome = searchParams.get("showInHome") ?? "";
   const stock = searchParams.get("stock") ?? "";
-  const page = searchParams.get("page") ?? 1;
+  const page = Number(searchParams.get("page")) || 1;
 
   const { api: getBrandsApi, getKey: getBrandsKey } = getAdminBrandsListApi();
   const { data: brands } = useQuery(getBrandsKey(), getBrandsApi, {
@@ -68,14 +67,15 @@ const ProductsList = () => {
     productType: productType ? productType : "",
     brand: brand ? brand : "",
     showInHome: showInHome ? showInHome : "",
-    size: 40,
-    page: page ? Number(page) : 1,
+    size: PAGE_SIZE,
+    page,
     stock: stock ? stock : "",
   });
   const {
     data: products,
     isLoading,
     isError,
+    isFetching,
     refetch,
   } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
@@ -107,13 +107,13 @@ const ProductsList = () => {
     }
   );
   const handleDeleteProduct = (id: string) => {
-    deleteModal("Products", () =>
+    deleteModal("Product", () =>
       toast.promise(
         removeProductFromListMutateAsync(id),
         {
-          success: "Product removed  Successful",
-          error: "Error removing Product ",
-          loading: "Removing Product ",
+          success: "Product deleted",
+          error: "The product could not be deleted",
+          loading: "Deleting product",
         },
         {
           id: "remove-from-products",
@@ -157,7 +157,7 @@ const ProductsList = () => {
   );
 
   return (
-    <div className={`${adminListPageClass} max-lg:h-auto`}>
+    <div className="flex h-full min-h-0 flex-col max-sm:h-auto">
       <ProductsFilterBar
         totalCount={products?.totalCount}
         values={{ id, name, brand, productType, category, showInHome, stock }}
@@ -181,21 +181,15 @@ const ProductsList = () => {
         onClear={handleClearFilters}
         onDownloadPdf={() => setIsDownloadPdfModalOpen(true)}
       />
-      <div className={`@container ${adminTableWrapClass}`}>
-        {isLoading ? (
-          <TableSkeleton />
-        ) : isError ? (
-          <ErrorState
-            message="Products could not be loaded."
-            onRetry={() => refetch()}
-          />
-        ) : products?.results?.length ? (
-          <ProductsTable
-            products={products?.results}
-            handleDeleteFromCart={handleDeleteProduct}
-            pageNo={Number(page)}
-          />
-        ) : (
+      <ProductsTable
+        products={products?.results ?? []}
+        firstIndex={(page - 1) * PAGE_SIZE}
+        onDelete={handleDeleteProduct}
+        loading={isLoading}
+        fetching={isFetching}
+        error={isError ? "Products could not be loaded." : undefined}
+        onRetry={() => refetch()}
+        empty={
           <EmptyState
             icon={<FiPackage />}
             title={hasFilters ? "No matching products" : "No products yet"}
@@ -210,25 +204,21 @@ const ProductsList = () => {
               ) : undefined
             }
           />
-        )}
-      </div>
-      <AdminListFooter
-        totalCount={products?.totalCount ?? 0}
-        page={Number(page)}
-        pageSize={40}
-        totalPages={products?.totalPage ? products?.totalPage : 1}
-        onPageChange={(value: number) => handleFilter(value.toString(), "page")}
-        emptyLabel="No products"
+        }
+        pagination={{
+          page,
+          pageSize: PAGE_SIZE,
+          total: products?.totalCount ?? 0,
+          totalPages: products?.totalPage || 1,
+          onPageChange: (value) => handleFilter(String(value), "page"),
+        }}
       />
-      <Modal
-        showModal={isDownloadPdfModalOpen}
-        setShowModal={setIsDownloadPdfModalOpen}
-      >
+      {isDownloadPdfModalOpen ? (
         <ProductListPdf
           totalSize={products?.totalCount}
           handleClose={() => setIsDownloadPdfModalOpen(false)}
         />
-      </Modal>
+      ) : null}
     </div>
   );
 };

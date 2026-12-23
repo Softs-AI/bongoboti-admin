@@ -1,28 +1,31 @@
+import { Button, Dialog, TextAreaField, TextField } from "@/Components/ui";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { adminUpdateDeliveryAddressApi } from "@/services/adminOrdersServices";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
-import AdminFormModal, { FormActions, FormField } from "./AdminFormModal";
-import { getFieldClass } from "./formFieldStyles";
 
 interface Props {
   handleClose: () => void;
   orderDetails?: AdminSingleOrderDetails;
 }
 
+const NAVIGATION_KEYS = ["ArrowLeft", "ArrowRight", "Backspace", "Tab"];
+
 const AdminUpdateUserInformationModal = ({
   handleClose,
   orderDetails,
 }: Props) => {
   const queryClient = useQueryClient();
-  const [deliveryAddress, setDeliveryAddress] = useState<string>("");
-  const [note, setNote] = useState<string>("");
-  const [userName, setUserName] = useState<string>("");
-  const [phoneNumber, setPhoneNumber] = useState<string>("");
+  const savedNote = orderDetails?.notes?.[0]?.message;
+  const [name, setName] = useState(orderDetails?.name);
+  const [phoneNumber, setPhoneNumber] = useState(orderDetails?.phoneNumber);
+  const [deliveryAddress, setDeliveryAddress] = useState(
+    orderDetails?.deliveryAddress,
+  );
+  const [note, setNote] = useState(savedNote);
 
   const { api: updateOrderAddressApi } = adminUpdateDeliveryAddressApi();
-
   const { mutateAsync: updateOrderAddressMutateAsync, isLoading } = useMutation(
     updateOrderAddressApi,
     {
@@ -35,109 +38,91 @@ const AdminUpdateUserInformationModal = ({
     },
   );
 
-  const handleUpdateOrderDeliveryAddress = () => {
-    const data = {
-      orderId: orderDetails?.orderId,
-      deliveryAddress: deliveryAddress,
-      name: userName,
-      phoneNumber: phoneNumber,
-      userId: orderDetails?.userId,
-      note,
-    };
+  const handleSave = () => {
     toast.promise(
-      updateOrderAddressMutateAsync(data),
+      updateOrderAddressMutateAsync({
+        orderId: orderDetails?.orderId,
+        deliveryAddress,
+        name,
+        phoneNumber,
+        userId: orderDetails?.userId,
+        note,
+      }),
       {
-        success: "Delivery address updated Successful",
-        error: "Error updating address",
-        loading: "Updating order delivery address",
+        success: "Customer details updated",
+        error: "The customer details could not be updated",
+        loading: "Updating customer details",
       },
-      {
-        id: "update-order-delivery-address",
-      },
+      { id: "update-order-delivery-address" },
     );
   };
 
-  useEffect(() => {
-    if (orderDetails) {
-      setUserName(orderDetails?.name);
-      setPhoneNumber(orderDetails?.phoneNumber);
-      setDeliveryAddress(orderDetails?.deliveryAddress);
-      setNote(orderDetails?.notes[0]?.message);
-    }
-  }, [orderDetails]);
+  const isUnchanged =
+    orderDetails?.name === name &&
+    orderDetails?.phoneNumber === phoneNumber &&
+    orderDetails?.deliveryAddress === deliveryAddress &&
+    savedNote === note;
 
   return (
-    <AdminFormModal
+    <Dialog
+      open
+      dismissible={false}
+      onClose={handleClose}
       title="Edit customer details"
-      subtitle={
+      description={
         orderDetails?.orderId ? `Order ${orderDetails.orderId}` : undefined
       }
-      maxWidth="max-w-xl"
-      onClose={handleClose}
       footer={
-        <FormActions
-          onCancel={handleClose}
-          onSave={handleUpdateOrderDeliveryAddress}
-          isSaving={isLoading}
-          disabled={
-            orderDetails?.name === userName &&
-            orderDetails?.phoneNumber === phoneNumber &&
-            orderDetails?.deliveryAddress === deliveryAddress &&
-            orderDetails?.notes[0]?.message === note
-          }
-          saveLabel="Update"
-        />
+        <>
+          <Button onClick={handleClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            loading={isLoading}
+            disabled={isUnchanged}
+            onClick={handleSave}
+          >
+            Save details
+          </Button>
+        </>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="Name">
-          <input
-            type="text"
-            id="name"
-            name="name"
-            value={userName}
-            onChange={(e) => setUserName(e.target.value)}
-            className={getFieldClass(false, "px-3")}
-          />
-        </FormField>
-        <FormField label="Phone number">
-          <input
-            type="phone"
-            id="phone"
-            name="phone"
-            value={phoneNumber}
-            onChange={(e) => setPhoneNumber(e.target.value)}
-            className={getFieldClass(false, "px-3")}
-            onKeyDown={(e) => {
-              if (
-                !/[\d\b]/.test(e.key) &&
-                !["ArrowLeft", "ArrowRight", "Backspace", "Tab"].includes(e.key)
-              ) {
-                e.preventDefault();
-              }
-            }}
-          />
-        </FormField>
-        <FormField label="Delivery address" className="sm:col-span-2">
-          <textarea
-            id="deliveryAddress"
-            name="deliveryAddress"
-            value={deliveryAddress}
-            onChange={(e) => setDeliveryAddress(e.target.value)}
-            className={getFieldClass(false, "h-20 resize-y px-3 py-2")}
-          />
-        </FormField>
-        <FormField label="Note" className="sm:col-span-2">
-          <textarea
-            id="note"
-            name="note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            className={getFieldClass(false, "h-20 resize-y px-3 py-2")}
-          />
-        </FormField>
+      <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+        <TextField
+          label="Name"
+          name="name"
+          value={name ?? ""}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <TextField
+          label="Phone number"
+          name="phone"
+          type="tel"
+          inputMode="numeric"
+          value={phoneNumber ?? ""}
+          onChange={(event) => setPhoneNumber(event.target.value)}
+          onKeyDown={(event) => {
+            if (!/\d/.test(event.key) && !NAVIGATION_KEYS.includes(event.key))
+              event.preventDefault();
+          }}
+        />
+        <TextAreaField
+          label="Delivery address"
+          name="deliveryAddress"
+          rows={3}
+          className="sm:col-span-2"
+          value={deliveryAddress ?? ""}
+          onChange={(event) => setDeliveryAddress(event.target.value)}
+        />
+        <TextAreaField
+          label="Note"
+          name="note"
+          rows={3}
+          className="sm:col-span-2"
+          value={note ?? ""}
+          onChange={(event) => setNote(event.target.value)}
+        />
       </div>
-    </AdminFormModal>
+    </Dialog>
   );
 };
 

@@ -1,74 +1,87 @@
-import { Badge } from "@/Components/ui";
+import { Badge, Column, DataTable } from "@/Components/ui";
 import { SevenAndThirtyDaysResult } from "@/Types/dashboardTypes";
 import { formatNumber, formatTaka } from "./reportFormatters";
-import { reportRowClass, reportTdClass, reportThClass } from "./reportStyles";
 
-interface Props {
+type AmountKey =
+  | "deliveredOrderAmount"
+  | "inProgressOrderAmount"
+  | "pendingOrderAmount"
+  | "cancelledOrderAmount";
+
+const AMOUNTS: { key: AmountKey; header: string }[] = [
+  { key: "deliveredOrderAmount", header: "Delivered" },
+  { key: "inProgressOrderAmount", header: "In progress" },
+  { key: "pendingOrderAmount", header: "Pending" },
+  { key: "cancelledOrderAmount", header: "Cancelled" },
+];
+
+/** One row per day, with the best day marked. */
+const DailyBreakdownTable = ({
+  report,
+}: {
   report: SevenAndThirtyDaysResult[];
-  /** Label for the first column, e.g. "Date" or "Month". */
-  periodLabel?: string;
-}
-
-const DailyBreakdownTable = ({ report, periodLabel = "Date" }: Props) => {
+}) => {
   const peakAmount = report.reduce(
     (max, row) => Math.max(max, row.totalOrderAmount ?? 0),
     0,
   );
 
+  const columns: Column<SevenAndThirtyDaysResult>[] = [
+    {
+      key: "date",
+      header: "Date",
+      sortable: true,
+      // Days arrive in order, and their labels don't sort.
+      sortValue: (row) => report.indexOf(row),
+      sticky: "left",
+      cell: (row) => (
+        <span className="flex items-center gap-2 whitespace-nowrap text-gray-900">
+          {row.date}
+          {peakAmount > 0 && row.totalOrderAmount === peakAmount ? (
+            <Badge tone="brand">Best</Badge>
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      key: "orders",
+      header: "Orders",
+      align: "right",
+      sortable: true,
+      sortValue: (row) => row.totalOrderCount ?? 0,
+      cell: (row) => formatNumber(row.totalOrderCount),
+    },
+    {
+      key: "total",
+      header: "Total",
+      align: "right",
+      sortable: true,
+      sortValue: (row) => row.totalOrderAmount ?? 0,
+      className: "font-medium text-gray-900!",
+      cell: (row) => formatTaka(row.totalOrderAmount),
+    },
+    ...AMOUNTS.map(
+      ({ key, header }): Column<SevenAndThirtyDaysResult> => ({
+        key,
+        header,
+        align: "right",
+        sortable: true,
+        sortValue: (row) => row[key] ?? 0,
+        cell: (row) => formatTaka(row[key]),
+      }),
+    ),
+  ];
+
   return (
-    <div className="max-h-[34rem] overflow-auto">
-      <table className="w-full min-w-[820px] text-left text-sm">
-        <thead className="sticky top-0 bg-gray-50">
-          <tr>
-            <th className={reportThClass}>{periodLabel}</th>
-            {[
-              "Orders",
-              "Total",
-              "Delivered",
-              "In progress",
-              "Pending",
-              "Cancelled",
-            ].map((heading) => (
-              <th key={heading} className={`${reportThClass} text-right`}>
-                {heading}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {report.map((row) => (
-            <tr key={row.date} className={reportRowClass}>
-              <td className={reportTdClass}>
-                <span className="mr-2">{row.date}</span>
-                {peakAmount > 0 && row.totalOrderAmount === peakAmount ? (
-                  <Badge tone="brand">Best</Badge>
-                ) : null}
-              </td>
-              <td className={`${reportTdClass} text-right`}>
-                {formatNumber(row.totalOrderCount)}
-              </td>
-              <td
-                className={`${reportTdClass} text-right font-medium text-gray-900`}
-              >
-                {formatTaka(row.totalOrderAmount)}
-              </td>
-              <td className={`${reportTdClass} text-right`}>
-                {formatTaka(row.deliveredOrderAmount)}
-              </td>
-              <td className={`${reportTdClass} text-right`}>
-                {formatTaka(row.inProgressOrderAmount)}
-              </td>
-              <td className={`${reportTdClass} text-right`}>
-                {formatTaka(row.pendingOrderAmount)}
-              </td>
-              <td className={`${reportTdClass} text-right`}>
-                {formatTaka(row.cancelledOrderAmount)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      bare
+      label="Day by day"
+      rows={report}
+      rowKey={(row) => row.date}
+      columns={columns}
+      minWidth={820}
+      density="compact"
+    />
   );
 };
 

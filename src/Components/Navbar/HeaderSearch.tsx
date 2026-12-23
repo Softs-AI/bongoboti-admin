@@ -65,13 +65,13 @@ const HeaderSearch = ({
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose?.();
       }}
-      className={`flex h-10 min-w-0 items-center rounded-xl bg-brand-900/35 text-white ring-1 ring-white/12 transition-colors duration-150 ring-inset focus-within:bg-brand-900/55 focus-within:ring-white/50 hover:ring-white/25 ${className}`}
+      className={`flex h-10 min-w-0 items-center rounded-lg bg-brand-900/35 text-white ring-1 ring-white/12 transition-colors duration-150 ring-inset focus-within:bg-brand-900/55 focus-within:ring-white/50 hover:ring-white/25 ${className}`}
     >
       <button
         type="submit"
         aria-label="Search"
         title="Search"
-        className="inline-flex h-full w-10 shrink-0 items-center justify-center rounded-l-xl text-white/70 hover:text-white focus-visible:-outline-offset-2"
+        className="inline-flex h-full w-10 shrink-0 items-center justify-center rounded-l-lg text-white/70 hover:text-white focus-visible:-outline-offset-2"
       >
         <FiSearch aria-hidden className="size-4" />
       </button>
@@ -84,7 +84,7 @@ const HeaderSearch = ({
         onChange={(event) => setText(event.target.value)}
         placeholder={PLACEHOLDER[scope]}
         aria-label={`Search by ${PLACEHOLDER[scope].toLowerCase()}`}
-        className="h-full min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-white/65 md:text-[13px]"
+        className="h-full min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-white/65 md:text-ui"
       />
       {fieldRef && !text ? (
         <kbd
@@ -97,7 +97,7 @@ const HeaderSearch = ({
       <div
         role="group"
         aria-label="Search in"
-        className="mr-1 flex h-8 shrink-0 items-center rounded-lg bg-white/8 p-0.5"
+        className="mr-1 flex h-8 shrink-0 items-center rounded-md bg-white/8 p-0.5"
       >
         {SCOPES.map((option) => (
           <button
@@ -108,7 +108,7 @@ const HeaderSearch = ({
               setPickedScope(option.value);
               inputRef.current?.focus();
             }}
-            className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors duration-150 ${
+            className={`h-7 rounded-sm px-2.5 text-xs font-medium transition-colors duration-150 ${
               scope === option.value
                 ? "bg-white text-brand-700"
                 : "text-white/75 hover:text-white"
@@ -124,7 +124,7 @@ const HeaderSearch = ({
           onClick={onClose}
           aria-label="Close search"
           title="Close search"
-          className="inline-flex h-full w-9 shrink-0 items-center justify-center rounded-r-xl border-l border-white/15 text-white/80 hover:bg-white/10 hover:text-white focus-visible:-outline-offset-2"
+          className="inline-flex h-full w-9 shrink-0 items-center justify-center rounded-r-lg border-l border-white/15 text-white/80 hover:bg-white/10 hover:text-white focus-visible:-outline-offset-2"
         >
           <FiX aria-hidden className="size-4" />
         </button>
