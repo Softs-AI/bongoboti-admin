@@ -53,7 +53,7 @@ export const Change = ({
       {versus ? (
         <>
           {" "}
-          <span className="whitespace-nowrap">{versus}</span>
+          <span className="wrap-anywhere">{versus}</span>
         </>
       ) : null}
     </p>

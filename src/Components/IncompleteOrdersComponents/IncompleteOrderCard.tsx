@@ -114,7 +114,9 @@ const IncompleteOrderCard = ({
           Updated {timeAgo(order.updatedAt)}, {formatDateTimeFull(order.updatedAt)}
         </p>
         {ip ? (
-          <p className="text-xs text-gray-500 tabular-nums">IP {ip}</p>
+          <p className="text-xs break-all text-gray-500 tabular-nums">
+              IP {ip}
+            </p>
         ) : null}
         {order.sessionId ? (
           <p className="truncate text-xs text-gray-500" title={order.sessionId}>

@@ -2,13 +2,13 @@ import {
   Alert,
   Button,
   CurrencyField,
-  DescriptionList,
+  formatTaka,
+  FormBand,
   FormGrid,
   FormSection,
   PercentField,
-  formatTaka,
 } from "@/Components/ui";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import toast from "react-hot-toast";
 import { getPriceFigures, marginClass } from "../productPricing";
 import { ProductEditorState } from "./useProductEditor";
@@ -66,94 +66,49 @@ const PricingSection = ({ editor }: { editor: ProductEditorState }) => {
         />
       </FormGrid>
 
-      <div className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-2">
-        <div>
-          <div className="flex items-start gap-2">
-            <PercentField
-              className="min-w-0 flex-1"
-              label="Set discount price by profit margin"
-              value={targetMargin}
-              onChange={(event) => setTargetMargin(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                event.preventDefault();
-                applyTargetMargin(Number(targetMargin));
-              }}
-              placeholder="e.g. 25"
-              helper={
-                buyingPrice
-                  ? "Buying price ÷ (1 − margin)"
-                  : "Enter the buying price to use this."
-              }
-            />
-            <Button
-              className="mt-6"
-              onClick={() => applyTargetMargin(Number(targetMargin))}
-            >
-              Apply
-            </Button>
-          </div>
-          <div
-            role="group"
-            aria-label="Quick margins"
-            className="mt-2 flex flex-wrap gap-1.5"
+      <div className="flex flex-col gap-x-4 gap-y-3 sm:flex-row sm:flex-wrap sm:items-start">
+        <div className="flex items-start gap-2 sm:w-80 sm:shrink-0">
+          <PercentField
+            className="min-w-0 flex-1"
+            label="Set discount price by profit margin"
+            value={targetMargin}
+            onChange={(event) => setTargetMargin(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              applyTargetMargin(Number(targetMargin));
+            }}
+            placeholder="e.g. 25"
+            helper={
+              buyingPrice
+                ? "Buying price ÷ (1 − margin)"
+                : "Enter the buying price to use this."
+            }
+          />
+          <Button
+            className="mt-5.5"
+            onClick={() => applyTargetMargin(Number(targetMargin))}
           >
-            {[10, 15, 20, 25, 30, 40].map((margin) => (
-              <Button
-                key={margin}
-                size="sm"
-                onClick={() => applyTargetMargin(margin)}
-              >
-                {margin}%
-              </Button>
-            ))}
-          </div>
+            Apply
+          </Button>
         </div>
-
-        <DescriptionList
-          layout="inline"
-          items={[
-            {
-              label: "Customer pays",
-              value: (
-                <span className="font-semibold tabular-nums">
-                  {figures.hasDiscount ? (
-                    <span className="mr-2 text-xs font-normal text-gray-500">
-                      <s>{formatTaka(price, 2)}</s> −{figures.discountPercent.toFixed(0)}
-                      %
-                    </span>
-                  ) : null}
-                  {formatTaka(figures.sellingPrice, 2)}
-                </span>
-              ),
-            },
-            {
-              label: "Cost",
-              value: <span className="tabular-nums">{formatTaka(buyingPrice, 2)}</span>,
-            },
-            {
-              label: "Profit",
-              value: (
-                <span
-                  className={`tabular-nums ${figures.profit < 0 ? "text-red-700" : ""}`}
-                >
-                  {formatTaka(figures.profit, 2)}
-                </span>
-              ),
-            },
-            {
-              label: "Margin on selling price",
-              value: (
-                <span className={`tabular-nums ${marginClass(figures.margin)}`}>
-                  {figures.margin === null
-                    ? "Not available"
-                    : `${figures.margin.toFixed(1)}%`}
-                </span>
-              ),
-            },
-          ]}
-        />
+        <div
+          role="group"
+          aria-label="Quick margins"
+          className="flex flex-wrap gap-1.5 sm:mt-6"
+        >
+          {[10, 15, 20, 25, 30, 40].map((margin) => (
+            <Button
+              key={margin}
+              size="sm"
+              onClick={() => applyTargetMargin(margin)}
+            >
+              {margin}%
+            </Button>
+          ))}
+        </div>
       </div>
+
       {discountPrice > price ? (
         <Alert tone="danger">
           Discount price is higher than the regular price.
@@ -162,8 +117,74 @@ const PricingSection = ({ editor }: { editor: ProductEditorState }) => {
       {figures.isLoss ? (
         <Alert tone="danger">Selling price is below the buying price.</Alert>
       ) : null}
+
+      <FormBand className="bg-gray-50">
+        <dl className="m-0 grid grid-cols-2 gap-px bg-line lg:grid-cols-4">
+          <Figure
+            label="Customer pays"
+            value={formatTaka(figures.sellingPrice, 2)}
+            note={
+              figures.hasDiscount ? (
+                <>
+                  <s>{formatTaka(price, 2)}</s> −
+                  {figures.discountPercent.toFixed(0)}%
+                </>
+              ) : (
+                "Regular price"
+              )
+            }
+          />
+          <Figure
+            label="Cost"
+            value={formatTaka(buyingPrice, 2)}
+            note="Buying price"
+          />
+          <Figure
+            label="Profit"
+            value={formatTaka(figures.profit, 2)}
+            valueClass={figures.profit < 0 ? "text-red-700" : undefined}
+            note="Per piece"
+          />
+          <Figure
+            label="Margin"
+            value={
+              figures.margin === null ? "–" : `${figures.margin.toFixed(1)}%`
+            }
+            valueClass={marginClass(figures.margin)}
+            note={
+              figures.margin === null
+                ? "Needs both prices"
+                : "Of the selling price"
+            }
+          />
+        </dl>
+      </FormBand>
     </FormSection>
   );
 };
 
 export default PricingSection;
+
+const Figure = ({
+  label,
+  value,
+  note,
+  valueClass = "text-gray-900",
+}: {
+  label: string;
+  value: string;
+  note: ReactNode;
+  valueClass?: string;
+}) => (
+  <div className="min-w-0 bg-gray-50 px-5 py-3.5">
+    <dt className="text-xs text-gray-500">{label}</dt>
+    <dd className="m-0">
+      <span
+        className={`block truncate text-lg font-semibold tabular-nums ${valueClass}`}
+      >
+        {value}
+      </span>
+      <span className="text-xs text-gray-500 tabular-nums">{note}</span>
+    </dd>
+  </div>
+);

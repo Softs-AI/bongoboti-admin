@@ -8,6 +8,7 @@ import {
   TextAreaField,
   TextField,
 } from "@/Components/ui";
+import { CLIENT_SIDE_URL } from "@/environment/environment";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
 import { ProductFaq } from "./productForm";
 import { ProductEditorState } from "./useProductEditor";
@@ -135,6 +136,23 @@ export const SeoSection = ({ editor: { field, formik } }: Props) => {
       title="SEO"
       description="Optional. Used by search engines and link previews."
     >
+      <div
+        role="group"
+        aria-label="Search result preview"
+        className="rounded-md bg-gray-50 px-4 py-3.5"
+      >
+        <p className="truncate text-xs text-gray-600">
+          {`${(CLIENT_SIDE_URL ?? "").replace(/^https?:\/\//, "")}/product/${values.slug || "product-slug"}`}
+        </p>
+        <p className="mt-0.5 truncate text-base font-medium text-blue-700">
+          {values.metaTitle || values.name || "Meta title"}
+        </p>
+        <p className="mt-0.5 line-clamp-2 max-w-[80ch] text-ui break-words text-gray-600">
+          {values.metaDescription ||
+            values.details ||
+            "The meta description shows here."}
+        </p>
+      </div>
       <TextField
         {...field("metaTitle")}
         label="Meta title"

@@ -21,8 +21,8 @@ const COLUMNS: Record<number, string> = {
   4: "grid-cols-2 lg:grid-cols-4",
   5: "grid-cols-2 sm:grid-cols-3 xl:grid-cols-5",
   6: "grid-cols-2 sm:grid-cols-3 xl:grid-cols-6",
-  7: "grid-cols-2 sm:grid-cols-4 xl:grid-cols-7",
-  8: "grid-cols-2 sm:grid-cols-4 xl:grid-cols-8",
+  7: "grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7",
+  8: "grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8",
 };
 
 export const Delta = ({

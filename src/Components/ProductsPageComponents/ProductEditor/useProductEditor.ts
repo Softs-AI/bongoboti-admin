@@ -282,6 +282,7 @@ export const useProductEditor = (type: string, productId?: string) => {
       images: images ?? [],
       setImages,
       setIsGalleryUploading,
+      isMainUploading,
       isUploading: isMainUploading || isGalleryUploading,
     },
     picks: {

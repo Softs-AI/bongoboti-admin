@@ -22,14 +22,15 @@ import {
   Alert,
   Avatar,
   Badge,
-  formatNumber,
   Button,
   CellMain,
   DataTable,
   Drawer,
   EmptyState,
   FileField,
+  formatNumber,
   FormGrid,
+  FormSection,
   PageHeader,
   TextAreaField,
   TextField,
@@ -146,6 +147,7 @@ function AuthorEditor({
     <Drawer
       open
       onClose={onClose}
+      canvas
       size="lg"
       title={author.name}
       description="Public author profile"
@@ -163,7 +165,7 @@ function AuthorEditor({
         </>
       }
     >
-      <div className="flex flex-col gap-5">
+      <FormSection>
         <div className="grid gap-5 sm:grid-cols-[10rem_minmax(0,1fr)]">
           <FileField
             label="Photo"
@@ -228,26 +230,25 @@ function AuthorEditor({
           onChange={(v) => set("expertise", v)}
           placeholder="e.g. Jamdani, Benarasi, Saree care"
         />
+      </FormSection>
 
-        <section className="border-t border-line pt-5">
-          <h3 className="text-sm font-semibold text-gray-900">Links</h3>
-          <p className="mt-0.5 mb-4 text-xs text-gray-500">
-            Real profiles help Google confirm who the author is.
-          </p>
-          <FormGrid>
-            {SOCIAL_FIELDS.map((field) => (
-              <TextField
-                key={field.key}
-                label={field.label}
-                value={String(form[field.key] ?? "")}
-                maxLength={300}
-                onChange={(e) => set(field.key, e.target.value as never)}
-                placeholder={field.placeholder}
-              />
-            ))}
-          </FormGrid>
-        </section>
-      </div>
+      <FormSection
+        title="Links"
+        description="Real profiles help Google confirm who the author is."
+      >
+        <FormGrid>
+          {SOCIAL_FIELDS.map((field) => (
+            <TextField
+              key={field.key}
+              label={field.label}
+              value={String(form[field.key] ?? "")}
+              maxLength={300}
+              onChange={(e) => set(field.key, e.target.value as never)}
+              placeholder={field.placeholder}
+            />
+          ))}
+        </FormGrid>
+      </FormSection>
     </Drawer>
   );
 }

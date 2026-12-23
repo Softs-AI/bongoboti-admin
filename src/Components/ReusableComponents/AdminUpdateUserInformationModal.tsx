@@ -1,4 +1,9 @@
-import { Button, Dialog, TextAreaField, TextField } from "@/Components/ui";
+import {
+  FormDialog,
+  FormSection,
+  TextAreaField,
+  TextField,
+} from "@/Components/ui";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { adminUpdateDeliveryAddressApi } from "@/services/adminOrdersServices";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -64,65 +69,57 @@ const AdminUpdateUserInformationModal = ({
     savedNote === note;
 
   return (
-    <Dialog
+    <FormDialog
       open
-      dismissible={false}
       onClose={handleClose}
       title="Edit customer details"
       description={
         orderDetails?.orderId ? `Order ${orderDetails.orderId}` : undefined
       }
-      footer={
-        <>
-          <Button onClick={handleClose}>Cancel</Button>
-          <Button
-            variant="primary"
-            loading={isLoading}
-            disabled={isUnchanged}
-            onClick={handleSave}
-          >
-            Save details
-          </Button>
-        </>
-      }
+      submitLabel="Save details"
+      onSubmit={handleSave}
+      saving={isLoading}
+      submitDisabled={isUnchanged}
     >
-      <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-        <TextField
-          label="Name"
-          name="name"
-          value={name ?? ""}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <TextField
-          label="Phone number"
-          name="phone"
-          type="tel"
-          inputMode="numeric"
-          value={phoneNumber ?? ""}
-          onChange={(event) => setPhoneNumber(event.target.value)}
-          onKeyDown={(event) => {
-            if (!/\d/.test(event.key) && !NAVIGATION_KEYS.includes(event.key))
-              event.preventDefault();
-          }}
-        />
-        <TextAreaField
-          label="Delivery address"
-          name="deliveryAddress"
-          rows={3}
-          className="sm:col-span-2"
-          value={deliveryAddress ?? ""}
-          onChange={(event) => setDeliveryAddress(event.target.value)}
-        />
-        <TextAreaField
-          label="Note"
-          name="note"
-          rows={3}
-          className="sm:col-span-2"
-          value={note ?? ""}
-          onChange={(event) => setNote(event.target.value)}
-        />
-      </div>
-    </Dialog>
+      <FormSection>
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+          <TextField
+            label="Name"
+            name="name"
+            value={name ?? ""}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <TextField
+            label="Phone number"
+            name="phone"
+            type="tel"
+            inputMode="numeric"
+            value={phoneNumber ?? ""}
+            onChange={(event) => setPhoneNumber(event.target.value)}
+            onKeyDown={(event) => {
+              if (!/\d/.test(event.key) && !NAVIGATION_KEYS.includes(event.key))
+                event.preventDefault();
+            }}
+          />
+          <TextAreaField
+            label="Delivery address"
+            name="deliveryAddress"
+            rows={3}
+            className="sm:col-span-2"
+            value={deliveryAddress ?? ""}
+            onChange={(event) => setDeliveryAddress(event.target.value)}
+          />
+          <TextAreaField
+            label="Note"
+            name="note"
+            rows={3}
+            className="sm:col-span-2"
+            value={note ?? ""}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </div>
+      </FormSection>
+    </FormDialog>
   );
 };
 

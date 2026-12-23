@@ -1,6 +1,7 @@
 import {
   Button,
   Field,
+  FormColumns,
   FileField,
   FormDialog,
   FormGrid,
@@ -143,107 +144,110 @@ const AddOrEditReelsModal = ({
       <FormDialog
         open={open}
         onClose={onClose}
-        size="lg"
+        size="xl"
         title={isEdit ? "Edit reel" : "Add reel"}
         description={isEdit ? record?.productId?.name : undefined}
         submitLabel="Save reel"
         onSubmit={handleSubmit}
         saving={isSaving}
       >
-        <FormSection title="Product">
-          <FormGrid>
-            <Field label="Linked product" required group>
-              {product ? (
-                <div className="flex items-center gap-3">
-                  <Thumb src={product.mainImageUrl} className="size-14" />
-                  <div className="min-w-0">
-                    <p
-                      title={product.name}
-                      className="line-clamp-2 text-sm font-medium text-gray-900"
-                    >
-                      {product.name}
-                    </p>
-                    <div className="mt-1 flex gap-1.5">
-                      <Button
-                        size="sm"
-                        onClick={() => setIsPickingProduct(true)}
+        <FormColumns
+          aside={
+            <FormSection
+              title="Video"
+              description="Files are uploaded when you save."
+            >
+              <div className="grid grid-cols-2 gap-4">
+                <FileField
+                  label="Reel video"
+                  required
+                  kind="video"
+                  value={video}
+                  savedUrl={fileUrl(record?.videoUrl)}
+                  onChange={setVideo}
+                  disabled={isSaving}
+                  previewClass="aspect-[9/16]"
+                  helper="MP4, MOV or WEBM."
+                />
+                <FileField
+                  label="Thumbnail"
+                  required
+                  value={thumbnail}
+                  savedUrl={fileUrl(record?.thumbnailUrl)}
+                  onChange={setThumbnail}
+                  disabled={isSaving}
+                  previewClass="aspect-[9/16]"
+                  helper="JPG, PNG or WEBP, 9:16."
+                />
+              </div>
+            </FormSection>
+          }
+        >
+          <FormSection title="Product">
+            <FormGrid>
+              <Field label="Linked product" required group>
+                {product ? (
+                  <div className="flex items-center gap-3">
+                    <Thumb src={product.mainImageUrl} className="size-14" />
+                    <div className="min-w-0">
+                      <p
+                        title={product.name}
+                        className="line-clamp-2 text-sm font-medium text-gray-900"
                       >
-                        Change
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setProduct(null)}
-                      >
-                        Clear
-                      </Button>
+                        {product.name}
+                      </p>
+                      <div className="mt-1 flex gap-1.5">
+                        <Button
+                          size="sm"
+                          onClick={() => setIsPickingProduct(true)}
+                        >
+                          Change
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setProduct(null)}
+                        >
+                          Clear
+                        </Button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ) : (
-                <Button onClick={() => setIsPickingProduct(true)}>
-                  Select product
-                </Button>
-              )}
-            </Field>
-            <SelectField
-              label="Category"
-              required
-              disabled={isLoading}
-              placeholder={
-                isLoading ? "Loading categories…" : "Select a category"
+                ) : (
+                  <Button onClick={() => setIsPickingProduct(true)}>
+                    Select product
+                  </Button>
+                )}
+              </Field>
+              <SelectField
+                label="Category"
+                required
+                disabled={isLoading}
+                placeholder={
+                  isLoading ? "Loading categories…" : "Select a category"
+                }
+                value={categoryId}
+                options={(categories?.results ?? []).map((category) => ({
+                  value: category._id,
+                  label: category.name,
+                }))}
+                onChange={(event) => setCategoryId(event.target.value)}
+              />
+            </FormGrid>
+          </FormSection>
+          <FormSection
+            title="Search results"
+            description="Optional. How the reel appears on Google."
+          >
+            <SeoFields
+              values={seo}
+              onChange={(change) =>
+                setSeo((current) => ({ ...current, ...change }))
               }
-              value={categoryId}
-              options={(categories?.results ?? []).map((category) => ({
-                value: category._id,
-                label: category.name,
-              }))}
-              onChange={(event) => setCategoryId(event.target.value)}
+              imageAltPlaceholder="Describe the thumbnail"
             />
-          </FormGrid>
-        </FormSection>
-
-        <FormSection
-          title="Video"
-          description="Files are uploaded when you save."
-        >
-          <div className="grid grid-cols-2 gap-4 sm:max-w-md">
-            <FileField
-              label="Reel video"
-              required
-              kind="video"
-              value={video}
-              savedUrl={fileUrl(record?.videoUrl)}
-              onChange={setVideo}
-              disabled={isSaving}
-              previewClass="aspect-[9/16]"
-              helper="MP4, MOV or WEBM."
-            />
-            <FileField
-              label="Thumbnail"
-              required
-              value={thumbnail}
-              savedUrl={fileUrl(record?.thumbnailUrl)}
-              onChange={setThumbnail}
-              disabled={isSaving}
-              previewClass="aspect-[9/16]"
-              helper="JPG, PNG or WEBP, 9:16."
-            />
-          </div>
-        </FormSection>
-
-        <FormSection
-          title="Search results"
-          description="Optional. How the reel appears on Google."
-        >
-          <SeoFields
-            values={seo}
-            onChange={(change) =>
-              setSeo((current) => ({ ...current, ...change }))
-            }
-            imageAltPlaceholder="Describe the thumbnail"
-          />
-        </FormSection>
+          </FormSection>
+        </FormColumns>
       </FormDialog>
 
       {isPickingProduct ? (

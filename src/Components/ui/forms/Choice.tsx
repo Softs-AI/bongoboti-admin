@@ -167,7 +167,8 @@ export const RadioGroup = <T extends string>({
   options: readonly RadioOption<T>[];
   onChange: (value: T) => void;
   name?: string;
-  direction?: "row" | "column";
+  /** `grid` fills the width with equal cards. */
+  direction?: "row" | "column" | "grid";
   /** `card` puts each option in a bordered row, for choices that need reading. */
   variant?: "plain" | "card";
   disabled?: boolean;
@@ -185,7 +186,9 @@ export const RadioGroup = <T extends string>({
         className={
           direction === "row"
             ? `flex flex-wrap ${variant === "card" ? "gap-2" : "gap-x-5 gap-y-2"}`
-            : `grid ${variant === "card" ? "gap-2" : "gap-3"}`
+            : `grid ${variant === "card" ? "gap-2" : "gap-3"} ${
+                direction === "grid" ? "sm:grid-cols-2 2xl:grid-cols-4" : ""
+              }`
         }
       >
         {options.map((option) => (

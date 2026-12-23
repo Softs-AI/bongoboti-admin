@@ -1,4 +1,4 @@
-import { Button, Dialog, TextAreaField } from "@/Components/ui";
+import { FormDialog, FormSection, TextAreaField } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { adminAddOrderNoteApi } from "@/services/adminOrdersServices";
@@ -46,41 +46,33 @@ const AddOrderNoteModal = ({ handleClose, orderDetails }: Props) => {
   };
 
   return (
-    <Dialog
+    <FormDialog
       open
-      dismissible={false}
       onClose={handleClose}
       size="sm"
       title="Add note"
       description={
         orderDetails?.orderId ? `Order ${orderDetails.orderId}` : undefined
       }
-      footer={
-        <>
-          <Button onClick={handleClose}>Cancel</Button>
-          <Button
-            variant="primary"
-            loading={isLoading}
-            onClick={handleAddOrderNote}
-          >
-            Save note
-          </Button>
-        </>
-      }
+      submitLabel="Save note"
+      onSubmit={handleAddOrderNote}
+      saving={isLoading}
     >
-      <TextAreaField
-        label="Note"
-        required
-        autoFocus
-        rows={5}
-        helper="Enter saves the note."
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !isLoading) handleAddOrderNote();
-        }}
-      />
-    </Dialog>
+      <FormSection>
+        <TextAreaField
+          label="Note"
+          required
+          autoFocus
+          rows={5}
+          helper="Enter saves the note."
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !isLoading) handleAddOrderNote();
+          }}
+        />
+      </FormSection>
+    </FormDialog>
   );
 };
 

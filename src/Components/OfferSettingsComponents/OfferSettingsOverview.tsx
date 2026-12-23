@@ -1,17 +1,18 @@
 import AdminImageSelector from "@/Components/ReusableComponents/AdminImageSelector";
 import {
   SaveBar,
-  SectionNav,
   SettingsCard,
+  SettingsLayout,
+  SettingsSkeleton,
 } from "@/Components/SettingsUI/SettingsUI";
 import {
   Badge,
   CurrencyField,
   ErrorState,
+  FormBand,
   Panel,
   NumberField,
   SelectField,
-  Skeleton,
   Switch,
   TextField,
 } from "@/Components/ui";
@@ -27,6 +28,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { ChangeEvent, FormEvent, ReactNode, useState } from "react";
 import toast from "react-hot-toast";
+import {
+  FiImage,
+  FiPercent,
+  FiShoppingCart,
+  FiTruck,
+} from "react-icons/fi";
 import OfferScheduleEditor from "./OfferScheduleEditor";
 import { DEFAULT_SCHEDULE, isScheduleActive } from "./offerScheduleUtils";
 
@@ -80,10 +87,10 @@ const DISCOUNT_TYPES = [
 ];
 
 const SECTIONS = [
-  { id: "flat-discount", label: "Flat discount" },
-  { id: "free-delivery", label: "Free delivery" },
-  { id: "cart-discount", label: "Cart amount discount" },
-  { id: "offer-popup", label: "Offer popup" },
+  { id: "flat-discount", label: "Flat discount", icon: <FiPercent /> },
+  { id: "free-delivery", label: "Free delivery", icon: <FiTruck /> },
+  { id: "cart-discount", label: "Cart amount discount", icon: <FiShoppingCart /> },
+  { id: "offer-popup", label: "Offer popup", icon: <FiImage /> },
 ];
 
 const toAmount = (event: ChangeEvent<HTMLInputElement>) =>
@@ -114,6 +121,7 @@ const StatusPill = ({
 /** One offer: header with status and on/off switch, fields, then schedule. */
 const OfferCard = ({
   id,
+  icon,
   title,
   description,
   isActive,
@@ -123,6 +131,7 @@ const OfferCard = ({
   children,
 }: {
   id: string;
+  icon: ReactNode;
   title: string;
   description: string;
   isActive: boolean;
@@ -133,6 +142,7 @@ const OfferCard = ({
 }) => (
   <SettingsCard
     id={id}
+    icon={icon}
     title={title}
     description={description}
     action={
@@ -147,7 +157,9 @@ const OfferCard = ({
     }
   >
     <div>{children}</div>
-    <OfferScheduleEditor schedule={schedule} onChange={onScheduleChange} />
+    <FormBand className="bg-gray-50 px-5 py-4">
+      <OfferScheduleEditor schedule={schedule} onChange={onScheduleChange} />
+    </FormBand>
   </SettingsCard>
 );
 
@@ -218,22 +230,7 @@ const OfferSettingsOverview = () => {
     }
   };
 
-  if (isLoading) {
-    return (
-      <div
-        role="status"
-        aria-label="Loading"
-        className="grid grid-cols-1 gap-6 lg:grid-cols-[11rem_minmax(0,1fr)]"
-      >
-        <Skeleton className="hidden h-32 w-full lg:block" />
-        <div className="max-w-4xl space-y-5">
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-64 w-full" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <SettingsSkeleton />;
 
   // Saving over offers that were never read would reset them.
   if (isError) {
@@ -245,6 +242,23 @@ const OfferSettingsOverview = () => {
   }
 
   const { flatDiscount, freeDelivery, cartDiscount, popupBanner } = offers;
+  const asides = Object.fromEntries(
+    [
+      ["flat-discount", flatDiscount] as const,
+      ["free-delivery", freeDelivery] as const,
+      ["cart-discount", cartDiscount] as const,
+      ["offer-popup", popupBanner] as const,
+    ].map(([id, offer]) => [
+      id,
+      <span key={id} className="text-xs font-normal text-gray-500">
+        {!offer.isActive
+          ? "Off"
+          : isScheduleActive(offer.schedule)
+            ? "Live"
+            : "Scheduled"}
+      </span>,
+    ]),
+  );
   const flatPreview =
     flatDiscount.discountType === "PERCENT"
       ? `${flatDiscount.value}% OFF`
@@ -252,210 +266,207 @@ const OfferSettingsOverview = () => {
 
   return (
     <form onSubmit={handleSubmit}>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[11rem_minmax(0,1fr)]">
-        {/* The wrapper fills the row, which gives the sticky nav room to move. */}
-        <div className="hidden lg:block">
-          <SectionNav sections={SECTIONS} />
-        </div>
+      <SettingsLayout sections={SECTIONS} asides={asides}>
+        <p className="text-ui text-gray-500">
+          These offers apply to website checkout. Admin and landing page
+          orders aren't affected.
+        </p>
 
-        <div className="max-w-4xl min-w-0 space-y-5">
-          <p className="text-ui text-gray-500">
-            These offers apply to website checkout. Admin and landing page
-            orders aren't affected.
+        <OfferCard
+          id="flat-discount"
+          icon={<FiPercent />}
+          title="Flat discount"
+          description="Extra discount on every product, with a badge on product cards."
+          isActive={flatDiscount.isActive}
+          schedule={flatDiscount.schedule}
+          onToggle={(isActive) => update("flatDiscount", { isActive })}
+          onScheduleChange={(schedule) =>
+            update("flatDiscount", { schedule })
+          }
+        >
+          <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-3">
+            <TextField
+              label="Badge text"
+              placeholder="e.g. 11.11, Friday Deal"
+              value={flatDiscount.label}
+              maxLength={20}
+              onChange={(event) =>
+                update("flatDiscount", { label: event.target.value })
+              }
+            />
+            <SelectField
+              label="Discount type"
+              value={flatDiscount.discountType}
+              options={DISCOUNT_TYPES}
+              onChange={(event) =>
+                update("flatDiscount", {
+                  discountType: event.target.value as OfferDiscountType,
+                })
+              }
+            />
+            <NumberField
+              label={
+                flatDiscount.discountType === "PERCENT"
+                  ? "Discount"
+                  : "Discount per item"
+              }
+              min={0}
+              trailing={unitOf(flatDiscount.discountType)}
+              value={flatDiscount.value}
+              onChange={(event) =>
+                update("flatDiscount", { value: toAmount(event) })
+              }
+            />
+          </div>
+          <p className="mt-4 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+            Card badge:
+            <span className="rounded-sm bg-red-600 px-1.5 py-0.5 font-medium text-white">
+              {flatDiscount.label || "Offer"}
+            </span>
+            <span className="font-medium text-gray-900">{flatPreview}</span>
           </p>
+        </OfferCard>
 
-          <OfferCard
-            id="flat-discount"
-            title="Flat discount"
-            description="Extra discount on every product, with a badge on product cards."
-            isActive={flatDiscount.isActive}
-            schedule={flatDiscount.schedule}
-            onToggle={(isActive) => update("flatDiscount", { isActive })}
-            onScheduleChange={(schedule) =>
-              update("flatDiscount", { schedule })
-            }
-          >
-            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-3">
-              <TextField
-                label="Badge text"
-                placeholder="e.g. 11.11, Friday Deal"
-                value={flatDiscount.label}
-                maxLength={20}
-                onChange={(event) =>
-                  update("flatDiscount", { label: event.target.value })
-                }
-              />
-              <SelectField
-                label="Discount type"
-                value={flatDiscount.discountType}
-                options={DISCOUNT_TYPES}
-                onChange={(event) =>
-                  update("flatDiscount", {
-                    discountType: event.target.value as OfferDiscountType,
-                  })
-                }
-              />
-              <NumberField
-                label={
-                  flatDiscount.discountType === "PERCENT"
-                    ? "Discount"
-                    : "Discount per item"
-                }
-                min={0}
-                trailing={unitOf(flatDiscount.discountType)}
-                value={flatDiscount.value}
-                onChange={(event) =>
-                  update("flatDiscount", { value: toAmount(event) })
-                }
-              />
-            </div>
-            <p className="mt-4 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-              Card badge:
-              <span className="rounded-sm bg-red-600 px-1.5 py-0.5 font-medium text-white">
-                {flatDiscount.label || "Offer"}
-              </span>
-              <span className="font-medium text-gray-900">{flatPreview}</span>
-            </p>
-          </OfferCard>
+        <OfferCard
+          id="free-delivery"
+          icon={<FiTruck />}
+          title="Free delivery"
+          description="Delivery becomes free once the cart reaches a minimum amount."
+          isActive={freeDelivery.isActive}
+          schedule={freeDelivery.schedule}
+          onToggle={(isActive) => update("freeDelivery", { isActive })}
+          onScheduleChange={(schedule) =>
+            update("freeDelivery", { schedule })
+          }
+        >
+          <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+            <TextField
+              label="Label"
+              helper="Shown in the cart"
+              value={freeDelivery.label}
+              onChange={(event) =>
+                update("freeDelivery", { label: event.target.value })
+              }
+              placeholder="Free Delivery"
+            />
+            <CurrencyField
+              label="Minimum cart amount"
+              helper="0 makes delivery free on every order"
+              min={0}
+              value={freeDelivery.minCartAmount}
+              onChange={(event) =>
+                update("freeDelivery", { minCartAmount: toAmount(event) })
+              }
+            />
+          </div>
+        </OfferCard>
 
-          <OfferCard
-            id="free-delivery"
-            title="Free delivery"
-            description="Delivery becomes free once the cart reaches a minimum amount."
-            isActive={freeDelivery.isActive}
-            schedule={freeDelivery.schedule}
-            onToggle={(isActive) => update("freeDelivery", { isActive })}
-            onScheduleChange={(schedule) =>
-              update("freeDelivery", { schedule })
-            }
-          >
-            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
-              <TextField
-                label="Label"
-                helper="Shown in the cart"
-                value={freeDelivery.label}
-                onChange={(event) =>
-                  update("freeDelivery", { label: event.target.value })
-                }
-                placeholder="Free Delivery"
-              />
+        <OfferCard
+          id="cart-discount"
+          icon={<FiShoppingCart />}
+          title="Cart amount discount"
+          description="Extra discount once the cart reaches a minimum amount."
+          isActive={cartDiscount.isActive}
+          schedule={cartDiscount.schedule}
+          onToggle={(isActive) => update("cartDiscount", { isActive })}
+          onScheduleChange={(schedule) =>
+            update("cartDiscount", { schedule })
+          }
+        >
+          <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-6">
+            <TextField
+              label="Label"
+              helper="Shown in the cart"
+              className="sm:col-span-3"
+              value={cartDiscount.label}
+              onChange={(event) =>
+                update("cartDiscount", { label: event.target.value })
+              }
+              placeholder="Mega Saver"
+            />
+            <CurrencyField
+              label="Minimum cart amount"
+              className="sm:col-span-3"
+              min={0}
+              value={cartDiscount.minCartAmount}
+              onChange={(event) =>
+                update("cartDiscount", { minCartAmount: toAmount(event) })
+              }
+            />
+            <SelectField
+              label="Discount type"
+              className="sm:col-span-2"
+              value={cartDiscount.discountType}
+              options={DISCOUNT_TYPES}
+              onChange={(event) =>
+                update("cartDiscount", {
+                  discountType: event.target.value as OfferDiscountType,
+                })
+              }
+            />
+            <NumberField
+              label="Discount"
+              className="sm:col-span-2"
+              min={0}
+              trailing={unitOf(cartDiscount.discountType)}
+              value={cartDiscount.value}
+              onChange={(event) =>
+                update("cartDiscount", { value: toAmount(event) })
+              }
+            />
+            {cartDiscount.discountType === "PERCENT" ? (
               <CurrencyField
-                label="Minimum cart amount"
-                helper="0 makes delivery free on every order"
-                min={0}
-                value={freeDelivery.minCartAmount}
-                onChange={(event) =>
-                  update("freeDelivery", { minCartAmount: toAmount(event) })
-                }
-              />
-            </div>
-          </OfferCard>
-
-          <OfferCard
-            id="cart-discount"
-            title="Cart amount discount"
-            description="Extra discount once the cart reaches a minimum amount."
-            isActive={cartDiscount.isActive}
-            schedule={cartDiscount.schedule}
-            onToggle={(isActive) => update("cartDiscount", { isActive })}
-            onScheduleChange={(schedule) =>
-              update("cartDiscount", { schedule })
-            }
-          >
-            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-6">
-              <TextField
-                label="Label"
-                helper="Shown in the cart"
-                className="sm:col-span-3"
-                value={cartDiscount.label}
-                onChange={(event) =>
-                  update("cartDiscount", { label: event.target.value })
-                }
-                placeholder="Mega Saver"
-              />
-              <CurrencyField
-                label="Minimum cart amount"
-                className="sm:col-span-3"
-                min={0}
-                value={cartDiscount.minCartAmount}
-                onChange={(event) =>
-                  update("cartDiscount", { minCartAmount: toAmount(event) })
-                }
-              />
-              <SelectField
-                label="Discount type"
-                className="sm:col-span-2"
-                value={cartDiscount.discountType}
-                options={DISCOUNT_TYPES}
-                onChange={(event) =>
-                  update("cartDiscount", {
-                    discountType: event.target.value as OfferDiscountType,
-                  })
-                }
-              />
-              <NumberField
-                label="Discount"
+                label="Maximum discount"
+                helper="0 means no limit"
                 className="sm:col-span-2"
                 min={0}
-                trailing={unitOf(cartDiscount.discountType)}
-                value={cartDiscount.value}
+                value={cartDiscount.maxDiscount}
                 onChange={(event) =>
-                  update("cartDiscount", { value: toAmount(event) })
+                  update("cartDiscount", { maxDiscount: toAmount(event) })
                 }
               />
-              {cartDiscount.discountType === "PERCENT" ? (
-                <CurrencyField
-                  label="Maximum discount"
-                  helper="0 means no limit"
-                  className="sm:col-span-2"
-                  min={0}
-                  value={cartDiscount.maxDiscount}
-                  onChange={(event) =>
-                    update("cartDiscount", { maxDiscount: toAmount(event) })
-                  }
-                />
-              ) : null}
-            </div>
-          </OfferCard>
+            ) : null}
+          </div>
+        </OfferCard>
 
-          <OfferCard
-            id="offer-popup"
-            title="Offer popup"
-            description="Shown once per visit while live, instead of the regular welcome popup."
-            isActive={popupBanner.isActive}
-            schedule={popupBanner.schedule}
-            onToggle={(isActive) => update("popupBanner", { isActive })}
-            onScheduleChange={(schedule) => update("popupBanner", { schedule })}
-          >
-            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-5 sm:grid-cols-[10rem_minmax(0,1fr)]">
-              <AdminImageSelector
-                label="Image, 500×500 px"
-                newImage={popupBanner.imageUrl}
-                previousImage={popupBanner.imageUrl}
-                setNewImage={(file) =>
-                  file
-                    ? handleUploadImage(file)
-                    : update("popupBanner", { imageUrl: "" })
-                }
-              />
-              <TextField
-                label="Link when clicked"
-                helper="e.g. /offers or a full URL"
-                value={popupBanner.redirectUrl}
-                onChange={(event) =>
-                  update("popupBanner", { redirectUrl: event.target.value })
-                }
-              />
-            </div>
-          </OfferCard>
+        <OfferCard
+          id="offer-popup"
+          icon={<FiImage />}
+          title="Offer popup"
+          description="Shown once per visit while live, instead of the regular welcome popup."
+          isActive={popupBanner.isActive}
+          schedule={popupBanner.schedule}
+          onToggle={(isActive) => update("popupBanner", { isActive })}
+          onScheduleChange={(schedule) => update("popupBanner", { schedule })}
+        >
+          <div className="grid grid-cols-1 items-start gap-x-6 gap-y-5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+            <AdminImageSelector
+              label="Image, 500×500 px"
+              newImage={popupBanner.imageUrl}
+              previousImage={popupBanner.imageUrl}
+              setNewImage={(file) =>
+                file
+                  ? handleUploadImage(file)
+                  : update("popupBanner", { imageUrl: "" })
+              }
+            />
+            <TextField
+              label="Link when clicked"
+              helper="e.g. /offers or a full URL"
+              value={popupBanner.redirectUrl}
+              onChange={(event) =>
+                update("popupBanner", { redirectUrl: event.target.value })
+              }
+            />
+          </div>
+        </OfferCard>
 
-          <SaveBar
-            isDirty={isDirty}
-            isSaving={saving}
-            onDiscard={() => setOffers(savedOffers)}
-          />
-        </div>
-      </div>
+        <SaveBar
+          isDirty={isDirty}
+          isSaving={saving}
+          onDiscard={() => setOffers(savedOffers)}
+        />
+      </SettingsLayout>
     </form>
   );
 };

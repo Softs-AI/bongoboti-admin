@@ -3,6 +3,7 @@ import {
   DateField,
   FormDialog,
   FormGrid,
+  FormSection,
   PercentField,
   SelectField,
   TextField,
@@ -80,46 +81,48 @@ const AddOrEditCouponModal = ({
       saving={isSaving}
       submitDisabled={!form.couponCode.trim() || !form.expiryDate}
     >
-      <FormGrid>
-        <TextField
-          label="Coupon code"
-          required
-          className="sm:col-span-full"
-          helper="What the customer types at checkout."
-          value={form.couponCode}
-          placeholder="e.g. EID10"
-          onChange={(event) => change({ couponCode: event.target.value })}
-        />
-        <SelectField
-          label="Discount type"
-          value={form.discountType}
-          options={[
-            { value: "FIXED", label: "Fixed amount" },
-            { value: "PERCENTAGE", label: "Percentage" },
-          ]}
-          onChange={(event) => change({ discountType: event.target.value })}
-        />
-        <DiscountField
-          label="Discount"
-          value={form.discountAmount}
-          onChange={(event) =>
-            change({ discountAmount: Number(event.target.value) })
-          }
-        />
-        <CurrencyField
-          label="Minimum order"
-          value={form.minimumOrderAmount}
-          onChange={(event) =>
-            change({ minimumOrderAmount: Number(event.target.value) })
-          }
-        />
-        <DateField
-          label="Expiry date"
-          required
-          value={form.expiryDate}
-          onChange={(expiryDate) => change({ expiryDate })}
-        />
-      </FormGrid>
+      <FormSection>
+        <FormGrid>
+          <TextField
+            label="Coupon code"
+            required
+            className="sm:col-span-full"
+            helper="What the customer types at checkout."
+            value={form.couponCode}
+            placeholder="e.g. EID10"
+            onChange={(event) => change({ couponCode: event.target.value })}
+          />
+          <SelectField
+            label="Discount type"
+            value={form.discountType}
+            options={[
+              { value: "FIXED", label: "Fixed amount" },
+              { value: "PERCENTAGE", label: "Percentage" },
+            ]}
+            onChange={(event) => change({ discountType: event.target.value })}
+          />
+          <DiscountField
+            label="Discount"
+            value={form.discountAmount}
+            onChange={(event) =>
+              change({ discountAmount: Number(event.target.value) })
+            }
+          />
+          <CurrencyField
+            label="Minimum order"
+            value={form.minimumOrderAmount}
+            onChange={(event) =>
+              change({ minimumOrderAmount: Number(event.target.value) })
+            }
+          />
+          <DateField
+            label="Expiry date"
+            required
+            value={form.expiryDate}
+            onChange={(expiryDate) => change({ expiryDate })}
+          />
+        </FormGrid>
+      </FormSection>
     </FormDialog>
   );
 };

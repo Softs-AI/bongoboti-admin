@@ -1,4 +1,4 @@
-import { Button, Dialog, TextAreaField } from "@/Components/ui";
+import { FormDialog, FormSection, TextAreaField } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { adminAddOrderNoteApi } from "@/services/adminOrdersServices";
@@ -73,44 +73,40 @@ const SendSingleSmsModal = ({ handleClose, orderDetails }: Props) => {
   const messageCount = Math.ceil(message.length / 160);
 
   return (
-    <Dialog
+    <FormDialog
       open
-      dismissible={false}
       onClose={handleClose}
       title="Send SMS"
       description={[orderDetails?.name, orderDetails?.phoneNumber]
         .filter(Boolean)
         .join(", ")}
-      footer={
-        <>
-          <Button onClick={handleClose}>Cancel</Button>
-          <Button variant="primary" loading={isBusy} onClick={handleSend}>
-            Send SMS
-          </Button>
-        </>
-      }
+      submitLabel="Send SMS"
+      onSubmit={handleSend}
+      saving={isBusy}
     >
-      <TextAreaField
-        label="Message"
-        required
-        rows={9}
-        placeholder="Write the message here"
-        value={message}
-        onChange={(event) => setMessage(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !isBusy) handleSend();
-        }}
-        helper={
-          <span className="flex flex-wrap justify-between gap-x-4 tabular-nums">
-            <span>
-              {message.length} characters, {messageCount} SMS. Enter sends the
-              message.
+      <FormSection>
+        <TextAreaField
+          label="Message"
+          required
+          rows={9}
+          placeholder="Write the message here"
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !isBusy) handleSend();
+          }}
+          helper={
+            <span className="flex flex-wrap justify-between gap-x-4 tabular-nums">
+              <span>
+                {message.length} characters, {messageCount} SMS. Enter sends the
+                message.
+              </span>
+              <span>Cost ৳{(messageCount * 0.35).toFixed(2)}</span>
             </span>
-            <span>Cost ৳{(messageCount * 0.35).toFixed(2)}</span>
-          </span>
-        }
-      />
-    </Dialog>
+          }
+        />
+      </FormSection>
+    </FormDialog>
   );
 };
 

@@ -1,5 +1,5 @@
+import AiWriterBand from "@/Components/ReusableComponents/AiWriterBand";
 import {
-  Button,
   FormGrid,
   FormSection,
   TextAreaField,
@@ -48,25 +48,17 @@ const BasicsSection = ({ editor }: { editor: ProductEditorState }) => {
         placeholder="Shown on product cards and listings"
       />
 
-      <div className="border-t border-line pt-5">
-        <TextAreaField
-          label="Write the content with AI"
-          rows={2}
-          value={ai.notes}
-          onChange={(event) => ai.setNotes(event.target.value)}
-          disabled={ai.isFilling}
-          placeholder="Optional notes, e.g. fabric, weave, occasion, colour, what makes it special"
-          helper="Fills the brief, descriptions, FAQs, SEO fields and classification from the product name. Pricing, stock and images stay as they are."
-        />
-        <Button
-          className="mt-3"
-          onClick={ai.autofill}
-          loading={ai.isFilling}
-          disabled={!formik.values.name?.trim()}
-        >
-          Auto fill by AI
-        </Button>
-      </div>
+      <AiWriterBand
+        title="Write the content with AI"
+        description="Fills the brief, descriptions, FAQs, SEO fields and classification from the product name. Pricing, stock and images stay as they are."
+        notes={ai.notes}
+        onNotesChange={ai.setNotes}
+        placeholder="Optional notes, e.g. fabric, weave, occasion, colour, what makes it special"
+        action="Auto fill by AI"
+        onRun={ai.autofill}
+        running={ai.isFilling}
+        disabled={!formik.values.name?.trim()}
+      />
     </FormSection>
   );
 };

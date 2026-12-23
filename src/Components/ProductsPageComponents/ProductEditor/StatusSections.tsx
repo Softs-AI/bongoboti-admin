@@ -16,6 +16,7 @@ const StatusSections = ({ editor }: { editor: ProductEditorState }) => {
         description={`${PRODUCT_FLAGS.filter(({ name }) => isOn(name)).length} of ${PRODUCT_FLAGS.length} enabled`}
       >
         <ProductFlagSwitches
+          tiles
           isOn={isOn}
           onChange={(flag, checked) =>
             formik.setFieldValue(flag, checked ? "true" : "false")

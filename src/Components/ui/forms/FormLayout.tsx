@@ -1,11 +1,10 @@
 import { ReactNode } from "react";
+import { Panel } from "../Page";
 
-/**
- * Group of fields with its title. The title sits beside the fields when there is
- * room and above them in dialogs and on phones. Sections split by a hairline.
- */
+/** Group of fields on its own white card, in pages and in dialogs. */
 export const FormSection = ({
   id,
+  icon,
   title,
   description,
   aside,
@@ -14,39 +13,70 @@ export const FormSection = ({
 }: {
   /** Target for a section nav. */
   id?: string;
-  title: ReactNode;
+  icon?: ReactNode;
+  /** Leave out when the dialog has one group: its own title says it. */
+  title?: ReactNode;
   description?: ReactNode;
-  /** Under the title: a link, a switch or a status. */
+  /** Right of the title: a button, a switch or a status. */
   aside?: ReactNode;
   className?: string;
   children: ReactNode;
 }) => (
-  <section
+  <Panel
     id={id}
-    className={`@container scroll-mt-5 border-t border-line py-6 first:border-t-0 first:pt-0 last:pb-0 ${className}`}
+    icon={icon}
+    title={title}
+    description={description}
+    actions={aside}
+    className={className}
   >
-    <div className="grid gap-x-10 gap-y-4 @3xl:grid-cols-[14rem_minmax(0,1fr)]">
-      <header className="min-w-0">
-        <h2 className="text-heading font-semibold text-gray-900">{title}</h2>
-        {description ? (
-          <p className="mt-1 max-w-[70ch] text-xs text-gray-500">
-            {description}
-          </p>
-        ) : null}
-        {aside ? <div className="mt-3">{aside}</div> : null}
-      </header>
-      <div className="flex min-w-0 flex-col gap-5">{children}</div>
+    <div className={`flex flex-col gap-5 ${
+        !title ? "" : description || icon ? "py-1" : "-mt-1.5 pb-1"
+      }`}>
+      {children}
     </div>
-  </section>
+  </Panel>
+);
+
+/** Tinted strip that closes a titled `FormSection`, edge to edge. */
+export const FormBand = ({
+  className = "",
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) => (
+  <div
+    className={`relative -mx-5 -mb-5 overflow-hidden rounded-b-lg border-t border-line ${className}`}
+  >
+    {children}
+  </div>
+);
+
+/** Fields on the left, pictures or files in a narrow column beside them. */
+export const FormColumns = ({
+  aside,
+  children,
+}: {
+  aside: ReactNode;
+  children: ReactNode;
+}) => (
+  <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="flex min-w-0 flex-col gap-5">{children}</div>
+    <div className="flex min-w-0 flex-col gap-5">{aside}</div>
+  </div>
 );
 
 const COLUMNS = {
   1: "",
-  2: "sm:grid-cols-2",
-  3: "sm:grid-cols-2 lg:grid-cols-3",
+  2: "@md:grid-cols-2",
+  3: "@md:grid-cols-2 @xl:grid-cols-3",
 };
 
-/** Fields side by side. Give a wide one `className="sm:col-span-full"`. */
+/**
+ * Fields side by side, as many as its own width allows. Give a wide one
+ * `className="sm:col-span-full"`.
+ */
 export const FormGrid = ({
   cols = 2,
   className = "",
@@ -56,10 +86,12 @@ export const FormGrid = ({
   className?: string;
   children: ReactNode;
 }) => (
-  <div
-    className={`grid grid-cols-1 items-start gap-x-4 gap-y-5 ${COLUMNS[cols]} ${className}`}
-  >
-    {children}
+  <div className={`@container min-w-0 ${className}`}>
+    <div
+      className={`grid grid-cols-1 items-start gap-x-4 gap-y-5 ${COLUMNS[cols]}`}
+    >
+      {children}
+    </div>
   </div>
 );
 

@@ -1,6 +1,6 @@
 import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import { FormEventHandler, ReactNode, useId } from "react";
-import { Button, Dialog, DialogSize } from "../ui";
+import { Button, Dialog, DialogSize, FormSection } from "../ui";
 
 interface Props {
   title: string;
@@ -32,6 +32,7 @@ const ProductQuickEditModal = ({
     <Dialog
       open
       dismissible={false}
+      canvas
       onClose={onClose}
       size={size}
       title={title}
@@ -58,9 +59,8 @@ const ProductQuickEditModal = ({
         id={formId}
         onSubmit={onSubmit}
         noValidate
-        className="flex flex-col gap-5"
       >
-        {children}
+        <FormSection>{children}</FormSection>
       </form>
     </Dialog>
   );

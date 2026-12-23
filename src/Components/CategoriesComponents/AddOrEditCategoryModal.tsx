@@ -1,4 +1,5 @@
 import {
+  FormColumns,
   FormDialog,
   FormGrid,
   FormSection,
@@ -140,80 +141,87 @@ const AddOrEditCategoryModal = ({
         form.name?.length === 0 || productType?.name?.length === 0
       }
     >
-      <FormSection title="Category details">
-        <FormGrid>
-          <TextField
-            label="Category name"
-            required
-            value={form.name ?? ""}
-            placeholder="Enter category name"
-            onChange={({ target }) => {
-              change({ name: target.value });
-              if (!isEdit && target.value)
-                setSlug(toNameSlug(target.value) ?? "");
-            }}
-          />
-          <TextField
-            label="Slug"
-            helper="Used in the website address. Filled in from the name."
-            value={slug ?? ""}
-            placeholder="category-slug"
-            onChange={(event) => setSlug(event.target.value)}
-          />
-          <SelectField
-            label="Product type"
-            required
-            className="sm:col-span-full"
-            placeholder="Select product type"
-            value={productType?.id ?? ""}
-            options={(productTypes?.results ?? []).map((item) => ({
-              value: item._id,
-              label: item.name,
-            }))}
-            onChange={({ target }) => {
-              const selected = productTypes?.results.find(
-                (item) => item._id === target.value,
-              );
-              if (selected)
-                setProductType({ id: selected._id, name: selected.slug });
-            }}
-          />
-          <AdminImageSelector
-            label="Logo (50 × 50)"
-            newImage={form.imageUrl}
-            previousImage={record?.imageUrl}
-            setNewImage={(file) =>
-              uploadPickedImage(file, (imageUrl) => change({ imageUrl }))
-            }
-          />
-          <AdminImageSelector
-            label="Banner (1980 × 200)"
-            newImage={form.banner}
-            previousImage={record?.banner}
-            setNewImage={(file) =>
-              uploadPickedImage(file, (banner) => change({ banner }))
-            }
-          />
-        </FormGrid>
-      </FormSection>
-      <FormSection
-        title="Search results"
-        description="Optional. How the category appears on Google."
+      <FormColumns
+        aside={
+          <FormSection title="Images">
+            <AdminImageSelector
+              label="Logo (50 × 50)"
+              newImage={form.imageUrl}
+              previousImage={record?.imageUrl}
+              setNewImage={(file) =>
+                uploadPickedImage(file, (imageUrl) => change({ imageUrl }))
+              }
+            />
+            <AdminImageSelector
+              label="Banner (1980 × 200)"
+              newImage={form.banner}
+              previousImage={record?.banner}
+              setNewImage={(file) =>
+                uploadPickedImage(file, (banner) => change({ banner }))
+              }
+            />
+          </FormSection>
+        }
       >
-        <SeoFields
-          values={form}
-          onChange={change}
-          imageAltPlaceholder="Describe the category image"
-        />
-      </FormSection>
-      <FormSection title="Description">
-        <CustomTextEditorTwo
-          label=""
-          placeholder="Write about the category"
-          value={form.description || ""}
-          handleChange={(description) => change({ description })}
-        />
-      </FormSection>
+        <FormSection title="Category details">
+          <FormGrid>
+            <TextField
+              label="Category name"
+              required
+              value={form.name ?? ""}
+              placeholder="Enter category name"
+              onChange={({ target }) => {
+                change({ name: target.value });
+                if (!isEdit && target.value)
+                  setSlug(toNameSlug(target.value) ?? "");
+              }}
+            />
+            <TextField
+              label="Slug"
+              helper="Used in the website address. Filled in from the name."
+              value={slug ?? ""}
+              placeholder="category-slug"
+              onChange={(event) => setSlug(event.target.value)}
+            />
+            <SelectField
+              label="Product type"
+              required
+              className="sm:col-span-full"
+              placeholder="Select product type"
+              value={productType?.id ?? ""}
+              options={(productTypes?.results ?? []).map((item) => ({
+                value: item._id,
+                label: item.name,
+              }))}
+              onChange={({ target }) => {
+                const selected = productTypes?.results.find(
+                  (item) => item._id === target.value,
+                );
+                if (selected)
+                  setProductType({ id: selected._id, name: selected.slug });
+              }}
+            />
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Description">
+          <CustomTextEditorTwo
+            label=""
+            placeholder="Write about the category"
+            value={form.description || ""}
+            handleChange={(description) => change({ description })}
+          />
+        </FormSection>
+        <FormSection
+          title="Search results"
+          description="Optional. How the category appears on Google."
+        >
+          <SeoFields
+            values={form}
+            onChange={change}
+            imageAltPlaceholder="Describe the category image"
+          />
+        </FormSection>
+      </FormColumns>
     </FormDialog>
   );
 };

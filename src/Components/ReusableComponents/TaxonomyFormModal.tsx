@@ -1,4 +1,5 @@
 import {
+  FormColumns,
   FormDialog,
   FormGrid,
   FormSection,
@@ -146,54 +147,61 @@ const TaxonomyFormModal = ({
       onRetry={load}
       submitDisabled={!form.name.trim()}
     >
-      <FormSection title={`${singular} details`}>
-        <FormGrid cols={1}>
-          <TextField
-            label={`${singular} name`}
-            required
-            helper={
-              form.name
-                ? `Website address: ${toNameSlug(form.name)}`
-                : undefined
-            }
-            value={form.name}
-            placeholder={config.namePlaceholder}
-            onChange={(event) => change({ name: event.target.value })}
-          />
-          <TextAreaField
-            label="Brief"
-            helper="A short summary shown at the top of its page."
-            value={form.brief}
-            placeholder={config.briefPlaceholder}
-            onChange={(event) => change({ brief: event.target.value })}
-          />
-          <AdminImageSelector
-            label="Image"
-            newImage={form.imageUrl}
-            previousImage={isEdit ? form.imageUrl : ""}
-            setNewImage={handleImage}
-          />
-        </FormGrid>
-      </FormSection>
-      <FormSection
-        title="Search results"
-        description={`Optional. How the ${lower} appears on Google.`}
+      <FormColumns
+        aside={
+          <FormSection title="Image">
+            <AdminImageSelector
+              label="Image"
+              newImage={form.imageUrl}
+              previousImage={isEdit ? form.imageUrl : ""}
+              setNewImage={handleImage}
+            />
+          </FormSection>
+        }
       >
-        <SeoFields
-          values={form}
-          onChange={change}
-          withImageAlt={false}
-          keywordsPlaceholder="wedding, eid, puja"
-        />
-      </FormSection>
-      <FormSection title="Description">
-        <CustomTextEditorTwo
-          label=""
-          placeholder={`Write about the ${lower}`}
-          value={form.description}
-          handleChange={(description) => change({ description })}
-        />
-      </FormSection>
+        <FormSection title={`${singular} details`}>
+          <FormGrid cols={1}>
+            <TextField
+              label={`${singular} name`}
+              required
+              helper={
+                form.name
+                  ? `Website address: ${toNameSlug(form.name)}`
+                  : undefined
+              }
+              value={form.name}
+              placeholder={config.namePlaceholder}
+              onChange={(event) => change({ name: event.target.value })}
+            />
+            <TextAreaField
+              label="Brief"
+              helper="A short summary shown at the top of its page."
+              value={form.brief}
+              placeholder={config.briefPlaceholder}
+              onChange={(event) => change({ brief: event.target.value })}
+            />
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Description">
+          <CustomTextEditorTwo
+            label=""
+            placeholder={`Write about the ${lower}`}
+            value={form.description}
+            handleChange={(description) => change({ description })}
+          />
+        </FormSection>
+        <FormSection
+          title="Search results"
+          description={`Optional. How the ${lower} appears on Google.`}
+        >
+          <SeoFields
+            values={form}
+            onChange={change}
+            withImageAlt={false}
+            keywordsPlaceholder="wedding, eid, puja"
+          />
+        </FormSection>
+      </FormColumns>
     </FormDialog>
   );
 };

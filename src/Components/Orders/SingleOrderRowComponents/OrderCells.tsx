@@ -180,7 +180,7 @@ export const OrderPhoneCell = ({
     <div className="text-right">
       <StatusBadge status={order.orderStatus} />
     </div>
-    <div className="col-span-2 flex items-center justify-between gap-2">
+    <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
       <OrderPhone order={order} />
       <div className="flex shrink-0 items-center gap-2">
         <PreOrderNote order={order} />

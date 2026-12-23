@@ -1,4 +1,3 @@
-import { FORM_PAGE_CLASS } from "@/Components/SettingsUI/SettingsUI";
 import {
   Button,
   FileField,
@@ -6,7 +5,6 @@ import {
   FormGrid,
   FormSection,
   PageHeader,
-  Panel,
   SelectField,
   Skeleton,
   TextField,
@@ -195,7 +193,7 @@ const UserProfile = () => {
 
   if (isUserDetailsLoading || !isLoaded)
     return (
-      <div role="status" aria-label="Loading" className={FORM_PAGE_CLASS}>
+      <div role="status" aria-label="Loading">
         <Skeleton className="mb-5 h-7 w-32" />
         <Skeleton className="h-96 w-full" />
       </div>
@@ -212,7 +210,6 @@ const UserProfile = () => {
     <form
       onSubmit={formik.handleSubmit}
       noValidate
-      className={FORM_PAGE_CLASS}
     >
       <PageHeader
         title="Profile"
@@ -223,7 +220,7 @@ const UserProfile = () => {
         }
       />
 
-      <Panel>
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[20rem_minmax(0,1fr)]">
         <FormSection
           title="Profile picture"
           description="Shown to other admins."
@@ -243,70 +240,72 @@ const UserProfile = () => {
             }}
           />
         </FormSection>
-        <FormSection title="Contact details">
-          <FormGrid>
-            <TextField
-              {...bind("name")}
-              label="Full name"
-              required
-              autoComplete="name"
-            />
-            <TextField
-              {...bind("email")}
-              label="Email"
-              type="email"
-              autoComplete="email"
-            />
-            <TextField
-              {...bind("phone")}
-              label="Phone"
-              required
-              inputMode="tel"
-              autoComplete="tel"
-            />
-            <TextField
-              id="emergencyPhone"
-              name="emergencyPhone"
-              label="Emergency phone"
-              inputMode="tel"
-            />
-          </FormGrid>
-        </FormSection>
-        <FormSection title="Address">
-          <FormGrid>
-            <SelectField
-              {...bind("division")}
-              label="Division"
-              required
-              placeholder="Select division"
-              options={toOptions(divisions)}
-            />
-            <SelectField
-              {...bind("district")}
-              label="District"
-              required
-              placeholder={
-                formik.values.division
-                  ? "Select district"
-                  : "Select a division first"
-              }
-              options={toOptions(districts)}
-            />
-            <TextField
-              {...bind("deliveryAddress")}
-              label="Address"
-              required
-              className="sm:col-span-full"
-              autoComplete="street-address"
-            />
-            <TextField
-              {...bind("zipCode")}
-              label="ZIP code"
-              autoComplete="postal-code"
-            />
-          </FormGrid>
-        </FormSection>
-      </Panel>
+        <div className="flex min-w-0 flex-col gap-5">
+          <FormSection title="Contact details">
+            <FormGrid>
+              <TextField
+                {...bind("name")}
+                label="Full name"
+                required
+                autoComplete="name"
+              />
+              <TextField
+                {...bind("email")}
+                label="Email"
+                type="email"
+                autoComplete="email"
+              />
+              <TextField
+                {...bind("phone")}
+                label="Phone"
+                required
+                inputMode="tel"
+                autoComplete="tel"
+              />
+              <TextField
+                id="emergencyPhone"
+                name="emergencyPhone"
+                label="Emergency phone"
+                inputMode="tel"
+              />
+            </FormGrid>
+          </FormSection>
+          <FormSection title="Address">
+            <FormGrid>
+              <SelectField
+                {...bind("division")}
+                label="Division"
+                required
+                placeholder="Select division"
+                options={toOptions(divisions)}
+              />
+              <SelectField
+                {...bind("district")}
+                label="District"
+                required
+                placeholder={
+                  formik.values.division
+                    ? "Select district"
+                    : "Select a division first"
+                }
+                options={toOptions(districts)}
+              />
+              <TextField
+                {...bind("deliveryAddress")}
+                label="Address"
+                required
+                className="sm:col-span-full"
+                autoComplete="street-address"
+              />
+              <TextField
+                {...bind("zipCode")}
+                label="ZIP code"
+                autoComplete="postal-code"
+              />
+            </FormGrid>
+          </FormSection>
+        </div>
+      </div>
       <FormFooter>
         <Button
           type="submit"

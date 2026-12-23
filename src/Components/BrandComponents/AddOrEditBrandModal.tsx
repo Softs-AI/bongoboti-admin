@@ -1,4 +1,10 @@
-import { FormDialog, FormGrid, FormSection, TextField } from "@/Components/ui";
+import {
+  FormColumns,
+  FormDialog,
+  FormGrid,
+  FormSection,
+  TextField,
+} from "@/Components/ui";
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import {
   getAdminSingleBrandDetailsApi,
@@ -102,69 +108,76 @@ const AddOrEditBrandModal = ({
       onRetry={refetch}
       submitDisabled={!form.name?.trim()}
     >
-      <FormSection title="Brand details">
-        <FormGrid>
-          <TextField
-            label="Brand name"
-            required
-            value={form.name ?? ""}
-            placeholder="Enter brand name"
-            onChange={({ target }) =>
-              change({
-                name: target.value,
-                ...(!isEdit && target.value
-                  ? { slug: toNameSlug(target.value) }
-                  : {}),
-              })
-            }
-          />
-          <TextField
-            label="Slug"
-            helper={
-              isEdit
-                ? "Used in the website address."
-                : "Used in the website address. Filled in from the name."
-            }
-            value={form.slug ?? ""}
-            placeholder="brand-slug"
-            onChange={(event) => change({ slug: event.target.value })}
-          />
-          <AdminImageSelector
-            label="Logo"
-            newImage={form.imageUrl}
-            previousImage={record?.imageUrl}
-            setNewImage={(file) =>
-              uploadPickedImage(file, (imageUrl) => change({ imageUrl }))
-            }
-          />
-          <AdminImageSelector
-            label="Banner"
-            newImage={form.banner}
-            previousImage={record?.banner}
-            setNewImage={(file) =>
-              uploadPickedImage(file, (banner) => change({ banner }))
-            }
-          />
-        </FormGrid>
-      </FormSection>
-      <FormSection
-        title="Search results"
-        description="Optional. How the brand appears on Google."
+      <FormColumns
+        aside={
+          <FormSection title="Images">
+            <AdminImageSelector
+              label="Logo"
+              newImage={form.imageUrl}
+              previousImage={record?.imageUrl}
+              setNewImage={(file) =>
+                uploadPickedImage(file, (imageUrl) => change({ imageUrl }))
+              }
+            />
+            <AdminImageSelector
+              label="Banner"
+              newImage={form.banner}
+              previousImage={record?.banner}
+              setNewImage={(file) =>
+                uploadPickedImage(file, (banner) => change({ banner }))
+              }
+            />
+          </FormSection>
+        }
       >
-        <SeoFields
-          values={form}
-          onChange={change}
-          imageAltPlaceholder="Describe the brand image"
-        />
-      </FormSection>
-      <FormSection title="Description">
-        <CustomTextEditorTwo
-          label=""
-          placeholder="Write about the brand"
-          value={form.description || ""}
-          handleChange={(description) => change({ description })}
-        />
-      </FormSection>
+        <FormSection title="Brand details">
+          <FormGrid>
+            <TextField
+              label="Brand name"
+              required
+              value={form.name ?? ""}
+              placeholder="Enter brand name"
+              onChange={({ target }) =>
+                change({
+                  name: target.value,
+                  ...(!isEdit && target.value
+                    ? { slug: toNameSlug(target.value) }
+                    : {}),
+                })
+              }
+            />
+            <TextField
+              label="Slug"
+              helper={
+                isEdit
+                  ? "Used in the website address."
+                  : "Used in the website address. Filled in from the name."
+              }
+              value={form.slug ?? ""}
+              placeholder="brand-slug"
+              onChange={(event) => change({ slug: event.target.value })}
+            />
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Description">
+          <CustomTextEditorTwo
+            label=""
+            placeholder="Write about the brand"
+            value={form.description || ""}
+            handleChange={(description) => change({ description })}
+          />
+        </FormSection>
+        <FormSection
+          title="Search results"
+          description="Optional. How the brand appears on Google."
+        >
+          <SeoFields
+            values={form}
+            onChange={change}
+            imageAltPlaceholder="Describe the brand image"
+          />
+        </FormSection>
+      </FormColumns>
     </FormDialog>
   );
 };

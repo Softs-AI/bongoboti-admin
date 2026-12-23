@@ -25,11 +25,16 @@ export const ImageField = ({
   value,
   onChange,
   helper,
+  previewClass = "h-40",
+  className,
 }: {
   label: string;
   value: string;
   onChange: (key: string) => void;
   helper?: string;
+  /** Shape of the box. */
+  previewClass?: string;
+  className?: string;
 }) => {
   const [isUploading, setIsUploading] = useState(false);
   return (
@@ -38,7 +43,8 @@ export const ImageField = ({
       helper={helper}
       value={imageSrc(value) || null}
       loading={isUploading}
-      previewClass="h-40"
+      previewClass={previewClass}
+      className={className}
       onChange={async (file) => {
         if (!file) {
           onChange("");
@@ -106,10 +112,10 @@ export const ItemsEditor = <T extends object>({
   return (
     <Field label={title} group>
       {items.length ? (
-        <ol className="m-0 list-none divide-y divide-line rounded-md border border-line p-0">
+        <ol className="m-0 list-none divide-y divide-line overflow-hidden rounded-lg border border-line p-0">
           {items.map((item, index) => (
-            <li key={index} className="m-0 flex items-start gap-3 p-3">
-              <span className="mt-2 w-4 shrink-0 text-xs text-gray-500 tabular-nums">
+            <li key={index} className="m-0 flex items-start gap-3 p-3 sm:p-4">
+              <span className={`flex size-6 shrink-0 items-center justify-center rounded-md bg-gray-100 text-xs font-medium text-gray-600 tabular-nums ${isSingle ? "mt-1.5" : ""}`}>
                 {index + 1}
               </span>
               <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 md:grid-cols-12">
@@ -178,11 +184,15 @@ export const ItemsEditor = <T extends object>({
             </li>
           ))}
         </ol>
-      ) : null}
+      ) : (
+        <p className="rounded-lg border border-dashed border-line px-4 py-5 text-center text-ui text-gray-500">
+          None added yet
+        </p>
+      )}
       {!max || items.length < max ? (
         <Button
           size="sm"
-          className={items.length ? "mt-3" : ""}
+          className="mt-3"
           icon={<FiPlus />}
           onClick={() => onChange([...items, newItem()])}
         >

@@ -1,4 +1,10 @@
-import { FileField, FormDialog, SelectField, TextField } from "@/Components/ui";
+import {
+  FileField,
+  FormDialog,
+  FormSection,
+  SelectField,
+  TextField,
+} from "@/Components/ui";
 import { AWS_IMAGE_URL, BASE_URL_ADMIN } from "@/environment/environment";
 import {
   SingleCategory,
@@ -95,7 +101,7 @@ const AddOrEditSubCategoryModal = ({
       saving={isSaving}
       submitDisabled={name?.length === 0 || categorySlug?.length === 0}
     >
-      <div className="grid gap-5">
+      <FormSection>
         <SelectField
           label="Parent category"
           required
@@ -126,7 +132,7 @@ const AddOrEditSubCategoryModal = ({
           disabled={isSaving}
           previewClass="h-40"
         />
-      </div>
+      </FormSection>
     </FormDialog>
   );
 };

@@ -6,6 +6,7 @@ import {
   Avatar,
   Button,
   Dialog,
+  FormSection,
   RadioGroup,
   Skeleton,
   TextField,
@@ -73,6 +74,7 @@ const MakeNewAdminModal = ({
     <Dialog
       open
       dismissible={false}
+      canvas
       title={isEdit ? "Change admin role" : "Add an admin"}
       description={
         isEdit
@@ -97,10 +99,10 @@ const MakeNewAdminModal = ({
         </>
       }
     >
-      <div className="mb-5">
+      <FormSection>
         {!isEdit ? (
           <form
-            className="mb-4 flex items-end gap-2"
+            className="flex items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               handleSearch();
@@ -156,26 +158,28 @@ const MakeNewAdminModal = ({
             account first.
           </p>
         ) : null}
-      </div>
+      </FormSection>
 
-      <RadioGroup
-        label="Role"
-        name="admin-role"
-        variant="card"
-        value={selectedRole}
-        onChange={setSelectedRole}
-        options={adminTypeList.map((option) => ({
-          value: String(option.value),
-          label: (
-            <span
-              className={`font-medium ${option.value === "user" ? "text-red-700" : ""}`}
-            >
-              {roleMeta(String(option.value)).label}
-            </span>
-          ),
-          description: roleMeta(String(option.value)).description,
-        }))}
-      />
+      <FormSection>
+        <RadioGroup
+          label="Role"
+          name="admin-role"
+          variant="card"
+          value={selectedRole}
+          onChange={setSelectedRole}
+          options={adminTypeList.map((option) => ({
+            value: String(option.value),
+            label: (
+              <span
+                className={`font-medium ${option.value === "user" ? "text-red-700" : ""}`}
+              >
+                {roleMeta(String(option.value)).label}
+              </span>
+            ),
+            description: roleMeta(String(option.value)).description,
+          }))}
+        />
+      </FormSection>
     </Dialog>
   );
 };

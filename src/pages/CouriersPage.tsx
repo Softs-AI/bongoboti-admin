@@ -6,15 +6,16 @@ import {
   Column,
   DataTable,
   EmptyState,
+  formatDayTime,
   FormDialog,
   FormGrid,
+  FormSection,
   IconButton,
   PageHeader,
   PasswordField,
   SelectField,
   StatStrip,
   TextField,
-  formatDayTime,
 } from "@/Components/ui";
 import { deleteModal } from "@/Components/utils/commonModal";
 import { isAxiosError } from "axios";
@@ -452,117 +453,119 @@ const CouriersPage = () => {
         onSubmit={handleSubmit}
         saving={isSubmitting}
       >
-        <FormGrid>
-          <TextField
-            label="Nickname"
-            {...textProps("nickname")}
-            placeholder="Primary Pathao account"
-          />
-          <SelectField
-            label="Courier type"
-            value={form.courierType}
-            onChange={(event) =>
-              handleInputChange("courierType", event.target.value)
-            }
-            options={COURIER_TYPES}
-          />
-          {isCarrybeeCourier ? (
-            <>
-              <TextField
-                label="Client ID"
-                {...textProps("apiKey")}
-                helper="Carrybee → API Credentials → Client-ID"
-              />
-              <PasswordField
-                label="Client secret"
-                {...secretProps("apiSecret")}
-                helper="Carrybee → API Credentials → Client-Secret"
-              />
-              <TextField
-                label="Client context"
-                {...textProps("clientContext")}
-                helper="Carrybee → API Credentials → Client-Context"
-              />
-              <TextField
-                label="Default pickup store ID"
-                {...textProps("storeId")}
-                helper="Optional. You can also pick a store when booking."
-              />
-              <PasswordField
-                label="Webhook secret"
-                className="sm:col-span-full"
-                {...secretProps("webhookSecret")}
-                helper={
-                  editingCourier
-                    ? "Leave blank to keep the current secret."
-                    : "Leave blank to generate one."
-                }
-              />
-              <Alert className="sm:col-span-full">
-                Use your Production credentials. After saving, use “Copy webhook
-                URL” and “Copy webhook secret” in the courier’s menu and paste
-                them into Carrybee → Webhook Integration so parcel updates
-                appear on your orders. If Carrybee gives you its own secret
-                instead, paste it in the webhook secret field above.
-              </Alert>
-            </>
-          ) : isRedxCourier ? (
-            <>
-              <PasswordField
-                label="API token"
-                {...secretProps("apiKey")}
-                helper="RedX → Developer APIs → Production token"
-              />
-              <TextField
-                label="Shop ID"
-                {...textProps("shopId")}
-                helper="RedX → My Shops. Needed for tracking links."
-              />
-              <TextField
-                label="Default pickup store ID"
-                className="sm:col-span-full"
-                {...textProps("storeId")}
-                helper="Optional. You can also pick a store when booking."
-              />
-              <Alert className="sm:col-span-full">
-                After saving, use “Copy webhook URL” in the courier’s menu and
-                paste it into RedX → Developer APIs → Webhook so parcel updates
-                appear on your orders.
-              </Alert>
-            </>
-          ) : (
-            <>
-              <TextField
-                label={isPathaoCourier ? "Client ID" : "API key"}
-                {...textProps("apiKey")}
-              />
-              <PasswordField
-                label={isPathaoCourier ? "Client secret" : "API secret"}
-                {...secretProps("apiSecret")}
-              />
-              {isPathaoCourier ? (
-                <>
-                  <TextField
-                    label="Username"
-                    {...textProps("username")}
-                    helper="Optional"
-                  />
-                  <PasswordField
-                    label="Password"
-                    {...secretProps("password")}
-                    helper="Optional"
-                  />
-                  <TextField
-                    label="Store ID"
-                    className="sm:col-span-full"
-                    {...textProps("storeId")}
-                    helper="Optional"
-                  />
-                </>
-              ) : null}
-            </>
-          )}
-        </FormGrid>
+        <FormSection>
+          <FormGrid>
+            <TextField
+              label="Nickname"
+              {...textProps("nickname")}
+              placeholder="Primary Pathao account"
+            />
+            <SelectField
+              label="Courier type"
+              value={form.courierType}
+              onChange={(event) =>
+                handleInputChange("courierType", event.target.value)
+              }
+              options={COURIER_TYPES}
+            />
+            {isCarrybeeCourier ? (
+              <>
+                <TextField
+                  label="Client ID"
+                  {...textProps("apiKey")}
+                  helper="Carrybee → API Credentials → Client-ID"
+                />
+                <PasswordField
+                  label="Client secret"
+                  {...secretProps("apiSecret")}
+                  helper="Carrybee → API Credentials → Client-Secret"
+                />
+                <TextField
+                  label="Client context"
+                  {...textProps("clientContext")}
+                  helper="Carrybee → API Credentials → Client-Context"
+                />
+                <TextField
+                  label="Default pickup store ID"
+                  {...textProps("storeId")}
+                  helper="Optional. You can also pick a store when booking."
+                />
+                <PasswordField
+                  label="Webhook secret"
+                  className="sm:col-span-full"
+                  {...secretProps("webhookSecret")}
+                  helper={
+                    editingCourier
+                      ? "Leave blank to keep the current secret."
+                      : "Leave blank to generate one."
+                  }
+                />
+                <Alert className="sm:col-span-full">
+                  Use your Production credentials. After saving, use “Copy webhook
+                  URL” and “Copy webhook secret” in the courier’s menu and paste
+                  them into Carrybee → Webhook Integration so parcel updates
+                  appear on your orders. If Carrybee gives you its own secret
+                  instead, paste it in the webhook secret field above.
+                </Alert>
+              </>
+            ) : isRedxCourier ? (
+              <>
+                <PasswordField
+                  label="API token"
+                  {...secretProps("apiKey")}
+                  helper="RedX → Developer APIs → Production token"
+                />
+                <TextField
+                  label="Shop ID"
+                  {...textProps("shopId")}
+                  helper="RedX → My Shops. Needed for tracking links."
+                />
+                <TextField
+                  label="Default pickup store ID"
+                  className="sm:col-span-full"
+                  {...textProps("storeId")}
+                  helper="Optional. You can also pick a store when booking."
+                />
+                <Alert className="sm:col-span-full">
+                  After saving, use “Copy webhook URL” in the courier’s menu and
+                  paste it into RedX → Developer APIs → Webhook so parcel updates
+                  appear on your orders.
+                </Alert>
+              </>
+            ) : (
+              <>
+                <TextField
+                  label={isPathaoCourier ? "Client ID" : "API key"}
+                  {...textProps("apiKey")}
+                />
+                <PasswordField
+                  label={isPathaoCourier ? "Client secret" : "API secret"}
+                  {...secretProps("apiSecret")}
+                />
+                {isPathaoCourier ? (
+                  <>
+                    <TextField
+                      label="Username"
+                      {...textProps("username")}
+                      helper="Optional"
+                    />
+                    <PasswordField
+                      label="Password"
+                      {...secretProps("password")}
+                      helper="Optional"
+                    />
+                    <TextField
+                      label="Store ID"
+                      className="sm:col-span-full"
+                      {...textProps("storeId")}
+                      helper="Optional"
+                    />
+                  </>
+                ) : null}
+              </>
+            )}
+          </FormGrid>
+        </FormSection>
       </FormDialog>
     </div>
   );

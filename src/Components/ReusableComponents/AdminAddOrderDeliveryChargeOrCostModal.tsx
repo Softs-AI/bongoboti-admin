@@ -1,4 +1,4 @@
-import { Button, CurrencyField, Dialog } from "@/Components/ui";
+import { CurrencyField, FormDialog, FormSection } from "@/Components/ui";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import {
   adminAddOrderDeliveryChargeApi,
@@ -62,40 +62,36 @@ const AdminAddOrderDeliveryChargeOrCostModal = ({
   };
 
   return (
-    <Dialog
+    <FormDialog
       open
-      dismissible={false}
       onClose={handleClose}
       size="sm"
       title={`Edit delivery ${type}`}
       description={
         orderDetails?.orderId ? `Order ${orderDetails.orderId}` : undefined
       }
-      footer={
-        <>
-          <Button onClick={handleClose}>Cancel</Button>
-          <Button variant="primary" loading={isSaving} onClick={handleSave}>
-            Save {type}
-          </Button>
-        </>
-      }
+      submitLabel={`Save ${type}`}
+      onSubmit={handleSave}
+      saving={isSaving}
     >
-      <CurrencyField
-        label={`Delivery ${type}`}
-        required
-        autoFocus
-        helper={
-          isCost
-            ? "What the courier bills the shop."
-            : "What the customer pays for delivery."
-        }
-        value={amount ?? ""}
-        onChange={(event) => setAmount(Number(event.target.value))}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !isSaving) handleSave();
-        }}
-      />
-    </Dialog>
+      <FormSection>
+        <CurrencyField
+          label={`Delivery ${type}`}
+          required
+          autoFocus
+          helper={
+            isCost
+              ? "What the courier bills the shop."
+              : "What the customer pays for delivery."
+          }
+          value={amount ?? ""}
+          onChange={(event) => setAmount(Number(event.target.value))}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !isSaving) handleSave();
+          }}
+        />
+      </FormSection>
+    </FormDialog>
   );
 };
 

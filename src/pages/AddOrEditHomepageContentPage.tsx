@@ -18,7 +18,6 @@ import ProductPickerPanel from "@/Components/HomepageContentManage/ProductPicker
 import { PickedProduct } from "@/Components/HomepageContentManage/SortableProductList";
 import SeoFieldMeter from "@/Components/ReusableComponents/SeoFieldMeter";
 import {
-  FORM_PAGE_CLASS,
   RecordPageState,
 } from "@/Components/SettingsUI/SettingsUI";
 import {
@@ -193,7 +192,6 @@ const AddOrEditHomepageContentPage = ({
   if (type === "edit" && (homepageLoading || isError))
     return (
       <RecordPageState
-        className={FORM_PAGE_CLASS}
         title="Edit homepage section"
         error={isError ? "This section could not be loaded." : undefined}
         onRetry={() => refetch()}
@@ -201,7 +199,7 @@ const AddOrEditHomepageContentPage = ({
     );
 
   return (
-    <div className={FORM_PAGE_CLASS}>
+    <div>
       <PageHeader
         title={
           type === "add-new" ? "New homepage section" : "Edit homepage section"

@@ -1,4 +1,10 @@
-import { FormDialog, FormGrid, FormSection, TextField } from "@/Components/ui";
+import {
+  FormColumns,
+  FormDialog,
+  FormGrid,
+  FormSection,
+  TextField,
+} from "@/Components/ui";
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import { SingleCategory } from "@/services/adminBannerBrandAndXategoryServices";
 import axios from "axios";
@@ -105,53 +111,60 @@ const AddOrEditProductTypeModal = ({
       saving={isSaving}
       submitDisabled={form.name?.length === 0 || linkedType?.length === 0}
     >
-      <FormSection title="Product type details">
-        <FormGrid>
-          <TextField
-            label="Product type name"
-            required
-            value={form.name ?? ""}
-            placeholder="Enter product type name"
-            onChange={({ target }) => {
-              change({ name: target.value });
-              if (!isEdit && target.value) setSlug(toNameSlug(target.value));
-            }}
-          />
-          <TextField
-            label="Slug"
-            helper="Used in the website address. Filled in from the name."
-            value={slug ?? ""}
-            placeholder="product-type-slug"
-            onChange={(event) => setSlug(event.target.value)}
-          />
-          <AdminImageSelector
-            label="Logo (250 × 250)"
-            newImage={form.imageUrl}
-            previousImage={record?.imageUrl}
-            setNewImage={(file) =>
-              uploadPickedImage(file, (imageUrl) => change({ imageUrl }))
-            }
-          />
-        </FormGrid>
-      </FormSection>
-      <FormSection
-        title="Search results"
-        description="Optional. How the product type appears on Google."
+      <FormColumns
+        aside={
+          <FormSection title="Image">
+            <AdminImageSelector
+              label="Logo (250 × 250)"
+              newImage={form.imageUrl}
+              previousImage={record?.imageUrl}
+              setNewImage={(file) =>
+                uploadPickedImage(file, (imageUrl) => change({ imageUrl }))
+              }
+            />
+          </FormSection>
+        }
       >
-        <SeoFields
-          values={form}
-          onChange={change}
-          imageAltPlaceholder="Describe the product type image"
-        />
-      </FormSection>
-      <FormSection title="Description">
-        <CustomTextEditorTwo
-          label=""
-          placeholder="Write about the product type"
-          value={form.description || ""}
-          handleChange={(description) => change({ description })}
-        />
-      </FormSection>
+        <FormSection title="Product type details">
+          <FormGrid>
+            <TextField
+              label="Product type name"
+              required
+              value={form.name ?? ""}
+              placeholder="Enter product type name"
+              onChange={({ target }) => {
+                change({ name: target.value });
+                if (!isEdit && target.value) setSlug(toNameSlug(target.value));
+              }}
+            />
+            <TextField
+              label="Slug"
+              helper="Used in the website address. Filled in from the name."
+              value={slug ?? ""}
+              placeholder="product-type-slug"
+              onChange={(event) => setSlug(event.target.value)}
+            />
+          </FormGrid>
+        </FormSection>
+        <FormSection title="Description">
+          <CustomTextEditorTwo
+            label=""
+            placeholder="Write about the product type"
+            value={form.description || ""}
+            handleChange={(description) => change({ description })}
+          />
+        </FormSection>
+        <FormSection
+          title="Search results"
+          description="Optional. How the product type appears on Google."
+        >
+          <SeoFields
+            values={form}
+            onChange={change}
+            imageAltPlaceholder="Describe the product type image"
+          />
+        </FormSection>
+      </FormColumns>
     </FormDialog>
   );
 };

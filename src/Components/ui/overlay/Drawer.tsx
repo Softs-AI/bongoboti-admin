@@ -1,13 +1,11 @@
 import {
-  Description,
   Dialog as HeadlessDialog,
   DialogBackdrop,
   DialogPanel,
-  DialogTitle,
 } from "@headlessui/react";
 import { ReactNode } from "react";
-import { FiX } from "react-icons/fi";
-import { IconButton } from "../Button";
+import { OverlayBody } from "./OverlayBody";
+import { OverlayHeader } from "./OverlayHeader";
 
 const SIZES = { sm: "sm:max-w-sm", md: "sm:max-w-md", lg: "sm:max-w-2xl" };
 
@@ -20,6 +18,7 @@ export const Drawer = ({
   footer,
   size = "md",
   flush = false,
+  canvas = false,
   children,
 }: {
   open: boolean;
@@ -30,6 +29,8 @@ export const Drawer = ({
   size?: keyof typeof SIZES;
   /** Drops the body padding, for lists. */
   flush?: boolean;
+  /** Page-coloured body, for `FormSection` cards. */
+  canvas?: boolean;
   children: ReactNode;
 }) => (
   <HeadlessDialog open={open} onClose={onClose} className="relative z-[99]">
@@ -42,28 +43,14 @@ export const Drawer = ({
         transition
         className={`flex h-full w-full flex-col bg-surface text-left shadow-dialog transition-transform duration-200 ease-out data-closed:translate-x-full ${SIZES[size]}`}
       >
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line py-3.5 pr-3 pl-5">
-          <div className="min-w-0 py-1">
-            <DialogTitle className="text-base leading-6 font-semibold break-words text-gray-900">
-              {title}
-            </DialogTitle>
-            {description ? (
-              <Description className="mt-0.5 text-ui text-gray-500">
-                {description}
-              </Description>
-            ) : null}
-          </div>
-          <IconButton label="Close" onClick={onClose}>
-            <FiX aria-hidden className="size-4" />
-          </IconButton>
-        </header>
-        <div
-          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
-            flush ? "" : "p-5"
-          }`}
-        >
+        <OverlayHeader
+          title={title}
+          description={description}
+          onClose={onClose}
+        />
+        <OverlayBody flush={flush} canvas={canvas}>
           {children}
-        </div>
+        </OverlayBody>
         {footer ? (
           <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
             {footer}

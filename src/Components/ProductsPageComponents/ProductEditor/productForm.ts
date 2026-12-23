@@ -91,6 +91,21 @@ export const productValidation = Yup.object({
   showInHome: Yup.string().required("Show in home is required"),
 });
 
+/** Required fields of each section; the same ones `productValidation` checks. */
+export const REQUIRED_FIELDS: Record<string, (keyof ProductFormValues)[]> = {
+  basics: ["name", "slug", "details"],
+  media: ["mainImageUrl"],
+  pricing: ["buyingPrice", "price", "discountPrice"],
+  classification: ["brandSlug", "productType", "categorySlug"],
+  status: ["availableQuantity"],
+  descriptions: ["productDescription"],
+};
+
+export const missingFields = (values: ProductFormValues, sectionId: string) =>
+  (REQUIRED_FIELDS[sectionId] ?? []).filter(
+    (name) => String(values[name] ?? "") === "",
+  );
+
 const flag = (value?: boolean) => String(Boolean(value));
 
 /** Saved product as form values; what the API doesn't return keeps its default. */

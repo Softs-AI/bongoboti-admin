@@ -1,6 +1,13 @@
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { FormEvent, ReactNode } from "react";
-import { Badge, Button, DescriptionList, formatAmount } from "../ui";
+import {
+  Badge,
+  Button,
+  DescriptionList,
+  formatAmount,
+  FormGrid,
+  FormSection,
+} from "../ui";
 
 export const BookingSection = ({
   title,
@@ -9,19 +16,16 @@ export const BookingSection = ({
   title: string;
   children: ReactNode;
 }) => (
-  <section className="border-t border-line py-5 first:border-t-0">
-    <h3 className="mb-4 text-sm font-semibold text-gray-900">{title}</h3>
-    <div className="grid grid-cols-1 items-start gap-x-4 gap-y-5 sm:grid-cols-2">
-      {children}
-    </div>
-  </section>
+  <FormSection title={title}>
+    <FormGrid>{children}</FormGrid>
+  </FormSection>
 );
 
 /** The order as it is saved, to check the parcel against while filling it in. */
 const OrderReference = ({ order }: { order: AdminSingleOrderDetails }) => (
   <aside
     aria-label="Order being booked"
-    className="border-line bg-gray-50 px-5 py-5 max-lg:border-b lg:border-l"
+    className="border-line bg-surface px-5 py-5 max-lg:border-b lg:border-l"
   >
     <div className="lg:sticky lg:top-5">
       <DescriptionList
@@ -91,7 +95,9 @@ const CourierBookingLayout = ({
           <OrderReference order={orderDetails} />
         </div>
       ) : null}
-      <div className="min-w-0 px-5">{children}</div>
+      <div className="flex min-w-0 flex-col gap-5 bg-canvas p-4 sm:p-5">
+        {children}
+      </div>
     </div>
     <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
       <Button onClick={onClose} disabled={isBooking}>

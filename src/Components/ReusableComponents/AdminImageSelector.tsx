@@ -15,6 +15,14 @@ interface Props {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- callers pass handlers typed for a file or a key
   setNewImage: (file: any) => void;
   handleUpdateImage?: (key: string) => void;
+  required?: boolean;
+  error?: string | false;
+  /** Blocks the field while the caller uploads. */
+  loading?: boolean;
+  className?: string;
+  /** Shape of the box; square unless the picture is wide. */
+  previewClass?: string;
+  fit?: "contain" | "cover";
 }
 
 /**
@@ -27,6 +35,12 @@ const AdminImageSelector = ({
   previousImage,
   setNewImage,
   handleUpdateImage,
+  required,
+  error,
+  loading,
+  className = "w-full max-w-40",
+  previewClass = "aspect-square",
+  fit = "cover",
 }: Props) => {
   const [image, setImage] = useState<File | null>(null);
   const [isDeleted, setIsDeleted] = useState(false);
@@ -59,9 +73,12 @@ const AdminImageSelector = ({
       label={label || undefined}
       aria-label={label || "Image"}
       value={isDeleted ? null : (image ?? savedUrl)}
-      previewClass="aspect-square"
-      fit="cover"
-      className="w-full max-w-40"
+      previewClass={previewClass}
+      fit={fit}
+      className={className}
+      required={required}
+      error={error}
+      loading={loading}
       onChange={(file) => {
         if (!file) {
           deleteModal("Image", handleDelete);

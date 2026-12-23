@@ -1,21 +1,19 @@
 import {
-  Description,
   Dialog as HeadlessDialog,
   DialogBackdrop,
   DialogPanel,
-  DialogTitle,
 } from "@headlessui/react";
 import { ReactNode, RefObject } from "react";
-import { FiX } from "react-icons/fi";
-import { IconButton } from "../Button";
+import { OverlayBody } from "./OverlayBody";
+import { OverlayHeader } from "./OverlayHeader";
 
 export type DialogSize = "sm" | "md" | "lg" | "xl";
 
 const SIZES: Record<DialogSize, string> = {
-  sm: "sm:max-w-md",
-  md: "sm:max-w-xl",
-  lg: "sm:max-w-3xl",
-  xl: "sm:max-w-5xl",
+  sm: "sm:max-w-lg",
+  md: "sm:max-w-2xl",
+  lg: "sm:max-w-4xl",
+  xl: "sm:max-w-6xl",
 };
 
 const EDITOR_POPUP = ".jodit-popup, .jodit-dialog";
@@ -36,6 +34,8 @@ export interface DialogProps {
   initialFocus?: RefObject<HTMLElement | null>;
   /** Drops the body padding, for tables and lists. */
   flush?: boolean;
+  /** Page-coloured body, for `FormSection` cards. */
+  canvas?: boolean;
   className?: string;
   children?: ReactNode;
 }
@@ -50,6 +50,7 @@ export const Dialog = ({
   dismissible = true,
   initialFocus,
   flush = false,
+  canvas = false,
   className = "",
   children,
 }: DialogProps) => (
@@ -79,28 +80,14 @@ export const Dialog = ({
         transition
         className={`flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-t-2xl bg-surface text-left shadow-dialog transition duration-150 ease-out data-closed:opacity-0 max-sm:data-closed:translate-y-4 sm:max-h-[min(100%,56rem)] sm:rounded-2xl sm:data-closed:scale-98 ${SIZES[size]} ${className}`}
       >
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line py-3.5 pr-3 pl-5">
-          <div className="min-w-0 py-1">
-            <DialogTitle className="text-base leading-6 font-semibold break-words text-gray-900">
-              {title}
-            </DialogTitle>
-            {description ? (
-              <Description className="mt-0.5 text-ui text-gray-500">
-                {description}
-              </Description>
-            ) : null}
-          </div>
-          <IconButton label="Close" onClick={onClose}>
-            <FiX aria-hidden className="size-4" />
-          </IconButton>
-        </header>
-        <div
-          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
-            flush ? "" : "p-5"
-          }`}
-        >
+        <OverlayHeader
+          title={title}
+          description={description}
+          onClose={onClose}
+        />
+        <OverlayBody flush={flush} canvas={canvas}>
           {children}
-        </div>
+        </OverlayBody>
         {footer ? (
           <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
             {footer}

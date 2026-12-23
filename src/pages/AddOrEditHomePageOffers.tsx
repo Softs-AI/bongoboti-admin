@@ -4,10 +4,9 @@ import ProductPickerPanel from "@/Components/HomepageContentManage/ProductPicker
 import { PickedProduct } from "@/Components/HomepageContentManage/SortableProductList";
 import SeoFieldMeter from "@/Components/ReusableComponents/SeoFieldMeter";
 import {
-  FORM_PAGE_CLASS,
   RecordPageState,
-  SectionNav,
   SettingsCard,
+  SettingsLayout,
 } from "@/Components/SettingsUI/SettingsUI";
 import {
   Badge,
@@ -279,7 +278,6 @@ const AddOrEditOfferSectionPage = ({ type }: { type: "add-new" | "edit" }) => {
   if (type === "edit" && (offerLoading || isError))
     return (
       <RecordPageState
-        className={FORM_PAGE_CLASS}
         title="Edit offer"
         error={isError ? "This offer could not be loaded." : undefined}
         onRetry={() => refetch()}
@@ -287,7 +285,7 @@ const AddOrEditOfferSectionPage = ({ type }: { type: "add-new" | "edit" }) => {
     );
 
   return (
-    <div className={FORM_PAGE_CLASS}>
+    <div>
       <PageHeader
         title={type === "add-new" ? "New special offer" : title || "Edit offer"}
         status={
@@ -300,268 +298,264 @@ const AddOrEditOfferSectionPage = ({ type }: { type: "add-new" | "edit" }) => {
         }
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[11rem_minmax(0,1fr)]">
-        <SectionNav sections={SECTIONS} />
-
-        <div className="flex min-w-0 flex-col gap-5">
-          <SettingsCard
-            id="offer-details"
-            title="Offer details"
-            description="Shown on the offer page and the homepage section."
-          >
-            <div className="grid grid-cols-1 gap-x-6 gap-y-5 xl:grid-cols-[10rem_minmax(0,1fr)]">
-              <AdminImageSelector
-                label="Offer banner"
-                newImage={mainImage}
-                previousImage={bannerUrl}
-                setNewImage={(file) =>
-                  handleUploadFilesOnAws(file, setMainImage, true)
-                }
-              />
-              <FormGrid className="content-start">
-                <TextField
-                  label="Offer title"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Eid mega sale"
-                />
-                <TextField
-                  label="Slug"
-                  value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
-                  placeholder="eid-mega-sale"
-                  helper="Filled in from the title. Edit it if you need a different link."
-                />
-                <TextField
-                  label="Description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Short line shown under the title"
-                  className="sm:col-span-full"
-                />
-                <DateTimeField
-                  clearable
-                  label="Start time"
-                  value={startTime}
-                  onChange={setStartTime}
-                />
-                <DateTimeField
-                  clearable
-                  label="End time"
-                  value={endTime}
-                  onChange={setEndTime}
-                  helper="Leave both empty to run the offer indefinitely."
-                />
-                <PercentField
-                  label="Special discount"
-                  value={specialDiscount}
-                  onChange={(e) => setSpecialDiscount(Number(e.target.value))}
-                />
-              </FormGrid>
-            </div>
-          </SettingsCard>
-
-          <ProductPickerPanel
-            id="offer-products"
-            description={`Drag to reorder. The homepage shows the first ${HOMEPAGE_OFFER_PRODUCT_LIMIT}.`}
-            products={selectedProducts}
-            onChange={setSelectedProducts}
-            getPrice={(product) => product.discountPrice || product.price}
-            limit={HOMEPAGE_OFFER_PRODUCT_LIMIT}
-            overflowLabel="Shown on the offer page only"
-          />
-
-          <SettingsCard
-            id="offer-homepage"
-            title="Homepage section"
-            description={`Shows the first ${HOMEPAGE_OFFER_PRODUCT_LIMIT} products in your chosen order.`}
-          >
-            <Switch
-              placement="end"
-              label="Show on homepage"
-              description="The rest stay on the offer's own page."
-              checked={showInHomepage}
-              onChange={setShowInHomepage}
+      <SettingsLayout sections={SECTIONS}>
+        <SettingsCard
+          id="offer-details"
+          title="Offer details"
+          description="Shown on the offer page and the homepage section."
+        >
+          <div className="grid grid-cols-1 gap-x-6 gap-y-5 xl:grid-cols-[10rem_minmax(0,1fr)]">
+            <AdminImageSelector
+              label="Offer banner"
+              newImage={mainImage}
+              previousImage={bannerUrl}
+              setNewImage={(file) =>
+                handleUploadFilesOnAws(file, setMainImage, true)
+              }
             />
-            <Switch
-              placement="end"
-              label="Show 'See all' button"
-              description="Links through to the offer's own page, where every product is listed."
-              checked={showSeeAllButton}
-              onChange={setShowSeeAllButton}
-            />
-            <FormGrid>
-              <OptionalColor
-                label="Title colour"
-                value={titleColor}
-                onChange={setTitleColor}
-              />
-              <SelectField
-                label="Title animation"
-                value={titleAnimation}
-                options={TITLE_ANIMATION_OPTIONS}
-                onChange={(e) => setTitleAnimation(e.target.value)}
-              />
-              <SelectField
-                label="Title and description position"
-                value={contentAlignment}
-                options={CONTENT_ALIGNMENT_OPTIONS}
-                onChange={(e) => setContentAlignment(e.target.value)}
-              />
-              {showSeeAllButton ? (
-                <SelectField
-                  label="'See all' position"
-                  value={seeAllPosition}
-                  options={SEE_ALL_POSITION_OPTIONS}
-                  onChange={(e) => setSeeAllPosition(e.target.value)}
-                />
-              ) : null}
-            </FormGrid>
-
-            <div className="border-t border-line pt-5">
-              <p className="mb-3 text-xs font-medium text-gray-700">Preview</p>
-              <div className="flex items-start justify-between gap-3">
-                <div
-                  className={`min-w-0 flex-1 ${
-                    contentAlignment === "center" ? "text-center" : ""
-                  }`}
-                >
-                  <p
-                    className="text-2xl font-semibold break-words text-gray-900"
-                    style={{
-                      color:
-                        titleAnimation === "shine"
-                          ? undefined
-                          : titleColor || undefined,
-                    }}
-                  >
-                    {title || "Special Offer"}
-                  </p>
-                  <p className="text-sm text-gray-500">
-                    {description || "Offer description"}
-                  </p>
-                </div>
-                {showSeeAllButton && seeAllPosition === "right" ? (
-                  <SeeAllPreview />
-                ) : null}
-              </div>
-              <div aria-hidden className="mt-3 grid grid-cols-4 gap-2">
-                {[0, 1, 2, 3].map((slot) => (
-                  <div key={slot} className="h-14 rounded-md bg-gray-100" />
-                ))}
-              </div>
-              {showSeeAllButton && seeAllPosition === "bottom" ? (
-                <div className="mt-3 text-center">
-                  <SeeAllPreview />
-                </div>
-              ) : null}
-            </div>
-          </SettingsCard>
-
-          <SettingsCard
-            id="offer-navbar"
-            title="Navbar chip"
-            description="Adds a shortcut to this offer in the storefront navbar."
-          >
-            <Switch
-              placement="end"
-              label="Show in navbar"
-              description="Links straight to this offer."
-              checked={showInNavbar}
-              onChange={setShowInNavbar}
-            />
-            <FormGrid>
+            <FormGrid className="content-start">
               <TextField
-                label="Navbar label"
-                value={navbarLabel}
-                onChange={(e) => setNavbarLabel(e.target.value)}
-                placeholder={title || "Falls back to the offer title"}
+                label="Offer title"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Eid mega sale"
               />
+              <TextField
+                label="Slug"
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                placeholder="eid-mega-sale"
+                helper="Filled in from the title. Edit it if you need a different link."
+              />
+              <TextField
+                label="Description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Short line shown under the title"
+                className="sm:col-span-full"
+              />
+              <DateTimeField
+                clearable
+                label="Start time"
+                value={startTime}
+                onChange={setStartTime}
+              />
+              <DateTimeField
+                clearable
+                label="End time"
+                value={endTime}
+                onChange={setEndTime}
+                helper="Leave both empty to run the offer indefinitely."
+              />
+              <PercentField
+                label="Special discount"
+                value={specialDiscount}
+                onChange={(e) => setSpecialDiscount(Number(e.target.value))}
+              />
+            </FormGrid>
+          </div>
+        </SettingsCard>
+
+        <ProductPickerPanel
+          id="offer-products"
+          description={`Drag to reorder. The homepage shows the first ${HOMEPAGE_OFFER_PRODUCT_LIMIT}.`}
+          products={selectedProducts}
+          onChange={setSelectedProducts}
+          getPrice={(product) => product.discountPrice || product.price}
+          limit={HOMEPAGE_OFFER_PRODUCT_LIMIT}
+          overflowLabel="Shown on the offer page only"
+        />
+
+        <SettingsCard
+          id="offer-homepage"
+          title="Homepage section"
+          description={`Shows the first ${HOMEPAGE_OFFER_PRODUCT_LIMIT} products in your chosen order.`}
+        >
+          <Switch
+            placement="end"
+            label="Show on homepage"
+            description="The rest stay on the offer's own page."
+            checked={showInHomepage}
+            onChange={setShowInHomepage}
+          />
+          <Switch
+            placement="end"
+            label="Show 'See all' button"
+            description="Links through to the offer's own page, where every product is listed."
+            checked={showSeeAllButton}
+            onChange={setShowSeeAllButton}
+          />
+          <FormGrid>
+            <OptionalColor
+              label="Title colour"
+              value={titleColor}
+              onChange={setTitleColor}
+            />
+            <SelectField
+              label="Title animation"
+              value={titleAnimation}
+              options={TITLE_ANIMATION_OPTIONS}
+              onChange={(e) => setTitleAnimation(e.target.value)}
+            />
+            <SelectField
+              label="Title and description position"
+              value={contentAlignment}
+              options={CONTENT_ALIGNMENT_OPTIONS}
+              onChange={(e) => setContentAlignment(e.target.value)}
+            />
+            {showSeeAllButton ? (
               <SelectField
-                label="Navbar animation"
-                value={navbarAnimation}
-                options={NAVBAR_ANIMATION_OPTIONS}
-                onChange={(e) => setNavbarAnimation(e.target.value)}
+                label="'See all' position"
+                value={seeAllPosition}
+                options={SEE_ALL_POSITION_OPTIONS}
+                onChange={(e) => setSeeAllPosition(e.target.value)}
               />
-            </FormGrid>
-            <FormGrid cols={3}>
-              <OptionalColor
-                label="Background"
-                value={navbarBgColor}
-                onChange={setNavbarBgColor}
-              />
-              <OptionalColor
-                label="Text"
-                value={navbarTextColor}
-                onChange={setNavbarTextColor}
-              />
-              <OptionalColor
-                label="Border"
-                value={navbarBorderColor}
-                onChange={setNavbarBorderColor}
-              />
-            </FormGrid>
+            ) : null}
+          </FormGrid>
 
-            <div className="border-t border-line pt-5">
-              <p className="mb-3 text-xs font-medium text-gray-700">Preview</p>
-              {/* Fallback colours stand in for the storefront's own chip. */}
-              <span
-                className="inline-flex max-w-full items-center rounded-full border border-brand-200 bg-white px-3 py-1 text-sm text-black"
-                style={{
-                  backgroundColor: navbarBgColor || undefined,
-                  color: navbarTextColor || undefined,
-                  borderColor: navbarBorderColor || undefined,
-                }}
+          <div className="border-t border-line pt-5">
+            <p className="mb-3 text-xs font-medium text-gray-700">Preview</p>
+            <div className="flex items-start justify-between gap-3">
+              <div
+                className={`min-w-0 flex-1 ${
+                  contentAlignment === "center" ? "text-center" : ""
+                }`}
               >
-                <span className="truncate">
-                  {navbarLabel || title || "Offer"}
-                </span>
-              </span>
-              <p className="mt-1.5 text-xs text-gray-500">
-                Colours only. The animation plays on the storefront.
-              </p>
+                <p
+                  className="text-2xl font-semibold break-words text-gray-900"
+                  style={{
+                    color:
+                      titleAnimation === "shine"
+                        ? undefined
+                        : titleColor || undefined,
+                  }}
+                >
+                  {title || "Special Offer"}
+                </p>
+                <p className="text-sm text-gray-500">
+                  {description || "Offer description"}
+                </p>
+              </div>
+              {showSeeAllButton && seeAllPosition === "right" ? (
+                <SeeAllPreview />
+              ) : null}
             </div>
-          </SettingsCard>
+            <div aria-hidden className="mt-3 grid grid-cols-4 gap-2">
+              {[0, 1, 2, 3].map((slot) => (
+                <div key={slot} className="h-14 rounded-md bg-gray-100" />
+              ))}
+            </div>
+            {showSeeAllButton && seeAllPosition === "bottom" ? (
+              <div className="mt-3 text-center">
+                <SeeAllPreview />
+              </div>
+            ) : null}
+          </div>
+        </SettingsCard>
 
-          <SettingsCard
-            id="offer-seo"
-            title="SEO"
-            description="Used by this offer's own page. Leave a field empty to fall back to the offer's title and description."
-          >
+        <SettingsCard
+          id="offer-navbar"
+          title="Navbar chip"
+          description="Adds a shortcut to this offer in the storefront navbar."
+        >
+          <Switch
+            placement="end"
+            label="Show in navbar"
+            description="Links straight to this offer."
+            checked={showInNavbar}
+            onChange={setShowInNavbar}
+          />
+          <FormGrid>
             <TextField
-              label="Meta title"
-              value={metaTitle}
-              onChange={(e) => setMetaTitle(e.target.value)}
-              placeholder={title ? `${title} | Bongoboti` : "Offer | Bongoboti"}
-              helper={
-                <>
-                  Used exactly as written, so add the "| Bongoboti" suffix
-                  yourself.
-                  <SeoFieldMeter kind="title" value={metaTitle} />
-                </>
-              }
+              label="Navbar label"
+              value={navbarLabel}
+              onChange={(e) => setNavbarLabel(e.target.value)}
+              placeholder={title || "Falls back to the offer title"}
             />
-            <TextAreaField
-              label="Meta description"
-              rows={3}
-              value={metaDescription}
-              onChange={(e) => setMetaDescription(e.target.value)}
-              placeholder={description || "One or two lines for search results"}
-              helper={
-                <SeoFieldMeter kind="description" value={metaDescription} />
-              }
+            <SelectField
+              label="Navbar animation"
+              value={navbarAnimation}
+              options={NAVBAR_ANIMATION_OPTIONS}
+              onChange={(e) => setNavbarAnimation(e.target.value)}
             />
-            <TextField
-              label="Keywords"
-              value={keywords}
-              onChange={(e) => setKeywords(e.target.value)}
-              placeholder="eid sale, saree offer, discount"
-              helper="Comma separated."
+          </FormGrid>
+          <FormGrid cols={3}>
+            <OptionalColor
+              label="Background"
+              value={navbarBgColor}
+              onChange={setNavbarBgColor}
             />
-          </SettingsCard>
-        </div>
-      </div>
+            <OptionalColor
+              label="Text"
+              value={navbarTextColor}
+              onChange={setNavbarTextColor}
+            />
+            <OptionalColor
+              label="Border"
+              value={navbarBorderColor}
+              onChange={setNavbarBorderColor}
+            />
+          </FormGrid>
+
+          <div className="border-t border-line pt-5">
+            <p className="mb-3 text-xs font-medium text-gray-700">Preview</p>
+            {/* Fallback colours stand in for the storefront's own chip. */}
+            <span
+              className="inline-flex max-w-full items-center rounded-full border border-brand-200 bg-white px-3 py-1 text-sm text-black"
+              style={{
+                backgroundColor: navbarBgColor || undefined,
+                color: navbarTextColor || undefined,
+                borderColor: navbarBorderColor || undefined,
+              }}
+            >
+              <span className="truncate">
+                {navbarLabel || title || "Offer"}
+              </span>
+            </span>
+            <p className="mt-1.5 text-xs text-gray-500">
+              Colours only. The animation plays on the storefront.
+            </p>
+          </div>
+        </SettingsCard>
+
+        <SettingsCard
+          id="offer-seo"
+          title="SEO"
+          description="Used by this offer's own page. Leave a field empty to fall back to the offer's title and description."
+        >
+          <TextField
+            label="Meta title"
+            value={metaTitle}
+            onChange={(e) => setMetaTitle(e.target.value)}
+            placeholder={title ? `${title} | Bongoboti` : "Offer | Bongoboti"}
+            helper={
+              <>
+                Used exactly as written, so add the "| Bongoboti" suffix
+                yourself.
+                <SeoFieldMeter kind="title" value={metaTitle} />
+              </>
+            }
+          />
+          <TextAreaField
+            label="Meta description"
+            rows={3}
+            value={metaDescription}
+            onChange={(e) => setMetaDescription(e.target.value)}
+            placeholder={description || "One or two lines for search results"}
+            helper={
+              <SeoFieldMeter kind="description" value={metaDescription} />
+            }
+          />
+          <TextField
+            label="Keywords"
+            value={keywords}
+            onChange={(e) => setKeywords(e.target.value)}
+            placeholder="eid sale, saree offer, discount"
+            helper="Comma separated."
+          />
+        </SettingsCard>
+      </SettingsLayout>
 
       <FormFooter
         status={

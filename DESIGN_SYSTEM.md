@@ -133,9 +133,11 @@ States, the same everywhere: rest `border-field shadow-control`; hover
 `bg-gray-100 text-gray-500`; read-only `bg-gray-50`, no shadow. Placeholder
 `gray-500`. Error text replaces helper text in the same place.
 
-`FormSection` `title description aside children`: title column on the left and fields
-on the right where there is room, stacked in dialogs and on phones. `FormGrid`
-`cols={1|2|3}`; a wide field takes `className="sm:col-span-full"`. `FormFooter`: sticky
+`FormSection` `title description icon aside children`: a white card per group of fields, in
+pages and in dialogs; never put it in a `Panel`. Leave the title out when a dialog has one
+group. `FormBand`: tinted strip that closes a section. `FormColumns` `aside`: fields with a
+320px column for pictures, in `xl` dialogs. `FormGrid` `cols={1|2|3}` follows its own width,
+not the screen's; a wide field takes `className="sm:col-span-full"`. `FormFooter`: sticky
 actions, primary last, with `status` on the left. `FormDialog` is `Dialog` with Cancel and
 the save action: `submitLabel onSubmit saving loading submitDisabled`, plus `loadError onRetry`
 for a record that could not be loaded.
@@ -237,7 +239,8 @@ the chart library loads with the first chart drawn. Hex lives only in `charts/th
 ## 7. Other components
 
 `Badge` (state only), `StatusBadge`, `Tabs`, `Segmented`, `Menu`, `Popover`, `Tooltip`,
-`Dialog` (`title description footer size="sm|md|lg|xl"`), `FormDialog`, `ConfirmDialog`,
+`Dialog` (`title description footer size="sm|md|lg|xl"`; `canvas` for a body of `FormSection`
+cards, which `FormDialog` always has; the header carries the page's icon tile), `FormDialog`, `ConfirmDialog`,
 `confirmDialog(options)` (the same as a promise, for handlers), `Drawer`,
 `Alert` (`tone title action`), `Toast` styles, `Pagination`, `Avatar`, `Progress`,
 `Breadcrumbs`, `Skeleton`, `EmptyState`, `ErrorState`, `DescriptionList` (label and value
@@ -261,9 +264,15 @@ applied, and `active={[{key,label,value,onRemove}]}` for filters the controls do
   doesn't.
 - **Detail**: `PageHeader` with status and the main action → main column + 340px
   side column from `xl`.
-- **Form page**: `max-w-6xl`, section nav from `lg`, `FormSection`s, sticky `FormFooter`.
+- Pages use the full width: no `max-w-*` around a page or form. Fill wide screens with
+  more columns, not longer fields.
+- **Form page**: `FormSection`s, in a `SettingsLayout` when there are more than five, sticky `FormFooter`.
+- **Long record form** (product and landing page editors): one `FormSection` per section, and from `xl` a sticky
+  320px rail with a live preview and the section nav with what each section still
+  needs. Below `xl` the nav is a sideways row at the top (`SectionNav asides`).
 - **Report**: `PageHeader` with the period control → `KpiRow` → chart → table.
-- **Settings**: section nav, one panel per topic, save bar only when something changed.
+- **Settings**: `SettingsLayout` (nav card with icons, a sideways row below `xl`), one
+  `SettingsCard` with the same icon per topic, save bar only when something changed.
 - Pick the layout for the task. Don't repeat one card grid on every page.
 
 ### Scrolling

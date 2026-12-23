@@ -1,4 +1,9 @@
-import { Button, FormDialog, TextAreaField } from "@/Components/ui";
+import {
+  Button,
+  FormDialog,
+  FormSection,
+  TextAreaField,
+} from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { SingleIncompleteOrderDetails } from "@/Types/adminOrdersTypes";
 import { adminAddIncompleteOrderNoteApi } from "@/services/adminOrdersServices";
@@ -81,27 +86,29 @@ const AddNoteToIncompleteOrderModal = ({
       saving={isLoading}
       submitDisabled={!note.trim()}
     >
-      <TextAreaField
-        label="What happened with this customer?"
-        helper="Enter saves. Shift + Enter starts a new line."
-        autoFocus
-        rows={4}
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            handleAddOrderNote();
-          }
-        }}
-      />
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {QUICK_NOTES.map((quick) => (
-          <Button key={quick} size="sm" onClick={() => setNote(quick)}>
-            {quick}
-          </Button>
-        ))}
-      </div>
+      <FormSection>
+        <TextAreaField
+          label="What happened with this customer?"
+          helper="Enter saves. Shift + Enter starts a new line."
+          autoFocus
+          rows={4}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              handleAddOrderNote();
+            }
+          }}
+        />
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_NOTES.map((quick) => (
+            <Button key={quick} size="sm" onClick={() => setNote(quick)}>
+              {quick}
+            </Button>
+          ))}
+        </div>
+      </FormSection>
     </FormDialog>
   );
 };

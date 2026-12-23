@@ -450,10 +450,12 @@ const OrderCreateForm = ({
         }
       >
         <div className="grid grid-cols-1 lg:min-h-full lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="min-w-0 p-5">{fields}</div>
+          <div className="flex min-w-0 flex-col gap-5 bg-canvas p-4 sm:p-5">
+            {fields}
+          </div>
           <aside
             aria-label="Order items"
-            className="min-w-0 border-line bg-gray-50 p-5 max-lg:border-t lg:border-l"
+            className="min-w-0 border-line bg-surface p-5 max-lg:border-t lg:border-l"
           >
             <div className="lg:sticky lg:top-5">{cart}</div>
           </aside>
@@ -468,7 +470,7 @@ const OrderCreateForm = ({
         description={description}
       />
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <Panel>{fields}</Panel>
+        <div className="flex min-w-0 flex-col gap-5">{fields}</div>
         <Panel className="lg:sticky lg:top-0">
           {cart}
           {placeOrderButton("mt-4 w-full max-lg:hidden")}

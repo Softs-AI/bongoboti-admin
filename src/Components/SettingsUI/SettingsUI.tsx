@@ -3,6 +3,7 @@ import {
   EmptyState,
   ErrorState,
   FieldProps,
+  FormSection,
   IconButton,
   PageHeader,
   Panel,
@@ -14,28 +15,65 @@ import {
   KeyboardEvent,
   ReactNode,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { FiPlus, FiX } from "react-icons/fi";
 
 /** One settings topic; `id` lets the section nav scroll to it. */
 export const SettingsCard = ({
-  id,
-  title,
-  description,
   action,
-  children,
+  ...section
 }: {
   id?: string;
+  icon?: ReactNode;
   title: string;
   description?: string;
   /** Right side of the header, e.g. a switch or status. */
   action?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) => <FormSection aside={action} {...section} />;
+
+type NavSection = { id: string; label: string; icon?: ReactNode };
+
+/**
+ * Topics beside their nav. From xl the nav is a sticky card on the left; below
+ * that it is a row that scrolls sideways and stays at the top.
+ */
+export const SettingsLayout = ({
+  sections,
+  asides,
+  children,
+}: {
+  sections: readonly NavSection[];
+  asides?: Record<string, ReactNode>;
   children: ReactNode;
 }) => (
-  <Panel id={id} title={title} description={description} actions={action}>
-    <div className="space-y-5">{children}</div>
-  </Panel>
+  <div className="grid grid-cols-1 gap-5 xl:grid-cols-[15rem_minmax(0,1fr)] xl:items-start">
+    <div className="sticky -top-4 z-20 -mx-4 min-w-0 border-b border-line bg-canvas px-4 py-2 lg:-top-6 lg:-mx-6 lg:px-6 xl:top-0 xl:z-auto xl:mx-0 xl:rounded-lg xl:border xl:bg-surface xl:p-2 xl:shadow-panel">
+      <SectionNav sections={sections} asides={asides} />
+    </div>
+    <div className="flex min-w-0 flex-col gap-5 max-xl:[&_section]:scroll-mt-16">
+      {children}
+    </div>
+  </div>
+);
+
+/** Stands in for `SettingsLayout` while the settings load. */
+export const SettingsSkeleton = () => (
+  <div
+    role="status"
+    aria-label="Loading"
+    className="grid grid-cols-1 gap-5 xl:grid-cols-[15rem_minmax(0,1fr)]"
+  >
+    <Skeleton className="h-10 w-full xl:h-80" />
+    <div className="flex flex-col gap-5">
+      {Array.from({ length: 3 }, (_, index) => (
+        <Skeleton key={index} className="h-64 w-full" />
+      ))}
+    </div>
+  </div>
 );
 
 /**
@@ -129,7 +167,12 @@ export const AddButton = ({
   onClick: () => void;
   children: ReactNode;
 }) => (
-  <Button size="sm" icon={<FiPlus aria-hidden />} onClick={onClick}>
+  <Button
+    size="sm"
+    icon={<FiPlus aria-hidden />}
+    className="self-start"
+    onClick={onClick}
+  >
     {children}
   </Button>
 );
@@ -204,16 +247,13 @@ export const RecordPageState = ({
   title,
   error,
   onRetry,
-  className = "",
 }: {
   title: string;
   /** Why there is no record; without `onRetry` it is missing for good. */
   error?: string;
   onRetry?: () => void;
-  /** Width of the page it stands in for. */
-  className?: string;
 }) => (
-  <div className={className}>
+  <div>
     <PageHeader title={title} />
     {error ? (
       <Panel>
@@ -247,23 +287,40 @@ export const RecordPageState = ({
   </div>
 );
 
-/** Width of a form page; the matching `RecordPageState` takes it too. */
-export const FORM_PAGE_CLASS = "mx-auto w-full max-w-6xl";
-
 /**
- * Sticky list of a page's sections. Highlights the section in view and
+ * A page's sections: a list from xl, a row that scrolls sideways below. Highlights the section in view and
  * scrolls to one on click.
  */
 export const SectionNav = ({
   sections,
+  asides,
 }: {
-  sections: readonly { id: string; label: string; icon?: ReactNode }[];
+  sections: readonly NavSection[];
+  /** Right side of a row by section id, e.g. what is still missing. */
+  asides?: Record<string, ReactNode>;
 }) => {
+  const navRef = useRef<HTMLElement>(null);
+  // The clicked section stays current until the user scrolls: a short one, or the
+  // last, may never reach the upper third.
+  const pinned = useRef(false);
   const [activeId, setActiveId] = useState(sections[0]?.id);
+
+  useEffect(() => {
+    const unpin = () => {
+      pinned.current = false;
+    };
+    const events = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
+    for (const name of events)
+      window.addEventListener(name, unpin, { passive: true });
+    return () => {
+      for (const name of events) window.removeEventListener(name, unpin);
+    };
+  }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
+        if (pinned.current) return;
         const visible = entries.find((entry) => entry.isIntersecting);
         if (visible) setActiveId(visible.target.id);
       },
@@ -277,10 +334,21 @@ export const SectionNav = ({
     return () => observer.disconnect();
   }, [sections]);
 
+  // Keeps the current section in view in the row. Only the row may scroll.
+  useEffect(() => {
+    const nav = navRef.current;
+    const link = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (!nav || !link) return;
+    const offset =
+      link.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollTo({ left: nav.scrollLeft + offset - 24, behavior: "smooth" });
+  }, [activeId]);
+
   return (
     <nav
+      ref={navRef}
       aria-label="On this page"
-      className="sticky top-0 hidden self-start lg:block"
+      className="flex gap-1 overflow-x-auto [scrollbar-width:none] xl:block"
     >
       {sections.map((section) => {
         const active = activeId === section.id;
@@ -291,18 +359,32 @@ export const SectionNav = ({
             aria-current={active ? "true" : undefined}
             onClick={(event) => {
               event.preventDefault();
+              pinned.current = true;
               setActiveId(section.id);
               document
                 .getElementById(section.id)
                 ?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
-            className={`flex min-h-8 w-full items-center rounded-md px-2.5 py-1.5 text-ui transition-colors duration-150 ${
+            className={`flex min-h-8 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-ui transition-colors duration-150 shrink-0 whitespace-nowrap max-sm:min-h-10 ${
               active
                 ? "bg-brand-50 font-medium text-brand-700"
                 : "text-gray-600 hover:bg-gray-200/50 hover:text-gray-900"
             }`}
           >
-            {section.label}
+            <span className="flex min-w-0 items-center gap-2.5">
+              {section.icon ? (
+                <span
+                  aria-hidden
+                  className={`shrink-0 [&_svg]:size-4 ${
+                    active ? "text-brand-600" : "text-gray-500"
+                  }`}
+                >
+                  {section.icon}
+                </span>
+              ) : null}
+              {section.label}
+            </span>
+            {asides?.[section.id]}
           </a>
         );
       })}

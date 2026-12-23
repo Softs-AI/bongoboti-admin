@@ -5,7 +5,6 @@ import {
   Panel,
   Skeleton,
 } from "@/Components/ui";
-import { FORM_PAGE_CLASS } from "@/Components/SettingsUI/SettingsUI";
 import { useEffect, useState } from "react";
 
 import CustomTextEditorTwo from "../CustomTextEditorTwo";
@@ -39,7 +38,7 @@ const CommonContentUpdateComponent = ({
 
   if (isError) {
     return (
-      <div className={FORM_PAGE_CLASS}>
+      <div>
         <PageHeader title={label} />
         <Panel>
           <ErrorState
@@ -52,7 +51,7 @@ const CommonContentUpdateComponent = ({
   }
 
   return (
-    <div className={FORM_PAGE_CLASS}>
+    <div>
       <PageHeader
         title={label}
         description="Shown on the public website as soon as it is saved."

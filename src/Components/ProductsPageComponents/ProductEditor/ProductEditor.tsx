@@ -1,4 +1,3 @@
-import { SectionNav } from "@/Components/SettingsUI/SettingsUI";
 import {
   Button,
   buttonClass,
@@ -18,9 +17,10 @@ import {
   FaqSection,
   SeoSection,
 } from "./ContentSections";
+import EditorRail from "./EditorRail";
 import MediaSection from "./MediaSection";
 import PricingSection from "./PricingSection";
-import { EDITOR_SECTIONS } from "./productForm";
+import { EDITOR_SECTIONS, REQUIRED_FIELDS } from "./productForm";
 import RelatedSection from "./RelatedSection";
 import StatusSections from "./StatusSections";
 import { useProductEditor } from "./useProductEditor";
@@ -41,8 +41,18 @@ const ProductEditor = ({ type, productId }: Props) => {
   );
   const showErrors = formik.submitCount > 0 && errors.length > 0;
 
+  const goToFirstError = () => {
+    const section = EDITOR_SECTIONS.find(({ id }) =>
+      REQUIRED_FIELDS[id]?.some((name) => formik.errors[name]),
+    );
+    if (section)
+      document
+        .getElementById(section.id)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
-    <div className="max-w-6xl">
+    <div>
       <PageHeader
         title={isEdit ? "Edit product" : "Add product"}
         description={
@@ -68,17 +78,13 @@ const ProductEditor = ({ type, productId }: Props) => {
           message="This product could not be loaded."
           onRetry={() => editor.refetch()}
         />
+      ) : editor.isLoading ? (
+        <EditorSkeleton />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[10rem_minmax(0,1fr)]">
-          <SectionNav sections={EDITOR_SECTIONS} />
-          {editor.isLoading ? (
-            <EditorSkeleton />
-          ) : (
-            <form
-              noValidate
-              onSubmit={formik.handleSubmit}
-              className="min-w-0"
-            >
+        <form noValidate onSubmit={formik.handleSubmit}>
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <EditorRail editor={editor} />
+            <div className="flex min-w-0 flex-col gap-5 max-xl:[&>section]:scroll-mt-16">
               <BasicsSection editor={editor} />
               <MediaSection editor={editor} />
               <PricingSection editor={editor} />
@@ -88,41 +94,46 @@ const ProductEditor = ({ type, productId }: Props) => {
               <DescriptionsSection editor={editor} />
               <FaqSection editor={editor} />
               <SeoSection editor={editor} />
+            </div>
+          </div>
 
-              <FormFooter
-                status={
-                  showErrors ? (
-                    <span
-                      className="line-clamp-2 text-red-700"
-                      title={errors.join(", ")}
-                    >
-                      {errors.length === 1
-                        ? errors[0]
-                        : `${errors.length} fields need attention: ${errors.join(", ")}`}
-                    </span>
-                  ) : editor.media.isUploading ? (
-                    "Uploading images"
-                  ) : undefined
-                }
-              >
-                <Link
-                  to={ROUTES.PRODUCTS.HOME}
-                  className={buttonClass("secondary")}
-                >
-                  Cancel
-                </Link>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  loading={formik.isSubmitting}
-                  disabled={editor.media.isUploading}
-                >
-                  {isEdit ? "Update product" : "Save product"}
-                </Button>
-              </FormFooter>
-            </form>
-          )}
-        </div>
+          <FormFooter
+            status={
+              showErrors ? (
+                <span className="flex items-center gap-2.5">
+                  <span
+                    className="line-clamp-2 text-red-700"
+                    title={errors.join(", ")}
+                  >
+                    {errors.length === 1
+                      ? errors[0]
+                      : `${errors.length} fields need attention`}
+                  </span>
+                  <Button size="sm" onClick={goToFirstError}>
+                    Show
+                  </Button>
+                </span>
+              ) : editor.media.isUploading ? (
+                "Uploading images"
+              ) : undefined
+            }
+          >
+            <Link
+              to={ROUTES.PRODUCTS.HOME}
+              className={buttonClass("secondary")}
+            >
+              Cancel
+            </Link>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={formik.isSubmitting}
+              disabled={editor.media.isUploading}
+            >
+              {isEdit ? "Update product" : "Save product"}
+            </Button>
+          </FormFooter>
+        </form>
       )}
     </div>
   );
@@ -131,14 +142,17 @@ const ProductEditor = ({ type, productId }: Props) => {
 export default ProductEditor;
 
 const EditorSkeleton = () => (
-  <div aria-busy="true" className="divide-y divide-line">
-    {[3, 2, 3].map((fields, section) => (
-      <div
-        key={section}
-        className="grid gap-x-10 gap-y-4 py-6 first:pt-0 xl:grid-cols-[14rem_minmax(0,1fr)]"
-      >
-        <Skeleton className="h-4 w-24" />
-        <div className="flex flex-col gap-5">
+  <div
+    aria-busy="true"
+    className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]"
+  >
+    <div className="flex min-w-0 flex-col gap-5">
+      {[3, 2, 3].map((fields, section) => (
+        <div
+          key={section}
+          className="flex flex-col gap-5 rounded-lg border border-line bg-surface p-5 shadow-panel"
+        >
+          <Skeleton className="h-4 w-24" />
           {Array.from({ length: fields }, (_, index) => (
             <div key={index} className="flex flex-col gap-2">
               <Skeleton className="h-3 w-28" />
@@ -146,7 +160,8 @@ const EditorSkeleton = () => (
             </div>
           ))}
         </div>
-      </div>
-    ))}
+      ))}
+    </div>
+    <Skeleton className="hidden h-120 w-full xl:block" />
   </div>
 );

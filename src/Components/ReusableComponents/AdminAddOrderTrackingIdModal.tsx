@@ -1,4 +1,4 @@
-import { Button, Dialog, TextField } from "@/Components/ui";
+import { FormDialog, FormSection, TextField } from "@/Components/ui";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { adminAddOrderTrackingApi } from "@/services/adminOrdersServices";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -40,35 +40,27 @@ const AdminAddOrderTrackingIdModal = ({ handleClose, orderDetails }: Props) => {
   };
 
   return (
-    <Dialog
+    <FormDialog
       open
-      dismissible={false}
       onClose={handleClose}
       size="sm"
       title="Tracking ID"
       description={
         orderDetails?.orderId ? `Order ${orderDetails.orderId}` : undefined
       }
-      footer={
-        <>
-          <Button onClick={handleClose}>Cancel</Button>
-          <Button
-            variant="primary"
-            loading={isLoading}
-            onClick={handleUpdateOrderTrackingId}
-          >
-            Save tracking ID
-          </Button>
-        </>
-      }
+      submitLabel="Save tracking ID"
+      onSubmit={handleUpdateOrderTrackingId}
+      saving={isLoading}
     >
-      <TextField
-        label="Courier tracking ID"
-        autoFocus
-        value={trackingId ?? ""}
-        onChange={(event) => setTrackingId(event.target.value)}
-      />
-    </Dialog>
+      <FormSection>
+        <TextField
+          label="Courier tracking ID"
+          autoFocus
+          value={trackingId ?? ""}
+          onChange={(event) => setTrackingId(event.target.value)}
+        />
+      </FormSection>
+    </FormDialog>
   );
 };
 

@@ -11,29 +11,28 @@ const MediaSection = ({ editor }: { editor: ProductEditorState }) => {
       title="Media"
       description="The main image shows on listings and at the top of the product page, the others in its gallery."
     >
-      <div className="max-w-64">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-[13rem_minmax(0,1fr)]">
         <AdminImageSelector
-          label="Main image *"
+          label="Main image"
+          required
+          className="w-full max-w-52"
+          loading={media.isMainUploading}
+          error={formik.submitCount > 0 && formik.errors.mainImageUrl}
           newImage={media.mainImage}
           previousImage={product?.mainImageUrl}
           setNewImage={media.changeMainImage}
         />
-        {formik.submitCount > 0 && formik.errors.mainImageUrl ? (
-          <p role="alert" className="mt-1.5 text-xs text-red-700">
-            {formik.errors.mainImageUrl}
-          </p>
-        ) : null}
+        <Field group label="Gallery images">
+          {() => (
+            <AddImagesComponent
+              images={media.images}
+              updateImages={media.setImages}
+              onUploadingChange={media.setIsGalleryUploading}
+              folderName="products"
+            />
+          )}
+        </Field>
       </div>
-      <Field group label="Gallery images">
-        {() => (
-          <AddImagesComponent
-            images={media.images}
-            updateImages={media.setImages}
-            onUploadingChange={media.setIsGalleryUploading}
-            folderName="products"
-          />
-        )}
-      </Field>
       <TextField
         {...field("video")}
         label="YouTube video URL"

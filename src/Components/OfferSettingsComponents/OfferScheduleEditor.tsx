@@ -37,7 +37,7 @@ const OfferScheduleEditor = ({ schedule, onChange }: Props) => {
     });
 
   return (
-    <div className="space-y-4 border-t border-line pt-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h3 className="text-xs font-medium text-gray-700">Schedule</h3>

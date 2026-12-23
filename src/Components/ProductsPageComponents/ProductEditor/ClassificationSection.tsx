@@ -23,7 +23,7 @@ const ClassificationSection = ({ editor }: { editor: ProductEditorState }) => {
       title="Classification"
       description="Decides which pages and filters list the product."
     >
-      <FormGrid>
+      <FormGrid cols={3}>
         <Combobox
           {...pick("brandSlug")}
           required

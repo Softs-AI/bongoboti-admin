@@ -3,15 +3,20 @@ import { Motif } from "./Motif";
 import { PageIconContext } from "./pageIcon";
 import { ReactNode, useContext } from "react";
 
-const PageIcon = () => {
+/** The page's menu icon on a weave tile. */
+export const PageIcon = ({ size = "md" }: { size?: "sm" | "md" }) => {
   const Icon = useContext(PageIconContext);
   return (
     <span
       aria-hidden
-      className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-brand-600 text-white shadow-primary outline-3 outline-brand-100 sm:size-14"
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-brand-600 text-white shadow-primary outline-3 outline-brand-100 ${
+        size === "sm" ? "size-9 rounded-md" : "size-12 rounded-lg sm:size-14"
+      }`}
     >
       <Motif size={28} className="text-white/18" />
-      <Icon className="relative size-5.5 sm:size-6" />
+      <Icon
+        className={`relative ${size === "sm" ? "size-4.5" : "size-5.5 sm:size-6"}`}
+      />
     </span>
   );
 };
@@ -58,7 +63,7 @@ export const PageHeader = ({
           {status}
         </div>
         {description ? (
-          <div className="mt-0.5 max-w-[70ch] text-sm text-gray-500">
+          <div className="mt-0.5 max-w-[70ch] text-sm wrap-anywhere text-gray-500">
             {description}
           </div>
         ) : null}
@@ -113,6 +118,7 @@ export const SectionHeader = ({
 /** Bordered surface for a chart, form section or table. Never nest panels. */
 export const Panel = ({
   id,
+  icon,
   title,
   description,
   actions,
@@ -123,6 +129,8 @@ export const Panel = ({
   children,
 }: {
   id?: string;
+  /** Topic icon left of the title, on pages with many panels. */
+  icon?: ReactNode;
   title?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
@@ -145,18 +153,28 @@ export const Panel = ({
       {hasHeader ? (
         <header
           className={`flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 ${
-            flush ? "border-b border-line py-3" : "pt-3"
+            flush ? "border-b border-line py-3" : icon ? "pt-4" : "pt-3"
           }`}
         >
-          <div className="min-w-0">
-            <h2 className="text-heading font-semibold text-gray-900">
-              {title}
-            </h2>
-            {description ? (
-              <p className="mt-0.5 max-w-[70ch] text-xs text-gray-500">
-                {description}
-              </p>
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {icon ? (
+              <span
+                aria-hidden
+                className="flex size-9 shrink-0 items-center justify-center self-start rounded-md bg-brand-50 text-brand-600 [&_svg]:size-4.5"
+              >
+                {icon}
+              </span>
             ) : null}
+            <div className="min-w-0">
+              <h2 className="text-heading font-semibold text-gray-900">
+                {title}
+              </h2>
+              {description ? (
+                <p className="mt-0.5 max-w-[70ch] text-xs text-gray-500">
+                  {description}
+                </p>
+              ) : null}
+            </div>
           </div>
           {actions ? (
             <div className="flex flex-wrap items-center gap-2">{actions}</div>

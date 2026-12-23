@@ -1,4 +1,5 @@
 import { Button } from "../Button";
+import { Panel } from "../Page";
 import { ErrorState, Skeleton } from "../States";
 import { Dialog, DialogProps } from "./Dialog";
 
@@ -30,6 +31,7 @@ export const FormDialog = ({
   ...dialog
 }: FormDialogProps) => (
   <Dialog
+    canvas
     {...dialog}
     dismissible={dismissible}
     footer={
@@ -49,7 +51,9 @@ export const FormDialog = ({
     {loading ? (
       <FieldsSkeleton />
     ) : loadError ? (
-      <ErrorState message={loadError} onRetry={onRetry} />
+      <Panel>
+        <ErrorState message={loadError} onRetry={onRetry} />
+      </Panel>
     ) : (
       children
     )}
@@ -57,12 +61,14 @@ export const FormDialog = ({
 );
 
 const FieldsSkeleton = () => (
-  <div role="status" aria-label="Loading" className="grid gap-5 sm:grid-cols-2">
-    {Array.from({ length: 6 }, (_, index) => (
-      <div key={index}>
-        <Skeleton className="mb-2 h-3 w-24" />
-        <Skeleton className="h-(--control-md) w-full" />
-      </div>
-    ))}
-  </div>
+  <Panel>
+    <div role="status" aria-label="Loading" className="grid gap-5 sm:grid-cols-2">
+      {Array.from({ length: 6 }, (_, index) => (
+        <div key={index}>
+          <Skeleton className="mb-2 h-3 w-24" />
+          <Skeleton className="h-(--control-md) w-full" />
+        </div>
+      ))}
+    </div>
+  </Panel>
 );

@@ -1,6 +1,6 @@
-import { FORM_PAGE_CLASS } from "@/Components/SettingsUI/SettingsUI";
 import {
   Button,
+  FormGrid,
   PageHeader,
   Panel,
   PasswordField,
@@ -88,16 +88,12 @@ const ChangePasswordOverview = () => {
   });
 
   return (
-    <div className={FORM_PAGE_CLASS}>
+    <div>
       <PageHeader
         title="Update password"
         description="Use at least 6 characters. Mix letters, numbers and symbols, and don't reuse a password from another site."
       />
-      <form
-        onSubmit={formik.handleSubmit}
-        noValidate
-        className="max-w-xl"
-      >
+      <form onSubmit={formik.handleSubmit} noValidate>
         <Panel
           footer={
             <Button
@@ -110,7 +106,7 @@ const ChangePasswordOverview = () => {
             </Button>
           }
         >
-          <div className="flex flex-col gap-5">
+          <FormGrid>
             <TextField
               {...bind("email")}
               label="Email address"
@@ -134,7 +130,7 @@ const ChangePasswordOverview = () => {
               placeholder="Repeat your new password"
               autoComplete="new-password"
             />
-          </div>
+          </FormGrid>
         </Panel>
       </form>
     </div>

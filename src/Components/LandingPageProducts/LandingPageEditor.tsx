@@ -1,3 +1,4 @@
+import AiWriterBand from "@/Components/ReusableComponents/AiWriterBand";
 import {
   Alert,
   Button,
@@ -35,8 +36,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { FiExternalLink, FiPlus, FiZap } from "react-icons/fi";
-import { useLocation, useNavigate } from "react-router-dom";
+import { FiExternalLink, FiPlus } from "react-icons/fi";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AddOnPickerModal from "./AddOnPickerModal";
 import {
   ACCENT_COLORS,
@@ -53,6 +54,8 @@ import {
   ProductRow,
   ProductSearch,
 } from "./LandingFields";
+import LandingRail from "./LandingRail";
+import { sectionHead } from "./landingSections";
 
 /**
  * Create / edit a landing page (design 8).
@@ -63,23 +66,6 @@ import {
  * their old fields are left untouched, and the Design picker switches them to
  * the new layout when the admin is ready.
  */
-
-/** Setup first, then the sections in the order customers meet them. */
-const SECTIONS = [
-  ["product", "Product"],
-  ["ai", "Create with AI"],
-  ["design", "Design"],
-  ["hero", "Hero"],
-  ["top-bar", "Top bar and stats"],
-  ["problems", "Problems it solves"],
-  ["benefits", "How it works"],
-  ["ingredients", "Ingredients"],
-  ["before-after", "Before and after"],
-  ["reviews", "Customer reviews"],
-  ["offer", "Offer and guarantee"],
-  ["faq", "FAQ"],
-  ["order-form", "Order form"],
-];
 
 const DESIGN_OPTIONS = [
   { value: String(NEW_DESIGN), label: "New design (recommended)" },
@@ -391,12 +377,20 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
 
   if (isBlocked)
     return (
-      <div className="mx-auto w-full max-w-6xl">
+      <div>
         {header}
         {isLoadingPage ? (
-          <div role="status" aria-label="Loading" className="space-y-4">
-            <Skeleton className="h-40 w-full rounded-lg" />
-            <Skeleton className="h-72 w-full rounded-lg" />
+          <div
+            role="status"
+            aria-label="Loading"
+            className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]"
+          >
+            <div className="flex min-w-0 flex-col gap-5">
+              <Skeleton className="h-56 w-full rounded-lg" />
+              <Skeleton className="h-40 w-full rounded-lg" />
+              <Skeleton className="h-96 w-full rounded-lg" />
+            </div>
+            <Skeleton className="hidden h-120 w-full rounded-lg xl:block" />
           </div>
         ) : (
           <Panel>
@@ -410,7 +404,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
     );
 
   return (
-    <div className="mx-auto w-full max-w-6xl">
+    <div>
       {header}
 
       {isLegacy ? (
@@ -428,66 +422,47 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
         </Alert>
       ) : null}
 
-      <div className="grid items-start gap-8 lg:grid-cols-[11rem_minmax(0,1fr)]">
-        <nav
-          aria-label="Page sections"
-          className="sticky top-0 hidden lg:block"
-        >
-          <ul className="m-0 list-none p-0">
-            {SECTIONS.map(([id, label]) => (
-              <li key={id} className="m-0">
-                <a
-                  href={`#${id}`}
-                  className="block rounded-md px-2.5 py-1.5 text-ui text-gray-600 transition-colors duration-150 hover:bg-gray-200/60 hover:text-gray-900"
-                >
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        <Panel>
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <LandingRail
+          product={product}
+          title={title}
+          slug={slug}
+          punchLine={punchLine}
+          imageUrl={imageUrl}
+          content={content}
+          faqCount={faqs.length}
+        />
+        <div className="flex min-w-0 flex-col gap-5 max-xl:[&>section]:scroll-mt-16">
           <FormSection
-            id="product"
-            title="Product"
+            {...sectionHead("product")}
             description="The product this page sells. Its variants appear in the order form automatically."
           >
-            {product ? <ProductRow product={product} /> : null}
+            {product ? (
+              <div className="rounded-lg border border-line p-3">
+                <ProductRow product={product} />
+              </div>
+            ) : null}
             <ProductSearch
               label={product ? "Change product" : "Find product"}
               required={!product}
               onPick={pickProduct}
               placeholder="Search by name or SKU"
             />
-          </FormSection>
-
-          <FormSection
-            id="ai"
-            title="Create with AI"
-            description="Writes every section in Bangla from the product's details. It replaces the current copy; images, add-ons and reviews stay as they are."
-          >
-            <TextAreaField
-              label="Notes for the AI (optional)"
-              value={aiNotes}
-              onChange={(event) => setAiNotes(event.target.value)}
-              placeholder="e.g. Eid offer: free delivery this week. For wedding guests and first-time buyers. Friendly tone."
+            <AiWriterBand
+              title="Write the page with AI"
+              description="Writes every section in Bangla from the product's details. It replaces the current copy; images, add-ons and reviews stay as they are."
+              notes={aiNotes}
+              onNotesChange={setAiNotes}
+              placeholder="Optional notes, e.g. Eid offer: free delivery this week. For wedding guests. Friendly tone."
+              action="Generate page"
+              onRun={runAi}
+              running={aiBusy}
+              disabled={!product}
             />
-            <div>
-              <Button
-                icon={<FiZap />}
-                onClick={runAi}
-                loading={aiBusy}
-                disabled={!product}
-              >
-                Generate page
-              </Button>
-            </div>
           </FormSection>
 
           <FormSection
-            id="design"
-            title="Design"
+            {...sectionHead("design")}
             description="Empty sections are hidden on the page, so only fill what you have."
           >
             <FormGrid>
@@ -511,69 +486,72 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
           </FormSection>
 
           <FormSection
-            id="hero"
-            title="Hero"
+            {...sectionHead("hero")}
             description="The first screen customers see."
           >
-            <FormGrid>
-              <TextField
-                label="Page title"
-                required
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="Dhakai Jamdani Saree"
-              />
-              <TextField
-                label="Page link"
-                required
-                value={slug}
-                onChange={(event) => {
-                  setSlugTouched(true);
-                  setSlug(event.target.value);
-                }}
-                helper={
-                  <span className="break-all">
-                    bongoboti.com/landingpage/{toSlug(slug) || "…"}
-                  </span>
-                }
-              />
-              <TextField
-                label="Highlight line"
-                helper="Shown under the title."
-                value={punchLine}
-                onChange={(event) => setPunchLine(event.target.value)}
-                placeholder="ক্লিনজিং এর সাথে পান গ্লাস স্কিন এর গ্লো!"
-              />
-              <TextField
-                label="Badge"
-                {...copy("heroBadge")}
-                placeholder="অরিজিনাল কোরিয়ান ক্লিনজার"
-              />
-              <TextAreaField
-                className="sm:col-span-full"
-                label="Short description"
-                {...copy("heroDescription")}
-              />
-              <TextField
-                label="Rating line"
-                {...copy("ratingText")}
-                placeholder="৫.০ — বেস্ট সেলিং কোরিয়ান ক্লিনজার"
-              />
-              <TextField
-                label="Order button label"
-                {...copy("ctaLabel")}
-                placeholder="এখনই অর্ডার করুন"
-              />
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-[13rem_minmax(0,1fr)]">
               <ImageField
                 label="Hero image"
                 value={imageUrl}
                 onChange={setImageUrl}
                 helper="Leave empty to use the product photo."
+                previewClass="aspect-3/4"
+                className="w-full max-w-52"
               />
-            </FormGrid>
+              <FormGrid>
+                <TextField
+                  label="Page title"
+                  required
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder="Dhakai Jamdani Saree"
+                />
+                <TextField
+                  label="Page link"
+                  required
+                  value={slug}
+                  onChange={(event) => {
+                    setSlugTouched(true);
+                    setSlug(event.target.value);
+                  }}
+                  helper={
+                    <span className="break-all">
+                      bongoboti.com/landingpage/{toSlug(slug) || "…"}
+                    </span>
+                  }
+                />
+                <TextField
+                  label="Highlight line"
+                  helper="Shown under the title."
+                  value={punchLine}
+                  onChange={(event) => setPunchLine(event.target.value)}
+                  placeholder="ক্লিনজিং এর সাথে পান গ্লাস স্কিন এর গ্লো!"
+                />
+                <TextField
+                  label="Badge"
+                  {...copy("heroBadge")}
+                  placeholder="অরিজিনাল কোরিয়ান ক্লিনজার"
+                />
+                <TextAreaField
+                  className="sm:col-span-full"
+                  label="Short description"
+                  {...copy("heroDescription")}
+                />
+                <TextField
+                  label="Rating line"
+                  {...copy("ratingText")}
+                  placeholder="৫.০ — বেস্ট সেলিং কোরিয়ান ক্লিনজার"
+                />
+                <TextField
+                  label="Order button label"
+                  {...copy("ctaLabel")}
+                  placeholder="এখনই অর্ডার করুন"
+                />
+              </FormGrid>
+            </div>
           </FormSection>
 
-          <FormSection id="top-bar" title="Top bar and stats">
+          <FormSection {...sectionHead("top-bar")}>
             <ItemsEditor<{ text: string }>
               title="Announcement bar"
               items={content.announcements.map((text) => ({ text }))}
@@ -605,7 +583,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
             />
           </FormSection>
 
-          <FormSection id="problems" title="Problems it solves">
+          <FormSection {...sectionHead("problems")}>
             <FormGrid>
               <TextField
                 label="Section title"
@@ -631,7 +609,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
             />
           </FormSection>
 
-          <FormSection id="benefits" title="How it works">
+          <FormSection {...sectionHead("benefits")}>
             <FormGrid>
               <TextField
                 label="Section title"
@@ -654,7 +632,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
             />
           </FormSection>
 
-          <FormSection id="ingredients" title="Ingredients">
+          <FormSection {...sectionHead("ingredients")}>
             <FormGrid>
               <TextField
                 label="Section title"
@@ -677,8 +655,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
           </FormSection>
 
           <FormSection
-            id="before-after"
-            title="Before and after"
+            {...sectionHead("before-after")}
             description="Shown as a drag-to-compare slider. Both images are needed; use real customer photos."
           >
             <FormGrid>
@@ -691,11 +668,13 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               <ImageField
                 label="Before image"
                 value={content.beforeImage}
+                previewClass="aspect-4/3"
                 onChange={(key) => set("beforeImage", key)}
               />
               <ImageField
                 label="After image"
                 value={content.afterImage}
+                previewClass="aspect-4/3"
                 onChange={(key) => set("afterImage", key)}
               />
               <TextField
@@ -712,8 +691,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
           </FormSection>
 
           <FormSection
-            id="reviews"
-            title="Customer reviews"
+            {...sectionHead("reviews")}
             description="Import the product's real, approved reviews, then edit or trim as needed."
             aside={
               <Button
@@ -750,33 +728,36 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
             />
           </FormSection>
 
-          <FormSection id="offer" title="Offer and guarantee">
-            <FormGrid>
+          <FormSection {...sectionHead("offer")}>
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-[13rem_minmax(0,1fr)]">
               <ImageField
                 label="Offer card image"
                 value={content.showcaseImage}
                 onChange={(key) => set("showcaseImage", key)}
                 helper="A lifestyle or range photo. Empty uses the product photo."
+                previewClass="aspect-square"
+                className="w-full max-w-52"
               />
-              <TextAreaField
-                label="Offer card line"
-                {...copy("showcaseSubtitle")}
-              />
-              <TextField
-                className="sm:col-span-full"
-                label="Guarantee title"
-                {...copy("guaranteeTitle")}
-                placeholder="১০০% অরিজিনাল প্রোডাক্টের নিশ্চয়তা"
-              />
-              <TextAreaField
-                className="sm:col-span-full"
-                label="Guarantee text"
-                {...copy("guaranteeText")}
-              />
-            </FormGrid>
+              <div className="flex min-w-0 flex-col gap-5">
+                <TextAreaField
+                  label="Offer card line"
+                  rows={2}
+                  {...copy("showcaseSubtitle")}
+                />
+                <TextField
+                  label="Guarantee title"
+                  {...copy("guaranteeTitle")}
+                  placeholder="১০০% অরিজিনাল প্রোডাক্টের নিশ্চয়তা"
+                />
+                <TextAreaField
+                  label="Guarantee text"
+                  {...copy("guaranteeText")}
+                />
+              </div>
+            </div>
           </FormSection>
 
-          <FormSection id="faq" title="FAQ">
+          <FormSection {...sectionHead("faq")}>
             <TextField
               label="Section title"
               {...copy("faqTitle")}
@@ -796,8 +777,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
           </FormSection>
 
           <FormSection
-            id="order-form"
-            title="Order form"
+            {...sectionHead("order-form")}
             description="Customers can buy the main product and add-ons in one order. Delivery charge, cash on delivery and bKash are added automatically."
           >
             <Switch
@@ -849,7 +829,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               </Button>
             </Field>
           </FormSection>
-        </Panel>
+        </div>
       </div>
 
       <FormFooter
@@ -857,6 +837,12 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
           canSave ? undefined : "Pick a product and fill in the title and link."
         }
       >
+        <Link
+          to={ROUTES.PRODUCTS.LANDING("1")}
+          className={buttonClass("secondary")}
+        >
+          Cancel
+        </Link>
         <Button
           variant="primary"
           onClick={handleSave}

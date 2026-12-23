@@ -15,7 +15,7 @@ import {
   CurrencyField,
   Dialog,
   FormGrid,
-  SectionHeader,
+  FormSection,
   formatTaka,
 } from "../ui";
 import OrderProductPicker from "./OrderProductPicker";
@@ -143,26 +143,23 @@ const UpdateOrderItemsModal = ({ orderDetails, handleClose }: Props) => {
       }
     >
       <div className="grid grid-cols-1 lg:min-h-full lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <section className="min-w-0 p-5">
+        <div className="flex min-w-0 flex-col gap-5 bg-canvas p-4 sm:p-5">
           {error ? (
-            <Alert
-              tone="danger"
-              className="mb-5"
-              title="The order was not updated"
-            >
+            <Alert tone="danger" title="The order was not updated">
               {getApiErrorMessage(error, "Check the connection and try again.")}
             </Alert>
           ) : null}
-          <SectionHeader title="Add products" />
-          <OrderProductPicker
-            selected={selectedProducts}
-            onSelect={handleSelectProduct}
-          />
-        </section>
+          <FormSection title="Add products">
+            <OrderProductPicker
+              selected={selectedProducts}
+              onSelect={handleSelectProduct}
+            />
+          </FormSection>
+        </div>
 
         <aside
           aria-label="Order summary"
-          className="min-w-0 border-line bg-gray-50 p-5 max-lg:border-t lg:border-l"
+          className="min-w-0 border-line bg-surface p-5 max-lg:border-t lg:border-l"
         >
           <SelectedProductsForOrder
             products={selectedProducts}

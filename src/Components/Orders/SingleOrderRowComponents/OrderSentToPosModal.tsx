@@ -70,6 +70,7 @@ const OrderSentToPosModal = ({ orderDetails: order, handleClose }: Props) => {
     <Dialog
       open
       onClose={handleClose}
+      canvas
       size="lg"
       title="Send order to POS"
       description={`${order?.orderId}, ${products.length} item${
@@ -85,7 +86,7 @@ const OrderSentToPosModal = ({ orderDetails: order, handleClose }: Props) => {
       }
     >
       {alreadySent ? (
-        <Alert tone="warning" className="mb-6" title="Already in the POS">
+        <Alert tone="warning" title="Already in the POS">
           This order was sent before
           {order?.posOrderSerialNo ? ` (#${order.posOrderSerialNo})` : ""}.
           Sending it again may create a duplicate.

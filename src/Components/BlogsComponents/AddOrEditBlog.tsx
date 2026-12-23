@@ -47,7 +47,7 @@ import {
   formatDay,
   formatDayTime,
 } from "../ui";
-import { FORM_PAGE_CLASS, RecordPageState } from "../SettingsUI/SettingsUI";
+import { RecordPageState } from "../SettingsUI/SettingsUI";
 import AdminImageSelector from "../ReusableComponents/AdminImageSelector";
 import {
   FaqEditor,
@@ -495,7 +495,6 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
   if (isEdit && !saved)
     return (
       <RecordPageState
-        className={FORM_PAGE_CLASS}
         title="Edit post"
         error={
           detailsLoading
@@ -525,7 +524,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
   }));
 
   return (
-    <div className={FORM_PAGE_CLASS}>
+    <div>
       <PageHeader
         title={form.title || (isEdit ? "Untitled post" : "New post")}
         status={

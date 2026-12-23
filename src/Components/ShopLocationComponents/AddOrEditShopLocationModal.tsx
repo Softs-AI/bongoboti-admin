@@ -1,6 +1,7 @@
 import {
   FileField,
   FormDialog,
+  FormSection,
   TextAreaField,
   TextField,
 } from "@/Components/ui";
@@ -76,7 +77,7 @@ const AddOrEditShopLocationModal = ({
       saving={isSaving}
       submitDisabled={branchName?.length === 0 || address?.length === 0}
     >
-      <div className="grid gap-5">
+      <FormSection>
         <TextField
           label="Branch name"
           required
@@ -109,7 +110,7 @@ const AddOrEditShopLocationModal = ({
           disabled={isSaving}
           previewClass="h-44"
         />
-      </div>
+      </FormSection>
     </FormDialog>
   );
 };
