@@ -5,7 +5,6 @@ import {
   DateRangeField,
   Delta,
   ErrorState,
-  PageHeader,
   Panel,
   Segmented,
 } from "@/Components/ui";
@@ -25,6 +24,7 @@ import {
   shortenDateLabel,
   toInputValue,
 } from "../ReusableComponents/ReportsUI/reportFormatters";
+import { REPORT_QUERY } from "../ReusableComponents/ReportsUI/reportQuery";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
 import ReportTabs from "./ReportTabs";
 
@@ -128,10 +128,7 @@ const OrderComparisonReport = () => {
 
   const { api, getKey } = getOrdersComparisonReportApi(appliedRange);
 
-  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
-    keepPreviousData: true,
-    refetchOnWindowFocus: false,
-  });
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, REPORT_QUERY);
 
   const result = data?.result;
 
@@ -229,10 +226,6 @@ const OrderComparisonReport = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Sales reports"
-        description="Orders, sales and profit for any period"
-      />
       <ReportTabs active="comparison" />
 
       <div className="flex flex-wrap items-end gap-3">

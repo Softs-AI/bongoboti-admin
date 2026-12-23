@@ -125,48 +125,8 @@ export const getMenuItems = (
       label: "Reports",
       icon: FiBarChart2,
       roles: ["super-admin", "admin", "biller"],
-      children: [
-        {
-          key: "daily",
-          label: "Daily",
-          href: ROUTES.REPORTS("daily"),
-        },
-        {
-          key: "weekly",
-          label: "Weekly",
-          href: ROUTES.REPORTS("weekly"),
-          roles: ["super-admin", "admin"],
-        },
-        {
-          key: "monthly",
-          label: "Monthly",
-          href: ROUTES.REPORTS("monthly"),
-          roles: ["super-admin", "admin"],
-        },
-        {
-          key: "yearly",
-          label: "Yearly",
-          href: ROUTES.REPORTS("yearly"),
-          roles: ["super-admin", "admin"],
-        },
-        {
-          key: "custom",
-          label: "Custom",
-          href: ROUTES.REPORTS("custom"),
-          roles: ["super-admin", "admin"],
-        },
-        {
-          key: "product-report",
-          label: "Product report",
-          href: ROUTES.PRODUCT_WISE_SALES,
-        },
-        {
-          key: "order-comparison",
-          label: "Comparison",
-          href: ROUTES.ORDER_COMPARISON,
-          roles: ["super-admin", "admin"],
-        },
-      ],
+      // One entry: the reports are tabs on the page (ReportTabs).
+      href: ROUTES.REPORTS("daily"),
     },
     {
       key: "orders",
@@ -510,13 +470,22 @@ const allHrefs = getMenuItems().flatMap((item) => [
   ...(item.children?.flatMap((child) => child.href ?? []) ?? []),
 ]);
 
+/** Every report opens from the one Reports entry. */
+const REPORT_PATHS = [
+  "/reports",
+  ROUTES.PRODUCT_WISE_SALES,
+  ROUTES.ORDER_COMPARISON,
+];
+
 /**
  * Menu entry for the current location. Detail and edit pages resolve to the
  * closest parent (/orders/123 -> /orders). Only `type` separates entries that
- * share a path (the report periods); other params are filters.
+ * share a path; other params are filters.
  */
 export const findActiveHref = (pathname: string, type: string) => {
   const path = pathname === "/" ? ROUTES.HOME : pathname;
+  if (REPORT_PATHS.some((base) => path === base || path.startsWith(`${base}/`)))
+    return ROUTES.REPORTS("daily");
   const candidates = allHrefs
     .filter((href) => {
       const [base, query] = href.split("?");
@@ -530,8 +499,6 @@ export const findActiveHref = (pathname: string, type: string) => {
 
 /** Pages whose path is not under their menu entry's path. */
 const ICONS_BY_PATH: [string, IconType][] = [
-  // Without a period in the URL no report entry matches.
-  ["/reports", FiBarChart2],
   ["/payments", FiCreditCard],
   ["/special-offers", FiHome],
   ["/add-new-landing-page", FiLayout],

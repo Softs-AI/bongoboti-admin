@@ -125,7 +125,8 @@ export const getTodaysOrderSummeryApi = (date: Date) => {
         .then(({ data }) => data);
     },
     getKey() {
-      return [`getTodaysOrderSummeryApi`, date.toISOString()];
+      // The day, not the moment, so reopening the report finds it in the cache.
+      return [`getTodaysOrderSummeryApi`, date.toDateString()];
     },
   };
 };
@@ -229,7 +230,13 @@ export const getSingleProductSalesSummeryApi = (
         .then(({ data }) => data);
     },
     getKey() {
-      return [`getSingleProductSalesSummeryApi`, start_date, end_date, status];
+      return [
+        `getSingleProductSalesSummeryApi`,
+        productId,
+        start_date,
+        end_date,
+        status,
+      ];
     },
   };
 };

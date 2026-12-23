@@ -8,7 +8,7 @@ import { Kpi } from "@/Components/ui/charts";
 import { ROUTES } from "@/Routes";
 import { getTodaysOrderSummeryApi } from "@/services/dashboardServices";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import {
   formatDayLabel,
@@ -17,6 +17,7 @@ import {
   toInputValue,
 } from "../ReusableComponents/ReportsUI/reportFormatters";
 import ReportSectionHeader from "../ReusableComponents/ReportsUI/ReportSectionHeader";
+import { REPORT_QUERY } from "../ReusableComponents/ReportsUI/reportQuery";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
 import SalesSummeryGraphs from "../ReusableComponents/SellSummeryComponents/SalesSummeryGraphs";
 import TodaysSaleSummery from "../ReusableComponents/SellSummeryComponents/TodaysSaleSummery";
@@ -36,14 +37,9 @@ const TodaysSummery = ({
   hideSummery: boolean;
 }) => {
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const { api, getKey } = getTodaysOrderSummeryApi(new Date(selectedDate));
-  const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
-    refetchOnWindowFocus: true,
-  });
-
-  useEffect(() => {
-    refetch();
-  }, [selectedDate, refetch]);
+  const { api, getKey } = getTodaysOrderSummeryApi(selectedDate);
+  const { data, isLoading, isError, isFetching, isPreviousData, refetch } =
+    useQuery(getKey(), api, { ...REPORT_QUERY, refetchOnWindowFocus: true });
 
   const selectedDay = data?.result?.selectedDate;
   const previousDay = data?.result?.previousDate;
@@ -136,10 +132,14 @@ const TodaysSummery = ({
           />
         </Panel>
       ) : (
-        daySummary
+        <div
+          aria-busy={isFetching}
+          className={`space-y-5 transition-opacity duration-150 ${isPreviousData ? "opacity-60" : ""}`}
+        >
+          {daySummary}
+          {hourly}
+        </div>
       )}
-
-      {isLoading ? null : hourly}
 
       {selectedDay?.summery?.brands?.length ? (
         <SalesSummeryGraphs

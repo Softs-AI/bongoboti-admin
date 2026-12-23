@@ -43,6 +43,9 @@ const OPEN_GROUP: Record<string, string> = {
 
 const FOCUS = "focus-visible:-outline-offset-2 focus-visible:outline-white";
 
+/** Matches the submenu's `duration-150`. */
+const SUBMENU_MS = 150;
+
 const ITEM_BASE = `flex w-full min-w-0 scroll-mt-3 scroll-mb-8 items-center gap-3 text-ui transition-colors duration-150 ${FOCUS}`;
 
 const ITEM = `${ITEM_BASE} h-9 rounded-md px-3`;
@@ -114,6 +117,7 @@ const DashboardMenu = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const focusSearchOnExpand = useRef(false);
   const navRef = useRef<HTMLElement>(null);
+  const toggledByHand = useRef(false);
 
   const menuItems = getMenuItems(overAllCount);
 
@@ -136,11 +140,41 @@ const DashboardMenu = ({
   }, [activeHref, userDetails?.role]);
 
   // Long menu: keep the current page's link in view, clear of the faded edges.
+  // Not when a group is opened by hand: the reader is looking at that group.
   useEffect(() => {
+    if (toggledByHand.current) {
+      toggledByHand.current = false;
+      return;
+    }
     navRef.current
       ?.querySelector('[aria-current="page"]')
       ?.scrollIntoView({ block: "nearest" });
   }, [activeHref, expandedItems, collapsed, userDetails]);
+
+  /**
+   * Opens or closes a group with its button staying under the pointer, while
+   * the group open before it closes above. Then shows the whole submenu.
+   */
+  const toggleGroup = (key: string, button: HTMLElement) => {
+    const nav = navRef.current;
+    const opens = expandedItems !== key;
+    const top = button.getBoundingClientRect().top;
+    const endsAt = performance.now() + SUBMENU_MS + 50;
+    toggledByHand.current = true;
+    setExpandedItems(opens ? key : "");
+
+    const holdPlace = () => {
+      if (!nav || !button.isConnected) return;
+      nav.scrollTop += button.getBoundingClientRect().top - top;
+      if (performance.now() < endsAt) requestAnimationFrame(holdPlace);
+      else if (opens)
+        button.parentElement?.scrollIntoView({
+          block: "nearest",
+          behavior: "smooth",
+        });
+    };
+    requestAnimationFrame(holdPlace);
+  };
 
   const isParentActive = (item: MenuEntry) => {
     if (item.href) return isActive(item.href);
@@ -295,7 +329,7 @@ const DashboardMenu = ({
     return (
       <div
         key={item.key}
-        className={`rounded-lg transition-colors duration-150 ${
+        className={`scroll-mt-3 scroll-mb-8 rounded-lg transition-colors duration-150 ${
           expanded ? "bg-brand-900/35 ring-1 ring-white/8 ring-inset" : ""
         }`}
       >
@@ -303,9 +337,8 @@ const DashboardMenu = ({
           type="button"
           aria-expanded={expanded}
           aria-controls={submenuId}
-          onClick={() => {
-            if (isSearching) return;
-            setExpandedItems(expanded ? "" : item.key);
+          onClick={(event) => {
+            if (!isSearching) toggleGroup(item.key, event.currentTarget);
           }}
           className={`${ITEM} ${
             active

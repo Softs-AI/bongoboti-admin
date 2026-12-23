@@ -12,6 +12,7 @@ import {
   toInputValue,
 } from "../ReusableComponents/ReportsUI/reportFormatters";
 import ReportSectionHeader from "../ReusableComponents/ReportsUI/ReportSectionHeader";
+import { REPORT_QUERY } from "../ReusableComponents/ReportsUI/reportQuery";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
 import PeriodReportBody from "./PeriodReportBody";
 
@@ -81,10 +82,7 @@ const CustomOrderSummery = () => {
     parseInputValue(appliedRange.endDate)
   );
 
-  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
-    keepPreviousData: true,
-    refetchOnWindowFocus: false,
-  });
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, REPORT_QUERY);
 
   const report = useMemo<SevenAndThirtyDaysResult[]>(
     () => data?.result?.report ?? [],

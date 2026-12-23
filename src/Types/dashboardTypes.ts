@@ -227,7 +227,6 @@ export interface SelectedDate {
   totalPaymentReceived: number;
   customerAnalytics: CustomerTypeAnalytic[];
   hourlyBreakdown: HourlyOrderSummary[];
-  orders: DailySummeryOrderDetailsResponse[];
 }
 
 export interface DailySummery {

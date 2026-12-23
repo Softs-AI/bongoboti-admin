@@ -18,6 +18,7 @@ import {
   formatTaka,
   parseInputValue,
 } from "../ReusableComponents/ReportsUI/reportFormatters";
+import { REPORT_QUERY } from "../ReusableComponents/ReportsUI/reportQuery";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
 import SalesSummaryGraphPieOnly from "../ReusableComponents/SellSummeryComponents/SalesSummaryGraphPieOnly";
 import ReportFilterBar from "./ReportFilterBar";
@@ -101,8 +102,7 @@ const SingleProductSalesReport = ({ productId }: Props) => {
   );
 
   const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
-    keepPreviousData: true,
-    refetchOnWindowFocus: false,
+    ...REPORT_QUERY,
     enabled: !!productId,
   });
 

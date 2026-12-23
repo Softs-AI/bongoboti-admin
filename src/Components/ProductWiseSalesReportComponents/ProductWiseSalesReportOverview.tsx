@@ -5,7 +5,6 @@ import {
   EmptyState,
   ErrorState,
   FilterBar,
-  PageHeader,
   Panel,
   Segmented,
   StatStrip,
@@ -26,7 +25,10 @@ import {
   formatTaka,
   parseInputValue,
 } from "../ReusableComponents/ReportsUI/reportFormatters";
+import ReportSectionHeader from "../ReusableComponents/ReportsUI/ReportSectionHeader";
+import { REPORT_QUERY } from "../ReusableComponents/ReportsUI/reportQuery";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
+import ReportTabs from "../ReportsPageComponents/ReportTabs";
 import ReportFilterBar from "./ReportFilterBar";
 import {
   buildDefaultFilters,
@@ -81,10 +83,7 @@ const ProductWiseSalesReportOverview = () => {
     appliedFilters.orderStatus
   );
 
-  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
-    keepPreviousData: true,
-    refetchOnWindowFocus: false,
-  });
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, REPORT_QUERY);
 
   // Keep the URL shareable, but drive it from the applied filters only.
   useEffect(() => {
@@ -336,7 +335,8 @@ const ProductWiseSalesReportOverview = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader
+      <ReportTabs active="products" />
+      <ReportSectionHeader
         title="Product sales"
         description={`${formatRangeLabel(
           appliedFilters.startDate,

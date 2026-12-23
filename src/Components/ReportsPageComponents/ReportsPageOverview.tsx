@@ -1,4 +1,3 @@
-import { PageHeader } from "@/Components/ui";
 import { useLocation } from "react-router-dom";
 import TodaysSummery from "../DashboardComponents/TodaysSummery";
 import CustomOrderSummery from "./CustomOrderSummery";
@@ -13,10 +12,6 @@ const ReportsPageOverview = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Sales reports"
-        description="Orders, sales and profit for any period"
-      />
       <ReportTabs active={type} />
 
       {type === "weekly" ? (

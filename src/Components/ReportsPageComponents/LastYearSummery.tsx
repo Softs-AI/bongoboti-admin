@@ -10,6 +10,7 @@ import {
   formatTaka,
 } from "../ReusableComponents/ReportsUI/reportFormatters";
 import ReportSectionHeader from "../ReusableComponents/ReportsUI/ReportSectionHeader";
+import { REPORT_QUERY } from "../ReusableComponents/ReportsUI/reportQuery";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
 import PeriodReportBody from "./PeriodReportBody";
 
@@ -18,10 +19,7 @@ const LastYearSummery = () => {
   const [chartType, setChartType] = useState<"area" | "bar">("bar");
 
   const { api, getKey } = getYearlyOrderSummeryApi({ year: selectedYear });
-  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
-    keepPreviousData: true,
-    refetchOnWindowFocus: false,
-  });
+  const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, REPORT_QUERY);
 
   const months = useMemo<MonthlySummery[]>(
     () => data?.results ?? [],
