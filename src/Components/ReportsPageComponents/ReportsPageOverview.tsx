@@ -20,7 +20,7 @@ const ReportsPageOverview = () => {
       <ReportTabs active={type} />
 
       {type === "weekly" ? (
-        <LastWeekSummery viewFrom="reports-page" />
+        <LastWeekSummery />
       ) : type === "monthly" ? (
         <LastMonthSummery />
       ) : type === "yearly" ? (

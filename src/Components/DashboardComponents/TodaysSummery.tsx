@@ -1,19 +1,15 @@
 import {
-  buttonClass,
   DateField,
   ErrorState,
   IconButton,
-  PageHeader,
   Panel,
 } from "@/Components/ui";
-import { ChartSkeleton, Kpi } from "@/Components/ui/charts";
+import { Kpi } from "@/Components/ui/charts";
 import { ROUTES } from "@/Routes";
-import { getAdminOrdersListApi } from "@/services/adminOrdersServices";
 import { getTodaysOrderSummeryApi } from "@/services/dashboardServices";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
-import { Link } from "react-router-dom";
 import {
   formatDayLabel,
   formatTaka,
@@ -24,12 +20,8 @@ import ReportSectionHeader from "../ReusableComponents/ReportsUI/ReportSectionHe
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
 import SalesSummeryGraphs from "../ReusableComponents/SellSummeryComponents/SalesSummeryGraphs";
 import TodaysSaleSummery from "../ReusableComponents/SellSummeryComponents/TodaysSaleSummery";
-import AccountsPanel from "./AccountsPanel";
 import HourlySalesBreakdown from "./HourlySalesBreakdown";
-import NeedsAttention from "./NeedsAttention";
-import RecentOrdersTable from "./RecentOrdersTable";
-
-const RECENT_ORDERS_LIMIT = 10;
+import RecentOrdersPanel from "./RecentOrdersPanel";
 
 const shiftDay = (date: Date, days: number) => {
   const next = new Date(date);
@@ -37,31 +29,15 @@ const shiftDay = (date: Date, days: number) => {
   return next;
 };
 
-/** One day in full: the dashboard, and the Daily tab of the sales reports. */
+/** One day in full: the Daily tab of the sales reports. */
 const TodaysSummery = ({
   hideSummery,
-  showSmsPanelBalance: isDashboard = false,
 }: {
   hideSummery: boolean;
-  /** Set on the dashboard; adds open work, payments and SMS balance. */
-  showSmsPanelBalance?: boolean;
 }) => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const { api, getKey } = getTodaysOrderSummeryApi(new Date(selectedDate));
   const { data, isLoading, isError, refetch } = useQuery(getKey(), api, {
-    refetchOnWindowFocus: true,
-  });
-
-  // The newest orders store-wide, independent of the selected summary date.
-  const { api: recentOrdersApi, getKey: recentOrdersKey } =
-    getAdminOrdersListApi({
-      phoneNumber: "",
-      orderId: "",
-      name: "",
-      size: RECENT_ORDERS_LIMIT,
-      page: 1,
-    });
-  const recentOrders = useQuery(recentOrdersKey(), recentOrdersApi, {
     refetchOnWindowFocus: true,
   });
 
@@ -117,13 +93,6 @@ const TodaysSummery = ({
       ? "Could not load this day"
       : "Loading the day";
 
-  // Two empty days need no chart; the summary already says so.
-  const hasOrders = Boolean(
-    selectedDay?.metrics?.totalOrderCount ||
-      previousDay?.metrics?.totalOrderCount,
-  );
-  const showHours = isLoading || (!isError && hasOrders);
-
   const daySummary = (
     <TodaysSaleSummery
       summery={selectedDay?.metrics}
@@ -131,19 +100,17 @@ const TodaysSummery = ({
       estimatedProfit={selectedDay?.estimatedProfit}
       previousData={previousDay}
       extra={
-        isDashboard ? undefined : (
-          <Kpi
-            label="Received by bKash"
-            to={ROUTES.ORDERS.PAYMENTS({ status: "Success" })}
-            value={formatTaka(selectedDay?.totalPaymentReceived)}
-            change={{
-              current: selectedDay?.totalPaymentReceived,
-              previous: previousDay?.totalPaymentReceived,
-              format: formatTaka,
-              versus: `vs ${formatDayLabel(previousDay?.date)}`,
-            }}
-          />
-        )
+        <Kpi
+          label="Received by bKash"
+          to={ROUTES.ORDERS.PAYMENTS({ status: "Success" })}
+          value={formatTaka(selectedDay?.totalPaymentReceived)}
+          change={{
+            current: selectedDay?.totalPaymentReceived,
+            previous: previousDay?.totalPaymentReceived,
+            format: formatTaka,
+            versus: `vs ${formatDayLabel(previousDay?.date)}`,
+          }}
+        />
       }
     />
   );
@@ -153,22 +120,14 @@ const TodaysSummery = ({
 
   return (
     <div className="space-y-5">
-      {isDashboard ? (
-        <PageHeader
-          title="Dashboard"
-          description={dayDescription}
-          actions={dateControl}
-        />
-      ) : (
-        <ReportSectionHeader
-          title="Daily report"
-          description={dayDescription}
-          actions={dateControl}
-        />
-      )}
+      <ReportSectionHeader
+        title="Daily report"
+        description={dayDescription}
+        actions={dateControl}
+      />
 
       {isLoading ? (
-        <ReportSkeleton chart={!isDashboard} />
+        <ReportSkeleton />
       ) : isError ? (
         <Panel flush>
           <ErrorState
@@ -180,38 +139,7 @@ const TodaysSummery = ({
         daySummary
       )}
 
-      {isDashboard ? (
-        // Open work has its own requests, so it stays while a day loads or
-        // fails. It follows the headline on a phone, and sits beside the hours
-        // on a desktop when there are hours to show.
-        <div
-          className={`grid grid-cols-1 gap-5 ${
-            showHours ? "xl:grid-cols-[minmax(0,1fr)_20rem]" : ""
-          }`}
-        >
-          <div
-            className={`grid gap-5 md:grid-cols-2 ${
-              showHours ? "xl:order-last xl:grid-cols-1 xl:grid-rows-[auto_1fr]" : ""
-            }`}
-          >
-            <NeedsAttention />
-            <AccountsPanel
-              selectedDay={selectedDay}
-              previousDay={previousDay}
-              isLoading={isLoading}
-            />
-          </div>
-          {!showHours ? null : isLoading ? (
-            <Panel title="Hour by hour">
-              <ChartSkeleton height={340} />
-            </Panel>
-          ) : (
-            hourly
-          )}
-        </div>
-      ) : isLoading ? null : (
-        hourly
-      )}
+      {isLoading ? null : hourly}
 
       {selectedDay?.summery?.brands?.length ? (
         <SalesSummeryGraphs
@@ -221,27 +149,7 @@ const TodaysSummery = ({
         />
       ) : null}
 
-      <Panel
-        title="Recent orders"
-        description={`Last ${RECENT_ORDERS_LIMIT}, newest first, from every channel`}
-        actions={
-          <Link
-            to={ROUTES.ORDERS.HOME}
-            className={buttonClass("secondary", "sm")}
-          >
-            View all orders
-          </Link>
-        }
-        flush
-        className="overflow-hidden"
-      >
-        <RecentOrdersTable
-          orders={recentOrders.data?.results ?? []}
-          loading={recentOrders.isLoading}
-          error={recentOrders.isError}
-          onRetry={() => recentOrders.refetch()}
-        />
-      </Panel>
+      <RecentOrdersPanel />
     </div>
   );
 };

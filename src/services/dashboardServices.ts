@@ -10,6 +10,11 @@ import {
   YearlySummeryResponse,
 } from "@/Types/dashboardTypes";
 import {
+  InsightRange,
+  SalesInsightsResponse,
+  StoreInsightsResponse,
+} from "@/Types/dashboardInsightTypes";
+import {
   OrderComparisonQuery,
   OrderComparisonResponse,
 } from "@/Types/orderComparisonTypes";
@@ -28,6 +33,39 @@ export const getOverallCountApi = () => {
     },
   };
 };
+/** Sales, products, customers and searches of one period. */
+export const getSalesInsightsApi = (range: InsightRange) => {
+  return {
+    api() {
+      return axios
+        .get<SalesInsightsResponse>(
+          `${BASE_URL_ADMIN}/dashboard/sales-insights`,
+          { params: { range } }
+        )
+        .then(({ data }) => data);
+    },
+    getKey() {
+      return [`getSalesInsightsApi`, range];
+    },
+  };
+};
+
+/** Visitors, stock, saved products and open work as they stand now. */
+export const getStoreInsightsApi = () => {
+  return {
+    api() {
+      return axios
+        .get<StoreInsightsResponse>(
+          `${BASE_URL_ADMIN}/dashboard/store-insights`
+        )
+        .then(({ data }) => data);
+    },
+    getKey() {
+      return [`getStoreInsightsApi`];
+    },
+  };
+};
+
 export const getOrdersSummeryApi = () => {
   return {
     api() {

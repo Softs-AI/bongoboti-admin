@@ -65,7 +65,7 @@ const HeaderSearch = ({
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose?.();
       }}
-      className={`flex h-10 min-w-0 items-center rounded-lg bg-brand-900/35 text-white ring-1 ring-white/12 transition-colors duration-150 ring-inset focus-within:bg-brand-900/55 focus-within:ring-white/50 hover:ring-white/25 ${className}`}
+      className={`flex h-10 xl:h-11 min-w-0 items-center rounded-lg bg-brand-900/35 text-white ring-1 ring-white/12 transition-colors duration-150 ring-inset focus-within:bg-brand-900/55 focus-within:ring-white/50 hover:ring-white/25 ${className}`}
     >
       <button
         type="submit"

@@ -65,7 +65,7 @@ export const PageHeader = ({
       </div>
     </div>
     {actions ? (
-      <div className="relative flex flex-wrap items-center gap-2">
+      <div className="relative flex flex-wrap items-center gap-2 has-[>.w-full]:w-full sm:has-[>.w-full]:w-auto">
         {actions}
       </div>
     ) : null}
@@ -118,6 +118,7 @@ export const Panel = ({
   actions,
   footer,
   flush = false,
+  fill = false,
   className = "",
   children,
 }: {
@@ -128,6 +129,8 @@ export const Panel = ({
   footer?: ReactNode;
   /** Drops the body padding, for tables and lists. */
   flush?: boolean;
+  /** Lets the content use the full height when a taller panel stands beside it. */
+  fill?: boolean;
   className?: string;
   children: ReactNode;
 }) => {
@@ -135,12 +138,14 @@ export const Panel = ({
   return (
     <section
       id={id}
-      className={`min-w-0 scroll-mt-5 rounded-lg border border-line bg-surface shadow-panel ${className}`}
+      className={`min-w-0 scroll-mt-5 rounded-lg border border-line bg-surface shadow-panel ${
+        fill ? "flex flex-col" : ""
+      } ${className}`}
     >
       {hasHeader ? (
         <header
           className={`flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 ${
-            flush ? "border-b border-line py-2.5" : "pt-4"
+            flush ? "border-b border-line py-3" : "pt-3"
           }`}
         >
           <div className="min-w-0">
@@ -158,7 +163,11 @@ export const Panel = ({
           ) : null}
         </header>
       ) : null}
-      <div className={flush ? "" : hasHeader ? "px-5 pt-4 pb-5" : "p-5"}>
+      <div
+        className={`${flush ? "" : hasHeader ? "px-5 pt-3 pb-4" : "p-5"} ${
+          fill ? "flex flex-1 flex-col *:flex-1" : ""
+        }`}
+      >
         {children}
       </div>
       {footer ? (

@@ -14,6 +14,7 @@ export const DonutChart = ({
   format = "number",
   totalLabel = "Total",
   size = 176,
+  stacked = false,
   empty,
 }: {
   label: string;
@@ -21,6 +22,8 @@ export const DonutChart = ({
   format?: ChartFormat;
   totalLabel?: string;
   size?: number;
+  /** Always puts the list under the ring, for a tall narrow panel. */
+  stacked?: boolean;
   empty?: string;
 }) => {
   const total = items.reduce((sum, item) => sum + item.value, 0);
@@ -48,7 +51,11 @@ export const DonutChart = ({
   const formatValue = valueFormatter(format);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+    <div
+      className={`flex items-center justify-center gap-x-8 ${
+        stacked ? "flex-col gap-y-6" : "flex-wrap gap-y-4"
+      }`}
+    >
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <Plot
           label={label}
@@ -64,7 +71,11 @@ export const DonutChart = ({
           <span className="text-xs text-gray-500">{totalLabel}</span>
         </div>
       </div>
-      <ul className="m-0 flex min-w-44 flex-1 list-none flex-col gap-2 p-0 text-ui">
+      <ul
+        className={`m-0 flex list-none flex-col p-0 text-ui ${
+          stacked ? "w-full gap-2.5" : "min-w-44 flex-1 gap-2"
+        }`}
+      >
         {slices.map((slice, index) => (
           <li key={slice.name} className="m-0 flex items-center gap-2">
             <span

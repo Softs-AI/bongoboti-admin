@@ -1,5 +1,4 @@
 import { Button, ErrorState, Panel } from "@/Components/ui";
-import { ChartSkeleton } from "@/Components/ui/charts";
 import { getSevenDaysOrderSummeryApi } from "@/services/dashboardServices";
 import { SevenAndThirtyDaysResult } from "@/Types/dashboardTypes";
 import { useQuery } from "@tanstack/react-query";
@@ -8,18 +7,13 @@ import { FiRefreshCw } from "react-icons/fi";
 import DailyBreakdownTable from "../ReusableComponents/ReportsUI/DailyBreakdownTable";
 import ReportEmptyState from "../ReusableComponents/ReportsUI/ReportEmptyState";
 import {
-  formatNumber,
-  formatTaka,
-  percentOf,
   shortenDateLabel,
 } from "../ReusableComponents/ReportsUI/reportFormatters";
 import ReportSectionHeader from "../ReusableComponents/ReportsUI/ReportSectionHeader";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
-import ReportTrendChart from "../ReusableComponents/ReportsUI/ReportTrendChart";
 import PeriodReportBody from "./PeriodReportBody";
 
-const LastWeekSummery = ({ viewFrom }: { viewFrom: string }) => {
-  const isDashboard = viewFrom === "dashboard";
+const LastWeekSummery = () => {
   const { api, getKey } = getSevenDaysOrderSummeryApi();
   const { data, isLoading, isError, isFetching, refetch } = useQuery(getKey(), api, {
     refetchOnWindowFocus: false,
@@ -63,7 +57,6 @@ const LastWeekSummery = ({ viewFrom }: { viewFrom: string }) => {
 
   const refreshButton = (
     <Button
-      size={isDashboard ? "sm" : "md"}
       icon={<FiRefreshCw aria-hidden />}
       loading={isFetching}
       onClick={() => refetch()}
@@ -71,43 +64,6 @@ const LastWeekSummery = ({ viewFrom }: { viewFrom: string }) => {
       Refresh
     </Button>
   );
-
-  if (isDashboard) {
-    return (
-      <Panel
-        title="Last seven days"
-        description={
-          report.length
-            ? `${formatTaka(summery?.totalOrderAmount)} from ${formatNumber(
-                summery?.totalOrderCount,
-              )} orders, ${percentOf(
-                summery?.deliveredOrderCount,
-                summery?.totalOrderCount,
-              )}% delivered`
-            : "Order value by status, ending today"
-        }
-        actions={refreshButton}
-      >
-        {isError ? (
-          <ErrorState
-            message="The last seven days could not be loaded."
-            onRetry={() => refetch()}
-          />
-        ) : isLoading ? (
-          <ChartSkeleton height={300} />
-        ) : (
-          <div className={isFetching ? "opacity-60" : ""}>
-            <ReportTrendChart
-              label="Daily order value by status, last seven days"
-              categories={chart.categories}
-              series={chart.series}
-              height={300}
-            />
-          </div>
-        )}
-      </Panel>
-    );
-  }
 
   return (
     <div className="space-y-5">

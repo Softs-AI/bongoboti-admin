@@ -6,7 +6,7 @@ export const ChartEmpty = ({
 }: {
   message?: string;
 }) => (
-  <p className="flex h-24 items-center justify-center px-4 text-center text-ui text-gray-500">
+  <p className="flex min-h-24 items-center justify-center px-4 text-center text-ui text-gray-500">
     {message}
   </p>
 );

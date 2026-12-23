@@ -130,7 +130,11 @@ export const KpiRow = ({
           the first takes a whole row, so the grid never has a hole. */}
       <div
         className={`grid grid-cols-2 gap-px bg-line ${
-          items.length > 4 ? "@5xl:flex" : "@3xl:flex"
+          items.length > 4
+            ? "@5xl:flex"
+            : items.length > 3
+              ? "@3xl:flex"
+              : "@xl:flex"
         } ${items.length % 2 ? "[&>*:first-child]:col-span-2" : ""}`}
       >
         {items}

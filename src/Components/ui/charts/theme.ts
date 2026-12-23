@@ -113,6 +113,8 @@ export const axisOptions = ({
       zoom: { enabled: false },
       fontFamily: "inherit",
       foreColor: INK,
+      // Without this the library leaves 15px of nothing under the labels.
+      parentHeightOffset: 0,
       animations: { enabled: false },
     },
     colors,
@@ -121,7 +123,7 @@ export const axisOptions = ({
       borderColor: LINE,
       xaxis: { lines: { show: false } },
       yaxis: { lines: { show: true } },
-      padding: { left: 8, right: 8, top: -8, bottom: -8 },
+      padding: { left: 4, right: 0, top: -8, bottom: -8 },
     },
     xaxis: {
       categories: categories.map(shortLabel),

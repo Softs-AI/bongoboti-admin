@@ -26,7 +26,8 @@ export const Plot = ({
 }) => (
   <figure
     aria-label={label}
-    className={`m-0 min-w-0 ${TOOLTIP} ${className}`}
+    // The drawing keeps its old width for a moment when the window narrows.
+    className={`m-0 min-w-0 overflow-x-clip ${TOOLTIP} ${className}`}
     style={{ minHeight: height }}
   >
     <Suspense fallback={<ChartSkeleton height={height} />}>

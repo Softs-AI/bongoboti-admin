@@ -7,4 +7,5 @@ export * from "./downloadCsv";
 export * from "./format";
 export * from "./Kpi";
 export * from "./RankedBars";
+export * from "./StepBars";
 export type * from "./types";

@@ -59,7 +59,7 @@ const HeaderCount = ({
     to={to}
     title={`${label}: ${value}`}
     aria-label={`${label}: ${value}`}
-    className={`group h-8 shrink-0 items-center gap-2 rounded-md px-1.5 whitespace-nowrap transition-colors duration-150 hover:bg-white/10 lg:h-10 lg:gap-2.5 lg:pr-3.5 ${
+    className={`group h-8 shrink-0 items-center gap-2 rounded-md px-1.5 whitespace-nowrap transition-colors duration-150 hover:bg-white/10 lg:h-9 lg:gap-2.5 lg:pr-3.5 ${
       className || "inline-flex"
     }`}
   >
@@ -82,7 +82,7 @@ const HeaderCount = ({
 
 /** One tray for the figures, so they read as a group. */
 const COUNT_TRAY =
-  "flex shrink-0 items-center gap-1 rounded-lg bg-brand-900/45 p-0.5 ring-1 ring-white/12 ring-inset lg:p-1";
+  "flex shrink-0 items-center gap-1 rounded-lg bg-brand-900/35 p-0.5 ring-1 ring-white/12 ring-inset lg:p-1";
 
 interface Props {
   isDesktop: boolean;

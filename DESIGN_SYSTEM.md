@@ -217,6 +217,10 @@ the chart library loads with the first chart drawn. Hex lives only in `charts/th
   as CSV; `downloadCsv(name, rows)` does it for anything else.
 - `KpiRow` lays out its direct children, so give it `Kpi`s without a wrapper; `bare` goes at
   the top of a panel.
+- Panels in one row share a height. Give the shorter one `fill` so its list or rows spread
+  out instead of leaving a gap at the bottom.
+- `StepBars` for a path people drop out of (visit, cart, order): steps keep their order and
+  each shows its share of the first.
 - `RankedBars` shows the top 6 and a "Show all" button for the rest; it never scrolls inside.
 
 - Current period `chart-1`; comparison `chart-3`, a grey column beside its
