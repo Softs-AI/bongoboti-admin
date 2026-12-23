@@ -35,6 +35,12 @@ interface Props {
 const matches = (label: string, query: string) =>
   label.toLowerCase().includes(query);
 
+/** Group a role works in most, open until a page of another group is visited. */
+const OPEN_GROUP: Record<string, string> = {
+  biller: "orders",
+  "content-manager": "products",
+};
+
 const FOCUS = "focus-visible:-outline-offset-2 focus-visible:outline-white";
 
 const ITEM_BASE = `flex w-full min-w-0 scroll-mt-3 scroll-mb-8 items-center gap-3 text-ui transition-colors duration-150 ${FOCUS}`;
@@ -115,34 +121,19 @@ const DashboardMenu = ({
     logoutAdmin(navigate);
   };
 
-  useEffect(() => {
-    if (userDetails?.role === "super-admin") {
-      setExpandedItems("");
-    } else if (userDetails?.role === "manager") {
-      setExpandedItems("");
-    } else if (userDetails?.role === "biller") {
-      setExpandedItems("orders");
-    } else if (userDetails?.role === "content-manager") {
-      setExpandedItems("content");
-    }
-  }, [userDetails]);
-
   const activeHref = findActiveHref(pathname, type);
   const isActive = (href?: string) => Boolean(href) && href === activeHref;
 
+  // Opens the group of the current page; it can still be closed by hand.
   useEffect(() => {
-    if (expandedItems) return;
-    for (const item of menuItems) {
-      if (item.children) {
-        for (const child of item.children) {
-          if (isActive(child.href)) {
-            setExpandedItems(item.key);
-            return;
-          }
-        }
-      }
-    }
-  }, [pathname, type, expandedItems]);
+    const group = menuItems.find((item) =>
+      item.children?.some((child) => isActive(child.href)),
+    );
+    setExpandedItems(
+      (current) =>
+        group?.key ?? (current || OPEN_GROUP[userDetails?.role ?? ""] || ""),
+    );
+  }, [activeHref, userDetails?.role]);
 
   // Long menu: keep the current page's link in view, clear of the faded edges.
   useEffect(() => {

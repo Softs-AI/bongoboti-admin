@@ -7,6 +7,7 @@ export interface Crumb {
 }
 
 const PRODUCTS: Crumb = { label: "Products", to: ROUTES.PRODUCTS.HOME };
+const PRODUCT_SETUP: Crumb = { label: "Product setup" };
 const ORDERS: Crumb = { label: "Orders", to: ROUTES.ORDERS.HOME };
 const REPORTS: Crumb = { label: "Reports", to: ROUTES.REPORTS("daily") };
 const HOMEPAGE: Crumb = { label: "Homepage setup" };
@@ -33,7 +34,7 @@ const TRAILS: [string, ...Crumb[]][] = [
   ["/order-comparison-report", REPORTS, { label: "Comparison" }],
   ["/couriers", { label: "Couriers" }],
   ["/products", PRODUCTS],
-  ["/products/landing-page", PRODUCTS, { label: "Landing pages" }],
+  ["/products/landing-page", { label: "Landing pages" }],
   [
     "/add-new-landing-page",
     { label: "Landing pages", to: ROUTES.PRODUCTS.LANDING("1") },
@@ -47,14 +48,14 @@ const TRAILS: [string, ...Crumb[]][] = [
   ["/products/add-new", PRODUCTS, { label: "Add product" }],
   ["/products/edit/:id", PRODUCTS, { label: "Edit product" }],
   ["/products/reviews", PRODUCTS, { label: "Reviews" }],
-  ["/products/sorting", PRODUCTS, { label: "Sorting" }],
-  ["/brands", PRODUCTS, { label: "Brands" }],
-  ["/product-types", PRODUCTS, { label: "Product types" }],
-  ["/categories", PRODUCTS, { label: "Categories" }],
-  ["/sub-categories", PRODUCTS, { label: "Sub categories" }],
-  ["/countries", PRODUCTS, { label: "Regions / weaves" }],
-  ["/occasions", PRODUCTS, { label: "Occasions" }],
-  ["/fabrics", PRODUCTS, { label: "Fabrics" }],
+  ["/products/sorting", PRODUCTS, { label: "Product sorting" }],
+  ["/brands", PRODUCT_SETUP, { label: "Brands" }],
+  ["/product-types", PRODUCT_SETUP, { label: "Product types" }],
+  ["/categories", PRODUCT_SETUP, { label: "Categories" }],
+  ["/sub-categories", PRODUCT_SETUP, { label: "Sub categories" }],
+  ["/countries", PRODUCT_SETUP, { label: "Regions / weaves" }],
+  ["/occasions", PRODUCT_SETUP, { label: "Occasions" }],
+  ["/fabrics", PRODUCT_SETUP, { label: "Fabrics" }],
   ["/orders", ORDERS],
   ["/orders/add-new", ORDERS, { label: "Add order" }],
   ["/orders/:id", ORDERS, { label: "Order details" }],
@@ -140,7 +141,7 @@ const TRAILS: [string, ...Crumb[]][] = [
     { label: "Payments", to: ROUTES.AFFILIATE.PAYMENTS },
     { label: "Details" },
   ],
-  ["/fraud-check", ADMIN, { label: "Fraud check" }],
+  ["/fraud-check", { label: "Fraud check" }],
   ["/system-health", ADMIN, { label: "System health" }],
   ["/history", ADMIN, { label: "History" }],
   ["/notifications", ADMIN, { label: "Notifications" }],
