@@ -82,7 +82,7 @@ const ProductImageCropDialog = ({ image, progress, onCrop, onSkip }: Props) => {
       dismissible={false}
       size="sm"
       title={progress ? `Crop photo ${progress}` : "Crop photo"}
-      description="Drag the photo so the whole saree sits in the frame."
+      description="Drag the photo so the whole product sits in the frame."
       footer={
         <>
           <Button onClick={onSkip}>{progress ? "Skip photo" : "Cancel"}</Button>

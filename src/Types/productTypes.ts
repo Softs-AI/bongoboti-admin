@@ -16,7 +16,6 @@ export interface SingleProductOfList {
   image: string;
   rating: number;
   brand: string;
-  size: string;
   isAvailable: boolean;
   isPreOrder?: boolean;
 }
@@ -34,7 +33,8 @@ export interface SingleProductDetailsType {
   posProductId?: string;
   slug: string;
   name: string;
-  size: string;
+  optionIds: string[];
+  variantLabel?: string;
   availableQuantity: number;
   price: number;
   buyingPrice: number;
@@ -47,11 +47,7 @@ export interface SingleProductDetailsType {
   productCategory: string;
   categorySlug: string;
   subCategorySlug: string;
-  ingredients: string;
-  occasion: string[];
-  fabric: string[];
   productType: string;
-  origin: string;
   totalSold: number;
   isFeatured: boolean;
   isTopSelling: boolean;

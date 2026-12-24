@@ -39,7 +39,7 @@ interface Props {
 }
 
 const variantColumns: Column<Variant>[] = [
-  { key: "size", header: "Size", cell: (variant) => variant.size },
+  { key: "variant", header: "Variant", cell: (variant) => variant.variantLabel },
   {
     key: "units",
     header: "Units",
@@ -126,7 +126,7 @@ const SingleProductSalesReport = ({ productId }: Props) => {
     setAppliedFilters(draft);
   };
 
-  // `results` already merges every size of the product into a single row;
+  // `results` already merges every variant of the product into a single row;
   // `variants` keeps them split for the breakdown table.
   const product = data?.results?.[0];
   const variants = data?.variants ?? [];
@@ -247,9 +247,9 @@ const SingleProductSalesReport = ({ productId }: Props) => {
             <Panel title="By size" flush className="overflow-hidden">
               <DataTable
                 bare
-                label="Sales by size"
+                label="Sales by variant"
                 rows={variants}
-                rowKey={(variant, index) => variant.size || index}
+                rowKey={(variant, index) => variant.variantLabel || index}
                 columns={variantColumns}
                 minWidth={480}
               />

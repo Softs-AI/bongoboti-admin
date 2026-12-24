@@ -23,7 +23,7 @@ const columns: Column<Purchase>[] = [
       <CellMain
         image={imageUrl(product.image) || null}
         title={product.name}
-        meta={[product.brand, product.size].filter(Boolean).join(", ")}
+        meta={[product.brand, product.variantLabel].filter(Boolean).join(", ")}
         aside={
           product.orders > 1 ? (
             <Badge tone="success" className="shrink-0">

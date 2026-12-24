@@ -60,32 +60,6 @@ export const getAdminSingleBrandDetailsApi = ({ id }: { id: string }) => {
   };
 };
 
-export const getAdminOccasionsListApi = () => {
-  return {
-    api() {
-      return axios
-        .get<GetBrandsResponse>(`${BASE_URL_ADMIN}/occasions/get-all`)
-        .then(({ data }) => data);
-    },
-    getKey() {
-      return [`getAdminOccasionsListApi`];
-    },
-  };
-};
-
-export const getAdminFabricListApi = () => {
-  return {
-    api() {
-      return axios
-        .get<GetBrandsResponse>(`${BASE_URL_ADMIN}/fabrics/get-all`)
-        .then(({ data }) => data);
-    },
-    getKey() {
-      return [`getAdminFabricListApi`];
-    },
-  };
-};
-
 export const adminAddNewBrandApi = () => {
   return {
     api(data: any) {
@@ -245,18 +219,6 @@ export interface SingleHomeContent {
   __v: number;
 }
 
-export const getAdminOriginListApi = () => {
-  return {
-    api() {
-      return axios
-        .get<GetOriginResponse>(`${BASE_URL_ADMIN}/origin/get-all`)
-        .then(({ data }) => data);
-    },
-    getKey() {
-      return [`getAdminOriginListApi`];
-    },
-  };
-};
 
 export const getAdminSubCategoryListApi = () => {
   return {
@@ -297,11 +259,6 @@ export const adminAddNewSubCategoryApi = () => {
   };
 };
 
-export interface GetOriginResponse {
-  message: string;
-  results: SingleOrigin[];
-  status: boolean;
-}
 
 export interface SingleOrigin {
   _id: string;

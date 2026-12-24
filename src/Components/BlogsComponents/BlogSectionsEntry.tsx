@@ -101,7 +101,7 @@ const SectionForm = ({
               value={draft.imageAlt}
               maxLength={300}
               onChange={(e) => patch({ imageAlt: e.target.value })}
-              placeholder="e.g. A Dhakai Jamdani saree draped on a chair"
+              placeholder="Describe what the picture shows"
             />
             <TextField
               label="Caption"

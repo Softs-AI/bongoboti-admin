@@ -1,4 +1,5 @@
 import { requestAiJson } from "@/services/aiServices";
+import { Attribute } from "@/services/attributeServices";
 import {
   SEO_RULES,
   SeoFieldKind,
@@ -11,9 +12,9 @@ import {
  * Sent through our backend (POST /admin/ai/chat, see aiServices.ts), which
  * holds the OpenAI key — it is not in this app's bundle.
  *
- * Brand, category, product type, origin, occasions and fabrics are
- * picked from the lists we pass in; anything the model returns outside
- * those lists is dropped so the dropdowns never get an unknown value.
+ * Brand, category, product type and attribute values are picked from the
+ * lists we pass in; anything the model returns outside those lists is
+ * dropped so the dropdowns never get an unknown value.
  *
  * Meta title, description and keywords are held to SEO_RULES (the same
  * ranges the form's SEO meters use). Models can't count characters, so
@@ -32,29 +33,28 @@ export interface AiChoice {
   value: string;
 }
 
+export interface SuggestedAttribute {
+  name: string;
+  values: string[];
+}
+
 export interface AiProductAutofillInput {
   name: string;
   notes?: string;
   brands: AiChoice[];
   categories: AiChoice[];
   productTypes: AiChoice[];
-  origins: AiChoice[];
-  occasions: string[];
-  fabrics: string[];
+  attributes: Attribute[];
 }
 
 export interface AiProductAutofillResult {
-  size: string;
   details: string;
-  ingredients: string;
   productDescription: string;
   howToUse: string;
   brandSlug: string;
   categorySlug: string;
   productType: string;
-  origin: string;
-  occasions: string[];
-  fabrics: string[];
+  attributes: SuggestedAttribute[];
   metaTitle: string;
   metaDescription: string;
   keywords: string;
@@ -71,17 +71,13 @@ const RESPONSE_SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: [
-    "size",
     "details",
-    "ingredients",
     "productDescription",
     "howToUse",
     "brandSlug",
     "categorySlug",
     "productType",
-    "origin",
-    "occasions",
-    "fabrics",
+    "attributes",
     "metaTitle",
     "metaDescription",
     "keywords",
@@ -92,12 +88,8 @@ const RESPONSE_SCHEMA = {
     "faqs",
   ],
   properties: {
-    size: stringField('Variant such as "50ml", "100g" or a shade. "" if unknown.'),
     details: stringField(
       "Plain-text brief for product cards, 1-2 sentences, max 300 characters.",
-    ),
-    ingredients: stringField(
-      "HTML. Fabric and weave details (fabric, weave, border, motifs, blouse piece) as <ul><li><strong>Name</strong>: detail</li></ul>.",
     ),
     productDescription: stringField(
       "HTML. 3-5 short paragraphs and a benefits <ul>. Use <h3>, <p>, <ul>, <li>, <strong> only.",
@@ -106,16 +98,18 @@ const RESPONSE_SCHEMA = {
     brandSlug: stringField('A value from the brand list, or "".'),
     categorySlug: stringField('A value from the category list, or "".'),
     productType: stringField('A value from the main category list, or "".'),
-    origin: stringField('A value from the origin list, or "".'),
-    occasions: {
+    attributes: {
       type: "array",
-      items: { type: "string" },
-      description: "Values from the occasion list.",
-    },
-    fabrics: {
-      type: "array",
-      items: { type: "string" },
-      description: "Values from the fabric list.",
+      description: "Attributes that clearly apply, with values from the list.",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "values"],
+        properties: {
+          name: { type: "string" },
+          values: { type: "array", items: { type: "string" } },
+        },
+      },
     },
     metaTitle: stringField(
       `SEO title, ${TITLE_RULE.idealMin}-${TITLE_RULE.idealMax} characters including spaces. Never longer than ${TITLE_RULE.idealMax}.`,
@@ -158,24 +152,47 @@ const buildPrompt = (input: AiProductAutofillInput) =>
     `Brands:\n${formatChoices(input.brands)}`,
     `Categories:\n${formatChoices(input.categories)}`,
     `Main categories:\n${formatChoices(input.productTypes)}`,
-    `Origins:\n${formatChoices(input.origins)}`,
-    `Occasions: ${input.occasions.join(", ")}`,
-    `Fabrics: ${input.fabrics.join(", ")}`,
+    "Attributes and their allowed values:",
+    ...input.attributes.map(
+      (a) => `- ${a.name}: ${a.values.map((v) => v.name).join(", ")}`,
+    ),
   ]
     .filter((line) => line !== "")
     .join("\n");
 
-const SYSTEM_PROMPT = `You write product listings for Bongoboti, an online saree shop in Bangladesh selling Dhakai Jamdani, Tangail and Benarasi sarees.
+const SYSTEM_PROMPT = `You write product listings for Bongoboti, an online shop in Bangladesh.
 Write accurate, customer friendly English copy. Use real, well known facts about the product when you recognise it.
-Never invent certifications, weaver names, awards or prices. If you are unsure about a fabric or weave detail, describe only what you are confident about.
+Never invent certifications, maker names, awards or prices. If you are unsure about a detail, describe only what you are confident about.
 Mention Bangladesh naturally in SEO fields (e.g. "price in Bangladesh") when it fits.
 SEO limits are strict: the meta title must be ${TITLE_RULE.idealMin}-${TITLE_RULE.idealMax} characters and the meta description ${DESCRIPTION_RULE.idealMin}-${DESCRIPTION_RULE.idealMax} characters. Shorten long product names in the title (drop size or filler words) rather than exceeding the limit.`;
 
 const pickOne = (value: string, choices: AiChoice[]) =>
   choices.some((choice) => choice.value === value) ? value : "";
 
-const pickMany = (values: string[], choices: string[]) =>
-  values.filter((value) => choices.includes(value));
+/**
+ * The product's values after the AI's picks: an attribute it named a known
+ * value for is replaced, every other choice stays.
+ */
+export const withSuggestedValues = (
+  current: string[],
+  suggested: SuggestedAttribute[],
+  attributes: Attribute[],
+) => {
+  const same = (a: string, b: string) =>
+    a.trim().toLowerCase() === b.trim().toLowerCase();
+  let next = current;
+  for (const pick of suggested) {
+    const attribute = attributes.find((a) => same(a.name, pick.name));
+    if (!attribute) continue;
+    const ids = attribute.values
+      .filter((value) => pick.values.some((name) => same(name, value.name)))
+      .map((value) => value._id);
+    if (!ids.length) continue;
+    const own = new Set(attribute.values.map((value) => value._id));
+    next = [...next.filter((id) => !own.has(id)), ...ids];
+  }
+  return next;
+};
 
 const callOpenAi = <T>(
   messages: { role: "system" | "user"; content: string }[],
@@ -320,8 +337,5 @@ export const generateProductContentWithAi = async (
     brandSlug: pickOne(result.brandSlug, input.brands),
     categorySlug: pickOne(result.categorySlug, input.categories),
     productType: pickOne(result.productType, input.productTypes),
-    origin: pickOne(result.origin, input.origins),
-    occasions: pickMany(result.occasions, input.occasions),
-    fabrics: pickMany(result.fabrics, input.fabrics),
   };
 };

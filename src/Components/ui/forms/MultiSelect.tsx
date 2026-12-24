@@ -15,7 +15,11 @@ import { useOptionSearch } from "./useOptionSearch";
 export interface MultiSelectProps extends SearchableSelectProps {
   value: readonly string[];
   onChange: (value: string[]) => void;
+  /** Offers to add the typed text when no option has that name. */
+  onCreate?: (text: string) => void;
 }
+
+const CREATE = "__create__:";
 
 /** Searchable select for several values, shown as chips above the text. */
 export const MultiSelect = ({
@@ -23,6 +27,7 @@ export const MultiSelect = ({
   options,
   onChange,
   onSearch,
+  onCreate,
   loading = false,
   placeholder = "Search and choose",
   emptyText = "No matches",
@@ -37,6 +42,15 @@ export const MultiSelect = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const { query, search, matches, labelOf } = useOptionSearch(options, onSearch);
 
+  const typed = query.trim();
+  const offerCreate =
+    onCreate &&
+    typed &&
+    !options.some((o) => o.label.trim().toLowerCase() === typed.toLowerCase());
+  const shown = offerCreate
+    ? [...matches, { value: `${CREATE}${typed}`, label: `Add "${typed}"` }]
+    : matches;
+
   const remove = (entry: string) => {
     onChange(value.filter((chosen) => chosen !== entry));
     inputRef.current?.focus();
@@ -50,7 +64,9 @@ export const MultiSelect = ({
           value={[...value]}
           disabled={disabled}
           onChange={(next: string[]) => {
-            onChange(next);
+            const created = next.find((entry) => entry.startsWith(CREATE));
+            if (created) onCreate?.(created.slice(CREATE.length));
+            else onChange(next);
             if (inputRef.current) inputRef.current.value = "";
             search("");
           }}
@@ -126,7 +142,7 @@ export const MultiSelect = ({
                 <FiChevronDown aria-hidden className="size-4" />
               </ComboboxButton>
               <OptionList
-                options={matches}
+                options={shown}
                 loading={loading}
                 emptyText={emptyText}
               />

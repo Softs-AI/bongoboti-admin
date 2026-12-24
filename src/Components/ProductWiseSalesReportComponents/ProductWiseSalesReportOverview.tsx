@@ -258,8 +258,8 @@ const ProductWiseSalesReportOverview = () => {
               >
                 {product.name}
               </Link>
-              {product.size ? (
-                <p className="text-xs text-gray-500">{product.size}</p>
+              {product.variantLabel ? (
+                <p className="text-xs text-gray-500">{product.variantLabel}</p>
               ) : null}
             </div>
           </div>
@@ -431,7 +431,7 @@ const ProductWiseSalesReportOverview = () => {
             rowKey={(row, index) =>
               row.kind === "category"
                 ? `category-${row.category.category}`
-                : `${row.product.productId}-${row.product.size}-${index}`
+                : `${row.product.productId}-${row.product.variantLabel}-${index}`
             }
             rowClassName={(row) =>
               row.kind === "category" ? "bg-gray-50! font-medium" : ""

@@ -161,7 +161,7 @@ export interface GetProductWiseSalesSummaryResponse {
 }
 
 export interface ProductSizeWiseSalesSummary {
-  size: string;
+  variantLabel: string;
   totalQuantity: number;
   totalRevenue: number;
   totalDiscountedRevenue: number;
@@ -197,7 +197,7 @@ export interface ProductWiseSalesGrandTotal {
 export interface ProductWiseSalesSummary {
   productId: string;
   name: string;
-  size: string;
+  variantLabel: string;
   image: string;
   category?: string;
   price: number;

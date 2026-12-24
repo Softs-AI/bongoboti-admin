@@ -77,7 +77,6 @@ export const ROUTES = {
   PRODUCT_TYPES: "/product-types",
   REELS: "/reels",
   HOMEPAGE: "/homepage",
-  COUNTRIES: "/countries",
   COUPON_CODES: "/coupon-codes",
   COUPON_ORDERS: "/coupon-orders",
   COUPON_ORDERS_FILTER: ({ page = 1, ...filters }: OrderFilters) =>
@@ -94,8 +93,7 @@ export const ROUTES = {
   BRANDS: "/brands",
   CATEGORIES: "/categories",
   SUB_CATEGORIES: "/sub-categories",
-  OCCASIONS: "/occasions",
-  FABRICS: "/fabrics",
+  ATTRIBUTES: "/attributes",
 
   ELIT_BUZZ: (page?: string) => `/sms-panel?page=${page ?? "1"}`,
   SYSTEM_HEALTH: "/system-health",

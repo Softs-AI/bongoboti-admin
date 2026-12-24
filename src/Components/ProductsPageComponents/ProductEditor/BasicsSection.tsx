@@ -19,7 +19,7 @@ const BasicsSection = ({ editor }: { editor: ProductEditorState }) => {
         {...field("name")}
         required
         label="Product name"
-        placeholder="e.g. Mint green katan saree"
+        placeholder="The name shoppers see"
       />
       <FormGrid cols={3}>
         <TextField
@@ -53,7 +53,7 @@ const BasicsSection = ({ editor }: { editor: ProductEditorState }) => {
         description="Fills the brief, descriptions, FAQs, SEO fields and classification from the product name. Pricing, stock and images stay as they are."
         notes={ai.notes}
         onNotesChange={ai.setNotes}
-        placeholder="Optional notes, e.g. fabric, weave, occasion, colour, what makes it special"
+        placeholder="Optional notes, e.g. what it is made of, who it suits, what makes it special"
         action="Auto fill by AI"
         onRun={ai.autofill}
         running={ai.isFilling}

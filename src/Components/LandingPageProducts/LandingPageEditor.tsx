@@ -1,3 +1,4 @@
+import { ProductAttribute } from "@/services/attributeServices";
 import AiWriterBand from "@/Components/ReusableComponents/AiWriterBand";
 import {
   Alert,
@@ -80,15 +81,12 @@ interface FullProduct {
   name?: string;
   brand?: string;
   productCategory?: string;
-  size?: string;
   price?: number;
   discountPrice?: number;
   details?: string;
   productDescription?: string;
-  ingredients?: string;
   howToUse?: string;
-  occasion?: unknown;
-  fabric?: unknown;
+  attributes?: ProductAttribute[];
 }
 
 interface ProductReview {
@@ -198,27 +196,16 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
         `${BASE_URL_ADMIN}/products/single/${product.id}`,
       );
       const full = data?.result;
-      const asList = (value: unknown): string[] =>
-        Array.isArray(value)
-          ? value
-          : String(value ?? "")
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean);
-
       const ai = await generateLandingPageWithAi({
         name: full?.name ?? product.name,
         brand: full?.brand,
         category: full?.productCategory,
-        size: full?.size,
         price: Number(full?.price ?? product.price),
         discountPrice: Number(full?.discountPrice ?? product.discountPrice),
         details: full?.details,
         description: full?.productDescription,
-        ingredients: full?.ingredients,
         howToUse: full?.howToUse,
-        occasions: asList(full?.occasion),
-        fabrics: asList(full?.fabric),
+        attributes: full?.attributes,
         notes: aiNotes,
       });
 
@@ -504,7 +491,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
                   required
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
-                  placeholder="Dhakai Jamdani Saree"
+                  placeholder="The product's name"
                 />
                 <TextField
                   label="Page link"
@@ -642,7 +629,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               <TextField label="Subtitle" {...copy("ingredientsSubtitle")} />
             </FormGrid>
             <ItemsEditor<LandingTextItem>
-              title="Ingredients"
+              title="Details"
               items={content.ingredients}
               onChange={(items) => set("ingredients", items)}
               fields={[

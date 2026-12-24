@@ -285,3 +285,34 @@ export const getAdminProductOverviewApi = (filters: {
     },
   };
 };
+
+export interface GenerateVariantsResult {
+  created: { _id: string; id: string; name: string }[];
+  skipped: string[];
+}
+
+/** Clones a product once per value and links them as one variant group. */
+export const adminGenerateVariantsApi = (id: string) => {
+  return {
+    api(data: {
+      attributeId: string;
+      baseValueId?: string;
+      variants: {
+        valueId: string;
+        availableQuantity: number;
+        imageUrl?: string;
+      }[];
+    }): Promise<{
+      success: boolean;
+      message: string;
+      result: GenerateVariantsResult;
+    }> {
+      return axios
+        .post(`${BASE_URL_ADMIN}/products/generate-variants/${id}`, data)
+        .then(({ data }) => data);
+    },
+    getKey() {
+      return ["adminGenerateVariantsApi", id];
+    },
+  };
+};

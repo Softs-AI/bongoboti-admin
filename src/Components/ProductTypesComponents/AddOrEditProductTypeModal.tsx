@@ -20,7 +20,6 @@ import CustomTextEditorTwo from "../ReusableComponents/CustomTextEditorTwo";
 import SeoFields from "../ReusableComponents/SeoFields";
 import { RecordDialogProps } from "../ReusableComponents/useRecordDialog";
 import { handleDeleteImageFromAws } from "../utils/deleteImage";
-import { productTypeList } from "../utils/filterOptionData";
 
 const EMPTY_TYPE = {
   imageUrl: "",
@@ -63,17 +62,11 @@ const AddOrEditProductTypeModal = ({
   const change = (values: Partial<typeof EMPTY_TYPE>) =>
     setForm((current) => ({ ...current, ...values }));
 
-  const linkedType =
-    isEdit && record ? record.productType : productTypeList[0]?.value;
-
   const handleSubmit = async () => {
     setIsSaving(true);
     const payload = {
       ...form,
       slug: toNameSlug(form.name),
-      productType: linkedType,
-      productTypeId: productTypeList.find((item) => item.value === linkedType)
-        ?.id,
       brief: "",
       description: form.description ?? "",
       categoryType,
@@ -109,7 +102,7 @@ const AddOrEditProductTypeModal = ({
       submitLabel="Save product type"
       onSubmit={handleSubmit}
       saving={isSaving}
-      submitDisabled={form.name?.length === 0 || linkedType?.length === 0}
+      submitDisabled={!form.name?.trim()}
     >
       <FormColumns
         aside={

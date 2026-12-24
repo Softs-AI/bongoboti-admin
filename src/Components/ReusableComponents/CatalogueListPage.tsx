@@ -16,7 +16,7 @@ import { RecordDialogProps, useRecordDialog } from "./useRecordDialog";
 
 interface Props<T> {
   title: string;
-  /** "fabric" and "fabrics", for buttons, messages and the search box. */
+  /** "brand" and "brands", for buttons, messages and the search box. */
   singular: string;
   plural: string;
   rows?: T[];
@@ -42,7 +42,7 @@ interface Props<T> {
 }
 
 /**
- * List page for the small catalogue records (brands, fabrics, coupons…): they
+ * List page for the small catalogue records (brands, attributes, coupons…): they
  * all load at once, are searched in the browser and edited in a dialog.
  */
 const CatalogueListPage = <T,>({

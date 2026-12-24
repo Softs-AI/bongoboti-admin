@@ -37,7 +37,7 @@ const toCartItem = (product: AdminProduct): SelectedProductType => ({
   discountPrice: product.discountPrice,
   quantity: product.quantity,
   image: product.image,
-  size: product.size,
+  variantLabel: product.variantLabel,
 });
 
 const UpdateOrderItemsModal = ({ orderDetails, handleClose }: Props) => {
@@ -72,7 +72,6 @@ const UpdateOrderItemsModal = ({ orderDetails, handleClose }: Props) => {
         discountPrice: product.discountPrice,
         quantity: 1,
         image: product.mainImageUrl,
-        size: product.size,
       },
     ]);
     toast.success("Added to order");

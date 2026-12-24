@@ -99,7 +99,7 @@ export interface AdminNote {
 export interface AdminProduct {
   productId: string;
   name: string;
-  size: string;
+  variantLabel?: string;
   image: string;
   mainImageUrl: string;
   price: number;

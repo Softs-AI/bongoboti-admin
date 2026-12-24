@@ -5,14 +5,6 @@ export interface Option {
   id?: number;
 }
 
-export const countryList: Option[] = [
-  { value: "KOREA", label: "KOREA" },
-  { value: "UK", label: "UK" },
-  { value: "CHINA", label: "CHINA" },
-  { value: "JAPAN", label: "JAPAN" },
-  { value: "USA", label: "USA" },
-];
-
 export const adminTypeList: Option[] = [
   { value: "super-admin", label: "Super Admin" },
   { value: "admin", label: "Admin" },
@@ -20,10 +12,6 @@ export const adminTypeList: Option[] = [
   { value: "content-manager", label: "Content Manager" },
   { value: "biller", label: "Biller" },
   { value: "user", label: "Normal User" },
-];
-
-export const productTypeList: Option[] = [
-  { id: 1, value: "saree", label: "Saree" },
 ];
 
 export const productDealList: Option[] = [

@@ -5,7 +5,10 @@ import {
   adminUpdateProductApi,
   getAdminSingleProductDetailsApi,
 } from "@/services/adminProductsServices";
-import { generateProductContentWithAi } from "@/services/aiProductAutofillServices";
+import {
+  generateProductContentWithAi,
+  withSuggestedValues,
+} from "@/services/aiProductAutofillServices";
 import { AdminSingleProductType } from "@/Types/adminProductsTypes";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import axios from "axios";
@@ -20,6 +23,7 @@ import {
   slugify,
   toFormValues,
 } from "./productForm";
+import { useAttributes } from "./useAttributes";
 import { useProductOptions } from "./useProductOptions";
 
 const idsOf = (products: AdminSingleProductType[]) =>
@@ -29,15 +33,13 @@ const idsOf = (products: AdminSingleProductType[]) =>
 export const useProductEditor = (type: string, productId?: string) => {
   const isEdit = type === "edit";
   const options = useProductOptions();
+  const { attributes } = useAttributes();
 
   // Undefined while unchanged, so an update leaves the saved image alone.
   const [mainImage, setMainImage] = useState<string>();
   const [images, setImages] = useState<string[]>();
   const [isMainUploading, setIsMainUploading] = useState(false);
   const [isGalleryUploading, setIsGalleryUploading] = useState(false);
-  // Undefined until touched, for the same reason; the saved ones only show.
-  const [occasions, setOccasions] = useState<string[]>();
-  const [fabrics, setFabrics] = useState<string[]>();
   const [combinedProduct, setCombinedProduct] = useState<CombinedProduct>();
   const [relatedProducts, setRelatedProducts] = useState<
     AdminSingleProductType[]
@@ -59,7 +61,8 @@ export const useProductEditor = (type: string, productId?: string) => {
     refetchOnWindowFocus: false,
     enabled: isEdit,
     onSuccess: ({ result }) => {
-      formik.setValues(toFormValues(result), false);
+      // Reset, not set: the saved product is the baseline for "unsaved changes".
+      formik.resetForm({ values: toFormValues(result) });
       setCombinedProduct(result.linkedProduct ?? undefined);
       setRelatedProducts(result.relatedProducts ?? []);
       setVariants(result.variants ?? []);
@@ -105,8 +108,6 @@ export const useProductEditor = (type: string, productId?: string) => {
         ...values,
         mainImageUrl: mainImage,
         images,
-        occasion: occasions,
-        fabric: fabrics,
         brand: brand?.name,
         brandId: brand?.id,
         productCategory: category?.name,
@@ -191,13 +192,12 @@ export const useProductEditor = (type: string, productId?: string) => {
     if (
       values.details ||
       values.productDescription ||
-      values.ingredients ||
       values.howToUse
     ) {
       const isConfirmed = await confirmDialog({
         title: "Replace existing content?",
         description:
-          "AI auto fill overwrites the descriptions, fabric and care details, FAQs, SEO fields and classification. Pricing, stock and images are kept.",
+          "AI auto fill overwrites the descriptions, care instructions, FAQs, SEO fields, classification and attributes. Pricing, stock and images are kept.",
         confirmLabel: "Replace",
       });
       if (!isConfirmed) return;
@@ -208,7 +208,6 @@ export const useProductEditor = (type: string, productId?: string) => {
     )?.label;
     const notes = [
       brandLabel ? `Brand: ${brandLabel}` : "",
-      values.size ? `Variant: ${values.size}` : "",
       aiNotes,
     ]
       .filter(Boolean)
@@ -222,22 +221,22 @@ export const useProductEditor = (type: string, productId?: string) => {
         brands: options.brandOptions,
         categories: options.categoryOptions,
         productTypes: options.productTypeOptions,
-        origins: options.originOptions,
-        occasions: options.occasionOptions.map(({ value }) => value),
-        fabrics: options.fabricOptions.map(({ value }) => value),
+        attributes,
       });
       // Keep the admin's picks when the AI couldn't match a list value.
       formik.setValues({
         ...values,
-        size: result.size || values.size,
         details: result.details,
-        ingredients: result.ingredients,
         productDescription: result.productDescription,
         howToUse: result.howToUse,
         brandSlug: result.brandSlug || values.brandSlug,
         categorySlug: result.categorySlug || values.categorySlug,
         productType: result.productType || values.productType,
-        origin: result.origin || values.origin,
+        optionIds: withSuggestedValues(
+          values.optionIds,
+          result.attributes,
+          attributes,
+        ),
         metaTitle: result.metaTitle,
         metaDescription: result.metaDescription,
         keywords: result.keywords,
@@ -247,8 +246,6 @@ export const useProductEditor = (type: string, productId?: string) => {
         imageThreeAlt: result.imageThreeAlt,
         faqs: result.faqs,
       });
-      if (result.occasions.length) setOccasions(result.occasions);
-      if (result.fabrics.length) setFabrics(result.fabrics);
       toast.success("Content written. Review it before saving.");
     } catch (error) {
       toast.error(
@@ -286,10 +283,6 @@ export const useProductEditor = (type: string, productId?: string) => {
       isUploading: isMainUploading || isGalleryUploading,
     },
     picks: {
-      occasions: occasions ?? product?.occasion ?? [],
-      setOccasions,
-      fabrics: fabrics ?? product?.fabric ?? [],
-      setFabrics,
       combinedProduct,
       setCombinedProduct,
       relatedProducts,

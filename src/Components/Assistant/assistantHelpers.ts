@@ -61,7 +61,7 @@ const TOOL_LABELS: Record<string, string> = {
   update_seo: "Updated SEO text",
   add_delivery_area: "Set a delivery charge",
   set_free_delivery: "Changed free delivery",
-  list_catalog_options: "Checked brands and fabrics",
+  list_catalog_options: "Checked brands and attributes",
   list_reviews: "Looked up reviews",
   calculate: "Did the maths",
   add_order_note: "Added an order note",

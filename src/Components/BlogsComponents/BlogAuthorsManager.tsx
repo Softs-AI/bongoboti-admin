@@ -186,7 +186,7 @@ function AuthorEditor({
               value={form.designation}
               maxLength={120}
               onChange={(e) => set("designation", e.target.value)}
-              placeholder="e.g. Saree Stylist"
+              placeholder="e.g. Stylist"
             />
             <TextField
               label="Credentials"
@@ -194,7 +194,7 @@ function AuthorEditor({
               value={form.credentials}
               maxLength={300}
               onChange={(e) => set("credentials", e.target.value)}
-              placeholder="e.g. 6 years in handloom saree retail"
+              placeholder="e.g. 6 years in retail"
             />
             <TextField
               label="Profile URL"
@@ -222,13 +222,13 @@ function AuthorEditor({
           maxLength={1500}
           rows={6}
           onChange={(e) => set("bio", e.target.value)}
-          placeholder="Who you are, your experience with sarees, and why readers can trust your advice. Write in third person."
+          placeholder="Who you are, your experience, and why readers can trust your advice. Write in third person."
         />
         <TagInput
           label="Expertise"
           value={form.expertise}
           onChange={(v) => set("expertise", v)}
-          placeholder="e.g. Jamdani, Benarasi, Saree care"
+          placeholder="Topics you write about"
         />
       </FormSection>
 

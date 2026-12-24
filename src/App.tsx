@@ -79,8 +79,8 @@ const CouponOrdersList = lazy(
   () => import("./Components/Orders/CouponOrdersList"),
 );
 const OrdersList = lazy(() => import("./Components/Orders/OrdersList"));
-const OriginPageOverview = lazy(
-  () => import("./Components/OriginPageComponents/OriginPageOverview"),
+const AttributesOverview = lazy(
+  () => import("./Components/AttributeComponents/AttributesOverview"),
 );
 const AdvancePaymentsListOverview = lazy(
   () => import("./Components/PaymentsComponents/AdvancePaymentsListOverview"),
@@ -96,12 +96,6 @@ const ReelsPageOverview = lazy(
 );
 const ShopLocationsOverview = lazy(
   () => import("./Components/ShopLocationComponents/ShopLocationsOverview"),
-);
-const FabricOverview = lazy(
-  () => import("./Components/FabricComponents/FabricOverview"),
-);
-const OccasionOverview = lazy(
-  () => import("./Components/OccasionComponents/OccasionOverview"),
 );
 const SmsDashboard = lazy(
   () => import("./Components/SmsComponents/SmsDashboard"),
@@ -277,9 +271,7 @@ function App() {
               element={<AddOrEditHomepageContentPage type="edit" />}
             />
             <Route path="banners" element={<BannersPageOverview />} />
-            <Route path="countries" element={<OriginPageOverview />} />
-            <Route path="occasions" element={<OccasionOverview />} />
-            <Route path="fabrics" element={<FabricOverview />} />
+            <Route path="attributes" element={<AttributesOverview />} />
             <Route
               path="blog-categories"
               element={<CategoriesPageOverview categoryType="blog" />}

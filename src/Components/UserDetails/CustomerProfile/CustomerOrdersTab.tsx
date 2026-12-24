@@ -127,7 +127,7 @@ const OrderDetail = ({ order }: { order: CustomerOrderRow }) => (
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium text-gray-900">{item.name}</p>
             <p className="text-xs text-gray-500">
-              {[item.brand, item.size].filter(Boolean).join(", ")}
+              {[item.brand, item.variantLabel].filter(Boolean).join(", ")}
             </p>
           </div>
           <p className="text-gray-500 tabular-nums">

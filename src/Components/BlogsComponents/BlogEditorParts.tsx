@@ -169,7 +169,7 @@ export const TakeawaysEditor = ({
                 add();
               }
             }}
-            placeholder="e.g. Store your saree folded in a soft cotton cloth"
+            placeholder="e.g. A short tip readers can act on"
           />
           <Button icon={<FiPlus />} onClick={add} disabled={!draft.trim()}>
             Add

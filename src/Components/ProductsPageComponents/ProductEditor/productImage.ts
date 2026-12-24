@@ -1,5 +1,5 @@
 /**
- * Every product photo is a 2:3 portrait, so a saree shows from the drape to the
+ * Every product photo is a 2:3 portrait, so a long item shows from top to the
  * hem. The storefront's cards and gallery use the same shape: change both.
  */
 export const PRODUCT_IMAGE = { width: 1200, height: 1800, minWidth: 800 };

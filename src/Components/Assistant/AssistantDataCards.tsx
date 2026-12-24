@@ -201,7 +201,7 @@ const DataCard = ({ card }: { card: AssistantCard }) => {
                   <div className="min-w-0">
                     <p className="m-0 text-gray-900">{line.name}</p>
                     <p className="m-0 text-xs text-gray-500">
-                      {joined(line.size, `Qty ${line.quantity}`)}
+                      {joined(line.variantLabel, `Qty ${line.quantity}`)}
                     </p>
                   </div>
                 </div>

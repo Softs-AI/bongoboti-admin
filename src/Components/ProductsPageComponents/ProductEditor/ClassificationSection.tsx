@@ -2,15 +2,14 @@ import {
   Combobox,
   FormGrid,
   FormSection,
-  MultiSelect,
   SelectField,
-  TextField,
 } from "@/Components/ui";
+import AttributesSection from "./AttributesSection";
 import { ProductEditorState } from "./useProductEditor";
 
 const ClassificationSection = ({ editor }: { editor: ProductEditorState }) => {
-  const { field, formik, options, picks } = editor;
-  const pick = (name: "brandSlug" | "categorySlug" | "origin") => ({
+  const { field, formik, options } = editor;
+  const pick = (name: "brandSlug" | "categorySlug") => ({
     ...field(name),
     // A saved value stays readable when its list no longer has it.
     valueLabel: formik.values[name],
@@ -45,29 +44,8 @@ const ClassificationSection = ({ editor }: { editor: ProductEditorState }) => {
           options={options.categoryOptions}
           placeholder="Select category"
         />
-        <Combobox
-          {...pick("origin")}
-          clearable
-          label="Region or weave"
-          options={options.originOptions}
-          placeholder="e.g. Dhakai"
-        />
-        <MultiSelect
-          label="Occasion"
-          value={picks.occasions}
-          options={options.occasionOptions}
-          onChange={picks.setOccasions}
-          placeholder="Select occasions"
-        />
-        <MultiSelect
-          label="Fabric"
-          value={picks.fabrics}
-          options={options.fabricOptions}
-          onChange={picks.setFabrics}
-          placeholder="Select fabrics"
-        />
-        <TextField {...field("size")} label="Size" placeholder="Free size" />
       </FormGrid>
+      <AttributesSection editor={editor} />
     </FormSection>
   );
 };

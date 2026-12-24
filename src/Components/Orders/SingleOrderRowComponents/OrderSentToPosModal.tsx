@@ -135,7 +135,7 @@ const OrderSentToPosModal = ({ orderDetails: order, handleClose }: Props) => {
                     {product.name}
                   </p>
                   <p className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
-                    {[product.brand, product.size].filter(Boolean).join(", ")}
+                    {[product.brand, product.variantLabel].filter(Boolean).join(", ")}
                     {product.isPreOrder ? (
                       <Badge tone="info">Pre-order</Badge>
                     ) : null}

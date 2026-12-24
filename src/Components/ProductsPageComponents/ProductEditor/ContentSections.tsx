@@ -19,7 +19,7 @@ interface Props {
 
 export const DescriptionsSection = ({ editor: { formik } }: Props) => {
   const editorField = (
-    name: "ingredients" | "productDescription" | "howToUse",
+    name: "productDescription" | "howToUse",
   ) => ({
     value: formik.values[name] || "",
     handleChange: (value: string) => formik.setFieldValue(name, value),
@@ -30,11 +30,6 @@ export const DescriptionsSection = ({ editor: { formik } }: Props) => {
       title="Descriptions"
       description="The tabs of the product page."
     >
-      <CustomTextEditorTwo
-        {...editorField("ingredients")}
-        label="Fabric and weave details"
-        placeholder="Fabric, weave, border and blouse piece details..."
-      />
       <div>
         <CustomTextEditorTwo
           {...editorField("productDescription")}
@@ -184,7 +179,7 @@ export const SeoSection = ({ editor: { field, formik } }: Props) => {
         {...field("keywords")}
         rows={3}
         label="Keywords"
-        placeholder="dhakai jamdani saree, tangail saree, benarasi saree"
+        placeholder="comma, separated, search words"
         helper={
           <SeoFieldMeter className="" kind="keywords" value={values.keywords} />
         }

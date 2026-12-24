@@ -79,7 +79,6 @@ const toCartItem = (product: IncompleteOrderProduct): SelectedProductType => ({
   discountPrice: product.productDetails.discountPrice,
   quantity: product.quantity,
   image: product.productDetails.mainImageUrl,
-  size: product.productDetails.size,
 });
 
 const OrderCreateForm = ({
@@ -227,7 +226,6 @@ const OrderCreateForm = ({
         discountPrice: product.discountPrice,
         quantity: 1,
         image: product.mainImageUrl,
-        size: product.size,
       },
     ]);
     toast.success("Added to order");

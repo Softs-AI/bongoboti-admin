@@ -42,7 +42,7 @@ export interface AssistantOrderDetailCard extends AssistantOrderCard {
   discount?: number;
   courier?: string;
   tracking?: string;
-  lines: { name: string; image?: string; size?: string; quantity: number; price?: number }[];
+  lines: { name: string; image?: string; variantLabel?: string; quantity: number; price?: number }[];
   timeline: { at?: string; message: string }[];
 }
 

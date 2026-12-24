@@ -19,7 +19,7 @@ export interface PickedProduct {
   id: string;
   name: string;
   slug: string;
-  size?: string;
+  variantLabel?: string;
   price: number;
   discountPrice: number;
   mainImageUrl: string;
@@ -33,7 +33,7 @@ export interface ProductSource {
   id: string;
   name: string;
   slug: string;
-  size?: string;
+  variantLabel?: string;
   price?: number | string;
   discountPrice?: number | string;
   mainImageUrl: string;
@@ -92,7 +92,7 @@ export const toPicked = (product: ProductSource): PickedProduct => ({
   id: product.id,
   name: product.name,
   slug: product.slug,
-  size: product.size,
+  variantLabel: product.variantLabel,
   price: Number(product.price ?? 0),
   discountPrice: Number(product.discountPrice ?? 0),
   mainImageUrl: product.mainImageUrl,

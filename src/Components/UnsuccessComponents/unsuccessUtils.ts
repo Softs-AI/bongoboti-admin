@@ -57,7 +57,6 @@ export const toOrderDraft = (
         _id: product!._id,
         productId: product!.id,
         name: product!.name,
-        size: product!.size,
         image: product!.mainImageUrl,
         mainImageUrl: product!.mainImageUrl,
         price: product!.price,

@@ -42,7 +42,7 @@ const CheckoutOrOrderedProducts = ({ products }: Props) => {
                   {product.name}
                 </p>
                 <p className="text-xs text-gray-500">
-                  {[product.brand, product.size].filter(Boolean).join(", ")}
+                  {[product.brand, product.variantLabel].filter(Boolean).join(", ")}
                 </p>
               </div>
             </div>

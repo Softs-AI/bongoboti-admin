@@ -574,7 +574,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                 value={form.title}
                 maxLength={200}
                 onChange={(e) => set("title", e.target.value)}
-                placeholder="e.g. How to Choose Your First Jamdani Saree"
+                placeholder="e.g. How to choose the right one"
               />
               <TextField
                 label="Subtitle"
@@ -886,7 +886,7 @@ const AddOrEditBlog = ({ type, blogId }: Props) => {
                 value={form.keywords}
                 maxLength={1000}
                 onChange={(e) => set("keywords", e.target.value)}
-                placeholder="jamdani saree, how to choose saree bangladesh"
+                placeholder="comma, separated, search words"
                 helper={<SeoFieldMeter kind="keywords" value={form.keywords} />}
               />
               <details className="border-t border-line pt-4">

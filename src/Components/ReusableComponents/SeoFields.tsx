@@ -16,7 +16,7 @@ const SeoFields = ({
   onChange,
   imageAltPlaceholder,
   withImageAlt = true,
-  keywordsPlaceholder = "dhakai jamdani, tangail saree",
+  keywordsPlaceholder = "comma, separated, search words",
 }: {
   values: SeoValues;
   onChange: (change: SeoValues) => void;

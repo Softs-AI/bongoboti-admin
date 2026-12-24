@@ -22,7 +22,7 @@ export const LANDING_SECTIONS = [
   { id: "top-bar", label: "Top bar and stats", icon: <FiBarChart2 /> },
   { id: "problems", label: "Problems it solves", icon: <FiAlertCircle /> },
   { id: "benefits", label: "How it works", icon: <FiCheckCircle /> },
-  { id: "ingredients", label: "Ingredients", icon: <FiLayers /> },
+  { id: "ingredients", label: "Details", icon: <FiLayers /> },
   { id: "before-after", label: "Before and after", icon: <FiColumns /> },
   { id: "reviews", label: "Customer reviews", icon: <FiMessageSquare /> },
   { id: "offer", label: "Offer and guarantee", icon: <FiShield /> },

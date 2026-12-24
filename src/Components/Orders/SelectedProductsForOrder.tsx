@@ -15,7 +15,7 @@ export interface SelectedProductType {
   discountPrice: number;
   quantity: number;
   image: string;
-  size: string;
+  variantLabel?: string;
 }
 
 const MAX_QUANTITY = 5;
@@ -54,8 +54,8 @@ const SelectedProductsForOrder = ({
                   <p className="line-clamp-2 text-ui font-medium break-words text-gray-900">
                     {product.name}
                   </p>
-                  {product.size ? (
-                    <p className="text-xs text-gray-500">{product.size}</p>
+                  {product.variantLabel ? (
+                    <p className="text-xs text-gray-500">{product.variantLabel}</p>
                   ) : null}
                 </div>
                 <IconButton

@@ -53,7 +53,7 @@ const ProductListToSelectForOrder = ({
                 {product.name}
               </p>
               <p className="text-xs text-gray-500">
-                {[product.brand, product.size].filter(Boolean).join(", ")}
+                {product.brand}
               </p>
             </div>
           </div>

@@ -2,11 +2,13 @@ import { Button, FormSection, Switch, Thumb } from "@/Components/ui";
 import { useState } from "react";
 import SelectCombineProductModal from "../SelectCombineProductModal";
 import SelectProductsField from "../SelectProductsField";
+import GenerateVariantsDialog from "./GenerateVariantsDialog";
 import { ProductEditorState } from "./useProductEditor";
 
 const RelatedSection = ({ editor }: { editor: ProductEditorState }) => {
   const { formik, options, picks, product } = editor;
   const [isPicking, setIsPicking] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const { combinedProduct } = picks;
 
   const pickerProps = {
@@ -75,12 +77,35 @@ const RelatedSection = ({ editor }: { editor: ProductEditorState }) => {
       </div>
 
       <div className="border-t border-line pt-5">
+        {
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-50 p-4">
+            <div className="min-w-0">
+              <h3 className="text-sm font-medium text-gray-900">
+                Sold in more than one version?
+              </h3>
+              <p className="text-xs text-gray-500">
+                {!editor.isEdit
+                  ? "Save this product first, then open it again to generate the variants."
+                  : formik.dirty
+                    ? "Save your changes first, then generate the variants."
+                    : "Pick the values of one attribute and a copy of this product is made for each, linked as variants."}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              disabled={!editor.isEdit || !product || formik.dirty}
+              onClick={() => setIsGenerating(true)}
+            >
+              Generate variants
+            </Button>
+          </div>
+        }
         <SelectProductsField
           {...pickerProps}
           selectedProducts={picks.variants}
           setSelectedProducts={picks.setVariants}
           title="Variants"
-          description="Other versions of this item, such as another size or shade"
+          description="Other versions of this item, such as another value of one attribute"
           buttonLabel="Add variants"
           emptyTitle="No variants selected"
           emptyDescription="Add each version as its own product first."
@@ -99,6 +124,17 @@ const RelatedSection = ({ editor }: { editor: ProductEditorState }) => {
           onChange={picks.setLinkVariantsBothWays}
         />
       </div>
+
+      {isGenerating && product ? (
+        <GenerateVariantsDialog
+          open
+          onClose={() => setIsGenerating(false)}
+          productId={product.id}
+          productName={product.name}
+          optionIds={formik.values.optionIds}
+          onGenerated={() => editor.refetch()}
+        />
+      ) : null}
 
       {isPicking ? (
         <SelectCombineProductModal

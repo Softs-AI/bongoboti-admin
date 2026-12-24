@@ -157,7 +157,7 @@ const IncompleteOrderCard = ({
                   {product.productDetails?.name}
                 </p>
                 <p className="truncate text-xs text-gray-500">
-                  {[product.productDetails?.brand, product.productDetails?.size]
+                  {[product.productDetails?.brand, product.productDetails?.variantLabel]
                     .filter(Boolean)
                     .join(", ")}
                 </p>

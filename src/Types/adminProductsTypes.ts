@@ -11,7 +11,8 @@ export interface AdminSingleProductType {
   id: string;
   slug: string;
   name: string;
-  size: string;
+  optionIds: string[];
+  variantLabel?: string;
   buyingPrice: number;
   price: number;
   mainImageUrl: string;
@@ -20,9 +21,6 @@ export interface AdminSingleProductType {
   brand: string;
   productCategory: string;
   categorySlug: string;
-  ingredients: string;
-  occasion: string;
-  fabric: string;
   isFeatured: boolean;
   isTopSelling: boolean;
   isNewArrival: boolean;

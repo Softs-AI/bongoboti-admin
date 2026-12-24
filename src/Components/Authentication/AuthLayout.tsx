@@ -14,7 +14,7 @@ const AuthLayout = ({ children }: { children: ReactNode }) => (
         className="relative h-12 w-auto self-start object-contain"
       />
       <p className="relative max-w-xs text-title font-semibold text-balance text-white">
-        Your sarees, orders and customers in one place.
+        Your products, orders and customers in one place.
       </p>
     </section>
 

@@ -54,7 +54,7 @@ export interface CustomerOrderItem {
   productId: string;
   name: string;
   image: string;
-  size?: string;
+  variantLabel?: string;
   brand?: string;
   quantity: number;
   price: number;
@@ -92,7 +92,7 @@ export interface CustomerPurchasedProduct {
   image: string;
   brand?: string;
   category?: string;
-  size?: string;
+  variantLabel?: string;
   quantity: number;
   delivered: number;
   orders: number;

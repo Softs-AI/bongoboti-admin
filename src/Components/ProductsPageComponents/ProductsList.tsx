@@ -1,6 +1,6 @@
+import { useProductOptions } from "./ProductEditor/useProductOptions";
 import { deleteModal } from "@/Components/utils/commonModal";
 import {
-  productTypeList,
   stockFilterList,
   trueFalseList,
 } from "@/Components/utils/filterOptionData";
@@ -42,6 +42,7 @@ const ProductsList = () => {
   const name = searchParams.get("name") ?? "";
   const brand = searchParams.get("brand") ?? "";
   const category = searchParams.get("category") ?? "";
+  const { productTypeOptions } = useProductOptions();
   const productType = searchParams.get("productType") ?? "";
   const showInHome = searchParams.get("showInHome") ?? "";
   const stock = searchParams.get("stock") ?? "";
@@ -167,7 +168,7 @@ const ProductsList = () => {
             value: single.slug,
           })) ?? []
         }
-        typeOptions={toSelectOptions(productTypeList)}
+        typeOptions={productTypeOptions}
         categoryOptions={
           categories?.results?.map((single) => ({
             label: single.name,

@@ -76,7 +76,7 @@ export interface LandingLinkedProduct {
   _id: string;
   id: string;
   name: string;
-  size: string;
+  variantLabel: string;
   slug: string;
   price: number;
   discountPrice: number;

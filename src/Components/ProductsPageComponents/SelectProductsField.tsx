@@ -46,9 +46,7 @@ interface SelectProductsFieldProps {
 }
 
 const productMeta = (product: AdminSingleProductType) =>
-  `${formatTaka(product.discountPrice || product.price, 2)}${
-    product.size ? `, ${product.size}` : ""
-  }`;
+  formatTaka(product.discountPrice || product.price, 2);
 
 const SelectProductsField = ({
   selectedProducts,

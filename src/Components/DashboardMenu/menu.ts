@@ -259,19 +259,9 @@ export const getMenuItems = (
           href: ROUTES.BRANDS,
         },
         {
-          key: "fabrics",
-          label: "Fabrics",
-          href: ROUTES.FABRICS,
-        },
-        {
-          key: "countries",
-          label: "Regions / weaves",
-          href: ROUTES.COUNTRIES,
-        },
-        {
-          key: "occasions",
-          label: "Occasions",
-          href: ROUTES.OCCASIONS,
+          key: "attributes",
+          label: "Attributes",
+          href: ROUTES.ATTRIBUTES,
         },
       ],
     },

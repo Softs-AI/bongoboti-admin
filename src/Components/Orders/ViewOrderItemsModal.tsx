@@ -34,7 +34,7 @@ const ViewOrderItemsModal = ({ orderDetails, handleClose }: Props) => {
                   {product.name}
                 </p>
                 <p className="text-xs text-gray-500">
-                  {[product.brand, product.size].filter(Boolean).join(", ")}
+                  {[product.brand, product.variantLabel].filter(Boolean).join(", ")}
                 </p>
               </div>
               <p className="shrink-0 text-right text-sm text-gray-900 tabular-nums">

@@ -141,7 +141,7 @@ export interface unsuccessProductDetails {
   id: string;
   slug: string;
   name: string;
-  size: string;
+  variantLabel?: string;
   price: number;
   discountPrice: number;
   mainImageUrl: string;

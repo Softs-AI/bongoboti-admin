@@ -551,7 +551,7 @@ const AddOrEditOfferSectionPage = ({ type }: { type: "add-new" | "edit" }) => {
             label="Keywords"
             value={keywords}
             onChange={(e) => setKeywords(e.target.value)}
-            placeholder="eid sale, saree offer, discount"
+            placeholder="eid sale, offer, discount"
             helper="Comma separated."
           />
         </SettingsCard>
