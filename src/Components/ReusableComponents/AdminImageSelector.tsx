@@ -14,6 +14,8 @@ interface Props {
   /** Gets the picked file to upload, or null once the image is deleted. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- callers pass handlers typed for a file or a key
   setNewImage: (file: any) => void;
+  /** Changes the picked file first, e.g. crops it; undefined drops the pick. */
+  prepare?: (file: File) => Promise<File | undefined>;
   handleUpdateImage?: (key: string) => void;
   required?: boolean;
   error?: string | false;
@@ -34,6 +36,7 @@ const AdminImageSelector = ({
   newImage,
   previousImage,
   setNewImage,
+  prepare,
   handleUpdateImage,
   required,
   error,
@@ -79,11 +82,13 @@ const AdminImageSelector = ({
       required={required}
       error={error}
       loading={loading}
-      onChange={(file) => {
-        if (!file) {
+      onChange={async (picked) => {
+        if (!picked) {
           deleteModal("Image", handleDelete);
           return;
         }
+        const file = prepare ? await prepare(picked) : picked;
+        if (!file) return;
         setIsDeleted(false);
         setImage(file);
         setNewImage(file);
