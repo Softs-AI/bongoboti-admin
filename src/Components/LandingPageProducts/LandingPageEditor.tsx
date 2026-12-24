@@ -440,7 +440,7 @@ const LandingPageEditor = ({ type, landingSlug = "" }: Props) => {
               description="Writes every section in Bangla from the product's details. It replaces the current copy; images, add-ons and reviews stay as they are."
               notes={aiNotes}
               onNotesChange={setAiNotes}
-              placeholder="Optional notes, e.g. Eid offer: free delivery this week. For wedding guests. Friendly tone."
+              placeholder="Optional notes, e.g. Festive offer: free delivery this week. For gift guests. Friendly tone."
               action="Generate page"
               onRun={runAi}
               running={aiBusy}

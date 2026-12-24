@@ -319,13 +319,13 @@ const AddOrEditOfferSectionPage = ({ type }: { type: "add-new" | "edit" }) => {
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Eid mega sale"
+                placeholder="Festive mega sale"
               />
               <TextField
                 label="Slug"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                placeholder="eid-mega-sale"
+                placeholder="festive-mega-sale"
                 helper="Filled in from the title. Edit it if you need a different link."
               />
               <TextField
@@ -551,7 +551,7 @@ const AddOrEditOfferSectionPage = ({ type }: { type: "add-new" | "edit" }) => {
             label="Keywords"
             value={keywords}
             onChange={(e) => setKeywords(e.target.value)}
-            placeholder="eid sale, offer, discount"
+            placeholder="festive sale, offer, discount"
             helper="Comma separated."
           />
         </SettingsCard>
