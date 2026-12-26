@@ -3,6 +3,12 @@
 :3005 {
 	root * /srv
 	encode gzip
+
+	# File names under /assets change with every build. Everything else is
+	# checked again, or a browser keeps opening the old panel after a deploy.
+	@pages not path /assets/*
+	header @pages Cache-Control "no-cache"
+
 	try_files {path} /index.html
 	file_server
 }

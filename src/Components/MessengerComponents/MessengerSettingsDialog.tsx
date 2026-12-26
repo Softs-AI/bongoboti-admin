@@ -135,8 +135,6 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
             </a>
           ))}
         </div>
-        <CopyField label="Webhook address, for the Meta app" value={MESSENGER_WEBHOOK_URL} />
-        <CopyField label="Verify token, for the Meta app" value={settings.verifyToken} />
         <form
           className="space-y-3"
           onSubmit={(event) => {
@@ -170,6 +168,11 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
             Save connection
           </Button>
         </form>
+        <p className="m-0 text-ui text-gray-500">
+          Saving also sets the webhook in the Meta app. These two are only for doing that by hand.
+        </p>
+        <CopyField label="Webhook address, for the Meta app" value={MESSENGER_WEBHOOK_URL} />
+        <CopyField label="Verify token, for the Meta app" value={settings.verifyToken} />
       </section>
     </div>
   );
