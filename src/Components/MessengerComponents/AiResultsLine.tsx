@@ -14,7 +14,7 @@ const AiResultsLine = () => {
     { label: "AI orders", value: formatNumber(data.orders), title: `Worth ${formatTaka(data.amount)}` },
   ];
   return (
-    <section aria-label={`AI results, last ${data.days} days`} className="mx-4 mt-2 rounded-md border border-line bg-canvas px-3 py-2">
+    <section aria-label={`AI results, last ${data.days} days`} className="mx-3 mt-2 rounded-md border border-line bg-canvas px-3 py-2">
       <p className="m-0 text-xs text-gray-500">Last {data.days} days</p>
       <dl className="m-0 mt-1 grid grid-cols-3 gap-2">
         {figures.map(({ label, value, title }) => (
