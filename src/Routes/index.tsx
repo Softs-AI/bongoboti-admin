@@ -99,6 +99,7 @@ export const ROUTES = {
   SYSTEM_HEALTH: "/system-health",
   DALAL_CHAT: "/dalal-chat",
   MESSENGER: "/messenger",
+  MESSENGER_REPORT: "/messenger/report",
 
   NOTIFICATIONS: {
     HOME: "/notifications",

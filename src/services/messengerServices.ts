@@ -3,6 +3,7 @@ import {
   MessengerConversationResponse,
   MessengerFilter,
   MessengerListResponse,
+  MessengerReport,
   MessengerSettings,
 } from "@/Types/messengerTypes";
 import axios from "axios";
@@ -46,6 +47,12 @@ export interface AiResults {
 }
 
 export const getAiResults = () => axios.get<AiResults>(`${URL}/results`).then(({ data }) => data);
+
+/** Apart from MESSENGER_KEY, so a new message does not load the whole report again. */
+export const MESSENGER_REPORT_KEY = "messenger-report";
+
+export const getMessengerReport = (params: { from: string; to: string }) =>
+  axios.get<MessengerReport>(`${URL}/report`, { params }).then(({ data }) => data);
 
 export const getMessengerSettings = () =>
   axios.get<MessengerSettings>(`${URL}/settings`).then(({ data }) => data);

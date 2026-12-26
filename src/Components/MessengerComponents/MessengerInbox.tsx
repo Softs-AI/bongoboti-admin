@@ -1,8 +1,9 @@
-import { EmptyState, IconButton } from "@/Components/ui";
+import { Button, EmptyState, IconButton } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
+import { ROUTES } from "@/Routes";
 import { useContext, useState } from "react";
-import { FiMessageSquare, FiSettings } from "react-icons/fi";
-import { useSearchParams } from "react-router-dom";
+import { FiBarChart2, FiMessageSquare, FiSettings } from "react-icons/fi";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import AiResultsLine from "./AiResultsLine";
 import ConversationList from "./ConversationList";
 import ConversationView from "./ConversationView";
@@ -13,8 +14,11 @@ import { useMessengerRefresh } from "./messengerUtils";
 const MessengerInbox = () => {
   const { userDetails }: ContextDataType = useContext(DataContext);
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const selected = params.get("conversation") ?? "";
+  // Keep in step with REPORT_ROLES in the backend's AdminMessengerController.
+  const canSeeReport = ["super-admin", "admin"].includes(userDetails?.role ?? "");
   useMessengerRefresh();
 
   const open = (id: string) => setParams(id ? { conversation: id } : {});
@@ -28,11 +32,22 @@ const MessengerInbox = () => {
       >
         <header className="flex shrink-0 items-center justify-between gap-2 px-3 pt-3">
           <h1 className="m-0 text-base font-semibold text-gray-900">Messenger</h1>
-          {userDetails?.role === "super-admin" ? (
-            <IconButton label="Messenger settings" onClick={() => setSettingsOpen(true)}>
-              <FiSettings className="size-4" />
-            </IconButton>
-          ) : null}
+          <div className="flex items-center gap-1">
+            {canSeeReport ? (
+              <Button
+                size="sm"
+                icon={<FiBarChart2 aria-hidden className="size-3.5" />}
+                onClick={() => navigate(ROUTES.MESSENGER_REPORT)}
+              >
+                Report
+              </Button>
+            ) : null}
+            {userDetails?.role === "super-admin" ? (
+              <IconButton label="Messenger settings" onClick={() => setSettingsOpen(true)}>
+                <FiSettings className="size-4" />
+              </IconButton>
+            ) : null}
+          </div>
         </header>
         <AiResultsLine />
         <ConversationList selected={selected} onSelect={open} />

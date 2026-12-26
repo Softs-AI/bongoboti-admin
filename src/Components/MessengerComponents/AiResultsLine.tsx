@@ -1,8 +1,7 @@
 import { formatNumber, formatTaka } from "@/Components/ui";
 import { getAiResults, MESSENGER_KEY } from "@/services/messengerServices";
 import { useQuery } from "@tanstack/react-query";
-
-const duration = (seconds: number) => (seconds < 90 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 60)} min`);
+import { formatDuration } from "./messengerUtils";
 
 /** What the AI did lately, above the conversations. */
 const AiResultsLine = () => {
@@ -10,7 +9,7 @@ const AiResultsLine = () => {
   if (!data) return null;
   const figures = [
     { label: "Customers", value: formatNumber(data.customers) },
-    { label: "Usual answer", value: data.answerSeconds === null ? "None" : duration(data.answerSeconds) },
+    { label: "Usual answer", value: data.answerSeconds === null ? "None" : formatDuration(data.answerSeconds) },
     { label: "AI orders", value: formatNumber(data.orders), title: `Worth ${formatTaka(data.amount)}` },
   ];
   return (

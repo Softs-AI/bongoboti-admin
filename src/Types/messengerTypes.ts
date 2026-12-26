@@ -72,3 +72,41 @@ export interface MessengerSettings {
   alertsGoTo: string[];
   notice?: string;
 }
+
+export interface MessengerPerformance {
+  messages: number;
+  /** Customers they wrote to. */
+  customers: number;
+  /** How many times a waiting customer got their answer. */
+  answers: number;
+  /** Median; null when they answered nobody who was waiting. */
+  answerSeconds: number | null;
+  /** Percent of answers given within five minutes. */
+  quickRate: number | null;
+  orders: number;
+  cancelled: number;
+  amount: number;
+  /** Percent of the customers they wrote to who ordered. */
+  successRate: number | null;
+}
+
+export interface MessengerReport {
+  /** Customers who wrote. */
+  customers: number;
+  total: MessengerPerformance;
+  ai: MessengerPerformance;
+  team: MessengerPerformance;
+  /** "page" is anybody writing in Meta's own inbox, which does not say who. */
+  people: (MessengerPerformance & { kind: "staff" | "page"; name: string })[];
+  days: { date: string; ai: number; team: number; orders: number }[];
+  /** `calls` counts repeats; the rest count each order's last call. */
+  calls: {
+    calls: number;
+    orders: number;
+    confirmed: number;
+    cancelled: number;
+    missed: number;
+    askedForPerson: number;
+    failed: number;
+  };
+}

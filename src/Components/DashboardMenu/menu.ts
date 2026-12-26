@@ -64,6 +64,7 @@ export const SECTION_OF: Record<string, string> = {
   dashboard: "overview",
   "dalal-chat": "overview",
   messenger: "customers",
+  "messenger-report": "customers",
   payments: "overview",
   reports: "overview",
   orders: "sales",
@@ -401,6 +402,14 @@ export const getMenuItems = (
       href: ROUTES.MESSENGER,
       // Keep in step with INBOX_ROLES in the backend's AdminMessengerController.
       roles: ["super-admin", "admin", "manager", "biller"],
+    },
+    {
+      key: "messenger-report",
+      label: "Messenger report",
+      icon: FiBarChart2,
+      href: ROUTES.MESSENGER_REPORT,
+      // Keep in step with REPORT_ROLES in the backend's AdminMessengerController.
+      roles: ["super-admin", "admin"],
     },
     {
       key: "search-queries",
