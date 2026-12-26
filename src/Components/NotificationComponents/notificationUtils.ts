@@ -43,6 +43,7 @@ export const TYPE_LABELS: Record<string, string> = {
   product_deleted: "Product deleted",
   messenger_needs_human: "Messenger: needs a person",
   messenger_order_draft: "Messenger: order draft",
+  confirmation_call: "Confirmation call",
 };
 
 export const timeAgo = (value: string | Date) => {

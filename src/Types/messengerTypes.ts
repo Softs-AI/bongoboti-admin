@@ -68,5 +68,7 @@ export interface MessengerSettings {
   aiEnabled: boolean;
   shopFacts: string;
   alertEmails: string[];
+  /** The saved addresses, else the one in Shop settings. */
+  alertsGoTo: string[];
   notice?: string;
 }

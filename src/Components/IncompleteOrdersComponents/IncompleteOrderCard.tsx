@@ -18,6 +18,7 @@ import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
 import RowActionMenu from "../ReusableComponents/RowActionMenu/RowActionMenu";
 import { ROUTES } from "@/Routes";
 import { Link } from "react-router-dom";
+import ConfirmationCall from "../ConfirmationCalls/ConfirmationCall";
 import { Badge, Button, IconButton, StatusBadge } from "../ui";
 import {
   estimateIncompleteTotal,
@@ -255,6 +256,8 @@ const IncompleteOrderCard = ({
             ]}
           />
         </div>
+
+        {source.isMessenger ? <ConfirmationCall order={order} /> : null}
 
         {customerNote ? (
           <p className="text-xs break-words whitespace-pre-wrap text-gray-700">

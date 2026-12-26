@@ -25,6 +25,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { FiExternalLink } from "react-icons/fi";
 import { errorText } from "../Assistant/settings/errorText";
+import CallSettingsSection from "../ConfirmationCalls/CallSettingsSection";
 
 const MAX_FACTS = 5000;
 
@@ -91,7 +92,7 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
     mutationFn: () => saveMessengerSettings({ alertEmails: emails.split(/[\s,;]+/).filter(Boolean) }),
     onSuccess: (next) => {
       setEmails(next.alertEmails.join(", "));
-      store(next, next.alertEmails.length ? "Saved. Send a test email to check it." : "No emails will be sent.");
+      store(next, next.alertsGoTo.length ? "Saved. Send a test email to check it." : "No emails will be sent.");
     },
     onError,
   });
@@ -142,7 +143,11 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
         <TextField
           label="Send alerts to"
           placeholder="name@example.com"
-          helper="When a customer needs a person, or the AI saves an order. Up to 5 addresses, with commas between."
+          helper={
+            savedEmails || !settings.alertsGoTo.length
+              ? "When a customer needs a person, or an order is confirmed. Up to 5 addresses, with commas between."
+              : `Now they go to ${settings.alertsGoTo[0]}, the address in Shop settings.`
+          }
           value={emails}
           onChange={(event) => setEmails(event.target.value)}
         />
@@ -153,13 +158,15 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
           <Button
             variant="ghost"
             loading={testEmail.isLoading}
-            disabled={!savedEmails || emails.trim() !== savedEmails}
+            disabled={!settings.alertsGoTo.length || emails.trim() !== savedEmails}
             onClick={() => testEmail.mutate()}
           >
             Send a test email
           </Button>
         </div>
       </section>
+
+      <CallSettingsSection />
 
       <section className="space-y-3">
         <h3 className="m-0 text-heading font-semibold text-gray-900">Facebook Page</h3>

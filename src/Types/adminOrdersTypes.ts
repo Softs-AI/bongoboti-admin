@@ -133,6 +133,10 @@ export interface SingleIncompleteOrderDetails {
   status: string;
   updatedAt: string;
   userIpAddress: string;
+  /** With delivery; only on Messenger drafts. */
+  totalAmount?: number;
+  /** The automatic call that asks the customer to confirm. */
+  confirmationCall?: { ref?: string; status?: string; reason?: string; at?: string };
 }
 
 export interface Note {

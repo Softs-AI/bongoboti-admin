@@ -3,6 +3,7 @@ import { MESSENGER_KEY } from "@/services/messengerServices";
 import { SingleIncompleteOrderDetails } from "@/Types/adminOrdersTypes";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import ConfirmationCall from "../ConfirmationCalls/ConfirmationCall";
 import { estimateIncompleteTotal } from "../IncompleteOrdersComponents/incompleteOrderUtils";
 import ProcessIncompleteOrderModal from "../IncompleteOrdersComponents/ProcessIncompleteOrderModal";
 
@@ -28,6 +29,7 @@ const DraftPanel = ({ draft }: { draft: SingleIncompleteOrderDetails }) => {
               .join(", ")}
           </p>
           {note ? <p className="m-0 break-words text-gray-500">{note}</p> : null}
+          <ConfirmationCall order={draft} className="mt-1.5" />
         </div>
         <Button variant="primary" size="sm" onClick={() => setProcessing(true)}>
           Process order
