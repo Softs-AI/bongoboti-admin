@@ -20,7 +20,7 @@ const DraftPanel = ({ draft }: { draft: SingleIncompleteOrderDetails }) => {
             Order draft · {formatTaka(estimateIncompleteTotal(draft))} before delivery
           </p>
           <p className="m-0 break-words">
-            {draft.name}, {draft.phoneNumber}, {draft.deliveryAddress}
+            {draft.name}, {draft.phoneNumber}, {draft.deliveryAddress || "no address yet"}
           </p>
           <p className="m-0 break-words">
             {draft.products
