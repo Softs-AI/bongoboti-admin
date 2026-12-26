@@ -33,7 +33,7 @@ export const getMessengerSettings = () =>
   axios.get<MessengerSettings>(`${URL}/settings`).then(({ data }) => data);
 
 export const saveMessengerSettings = (
-  patch: Partial<Pick<MessengerSettings, "pageId" | "aiEnabled" | "shopFacts">> & {
+  patch: Partial<Pick<MessengerSettings, "appId" | "pageId" | "aiEnabled" | "shopFacts">> & {
     pageToken?: string;
     appSecret?: string;
   },

@@ -56,6 +56,7 @@ export interface MessengerSettings {
   connected: boolean;
   pageId: string;
   pageName: string;
+  appId: string;
   tokenEnding: string;
   hasAppSecret: boolean;
   verifyToken: string;

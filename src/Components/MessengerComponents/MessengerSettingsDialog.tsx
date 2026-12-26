@@ -50,6 +50,7 @@ const CopyField = ({ label, value }: { label: string; value: string }) => (
 
 const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
   const queryClient = useQueryClient();
+  const [appId, setAppId] = useState(settings.appId);
   const [pageId, setPageId] = useState(settings.pageId);
   const [pageToken, setPageToken] = useState("");
   const [appSecret, setAppSecret] = useState("");
@@ -64,7 +65,13 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
   const onError = (cause: unknown) => toast.error(errorText(cause), { duration: 8000 });
 
   const connect = useMutation({
-    mutationFn: () => saveMessengerSettings({ pageId: pageId.trim(), pageToken: pageToken.trim(), appSecret: appSecret.trim() }),
+    mutationFn: () =>
+      saveMessengerSettings({
+        appId: appId.trim(),
+        pageId: pageId.trim(),
+        pageToken: pageToken.trim(),
+        appSecret: appSecret.trim(),
+      }),
     onSuccess: (next) => {
       setPageToken("");
       setAppSecret("");
@@ -142,6 +149,7 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
             connect.mutate();
           }}
         >
+          <TextField label="App ID" inputMode="numeric" value={appId} onChange={(event) => setAppId(event.target.value)} />
           <TextField label="Page ID" inputMode="numeric" value={pageId} onChange={(event) => setPageId(event.target.value)} />
           <PasswordField
             label="Page access token"
@@ -163,7 +171,9 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
             type="submit"
             variant="primary"
             loading={connect.isLoading}
-            disabled={!pageToken.trim() && !appSecret.trim() && pageId.trim() === settings.pageId}
+            disabled={
+              !pageToken.trim() && !appSecret.trim() && pageId.trim() === settings.pageId && appId.trim() === settings.appId
+            }
           >
             Save connection
           </Button>
