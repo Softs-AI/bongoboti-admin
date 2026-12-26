@@ -6,15 +6,24 @@ import { toast } from "react-hot-toast";
 export const isAxiosError = (error: any): error is AxiosError<unknown> => {
   return axios.isAxiosError(error);
 };
+
+/**
+ * Sends a signed-out admin to the login page and back here afterwards. The
+ * signed-out pages are left alone: an old token still gets a 401 there, and
+ * redirecting would reload the login page for ever.
+ */
+const redirectToLogin = () => {
+  const path = window.location.pathname;
+  if (path === ROUTES.LOG_IN || path === ROUTES.FORGOT_PASSWORD) return;
+  window.location.href = `${ROUTES.LOG_IN}?redirect=${path}`;
+};
+
 const defaultQueryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (err: any) => {
       if (isAxiosError(err)) {
         if (err?.response?.status === 401 && typeof window !== "undefined") {
-          // redirect to sign in page
-          // get path from window.location
-          const path = window.location.pathname;
-          window.location.href = `${ROUTES.LOG_IN}?redirect=${path}`;
+          redirectToLogin();
           return;
         }
         if (err?.response?.status === 400) {
@@ -47,10 +56,7 @@ defaultQueryClient.setDefaultOptions({
     onError: (err) => {
       if (isAxiosError(err)) {
         if (err?.response?.status === 401 && typeof window !== "undefined") {
-          // redirect to sign in page
-          // get path from window.location
-          const path = window.location.pathname;
-          window.location.href = `${ROUTES.LOG_IN}?redirect=${path}`;
+          redirectToLogin();
           return;
         }
         if (err?.response?.status === 400) {
