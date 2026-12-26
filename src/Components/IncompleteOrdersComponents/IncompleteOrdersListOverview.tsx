@@ -20,6 +20,7 @@ import {
   EmptyState,
   ErrorState,
   FilterBar,
+  FilterSelect,
   PageHeader,
   Pagination,
   TableFrame,
@@ -37,6 +38,11 @@ const STATUS_TABS = [
   { value: "", label: "All" },
   { value: "Pending", label: "Pending" },
   { value: "Cancelled", label: "Cancelled" },
+];
+
+const SOURCES = [
+  { value: "website", label: "Website" },
+  { value: "messenger", label: "Messenger AI" },
 ];
 
 const IncompleteOrdersListOverview = () => {
@@ -59,6 +65,7 @@ const IncompleteOrdersListOverview = () => {
   const phoneNumber = searchParams.get("phoneNumber") || "";
   const name = searchParams.get("name") || "";
   const orderStatus = searchParams.get("status") || "";
+  const source = searchParams.get("source") || "";
   const orderId = searchParams.get("orderId") || "";
   const page = searchParams.get("page") || 1;
 
@@ -66,6 +73,7 @@ const IncompleteOrdersListOverview = () => {
     phoneNumber,
     name,
     orderStatus,
+    source,
     orderId,
     size: PAGE_SIZE,
     page: Number(page),
@@ -117,6 +125,7 @@ const IncompleteOrdersListOverview = () => {
     phoneNumber?: string;
     name?: string;
     status?: string;
+    source?: string;
     page?: number;
   }) => {
     navigate(
@@ -124,6 +133,7 @@ const IncompleteOrdersListOverview = () => {
         phoneNumber: filters.phoneNumber ?? phoneNumber,
         name: filters.name ?? name,
         status: filters.status ?? orderStatus,
+        source: filters.source ?? source,
         page: filters.page ?? 1,
       }),
     );
@@ -173,7 +183,7 @@ const IncompleteOrdersListOverview = () => {
       <PageHeader
         title="Incomplete orders"
         count={orders ? total : undefined}
-        description="Checkouts that were started but not placed"
+        description="Checkouts that were not finished, and orders the Messenger AI took"
         actions={
           <Button
             icon={
@@ -205,7 +215,14 @@ const IncompleteOrdersListOverview = () => {
           onSubmit: handleSearch,
           className: "w-full sm:w-72",
         }}
-      />
+      >
+        <FilterSelect
+          allLabel="All sources"
+          value={source}
+          options={SOURCES}
+          onChange={(value) => handleFilter({ source: value })}
+        />
+      </FilterBar>
 
       <TableFrame fill>
         <div className="overflow-y-auto sm:min-h-0 sm:flex-1">

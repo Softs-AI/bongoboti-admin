@@ -6,6 +6,8 @@ export interface MessengerConversation {
   /** Empty until Meta shares the customer's name. */
   name: string;
   aiOn: boolean;
+  /** Staff wrote, so the AI keeps out until then. */
+  aiPausedUntil?: string;
   needsHuman: boolean;
   humanReason: string;
   unreadCount: number;
@@ -19,7 +21,10 @@ export interface MessengerMessage {
   /** "page" is staff writing in Meta's own inbox. */
   from: "customer" | "ai" | "admin" | "page";
   text: string;
+  /** `url` is Meta's address, or a storage key for what staff sent from here. */
   attachments: { type: string; url: string }[];
+  /** What the AI heard or saw in the attachments. */
+  heard?: string;
   products: {
     id: string;
     slug: string;
@@ -62,5 +67,6 @@ export interface MessengerSettings {
   verifyToken: string;
   aiEnabled: boolean;
   shopFacts: string;
+  alertEmails: string[];
   notice?: string;
 }

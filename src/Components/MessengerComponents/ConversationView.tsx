@@ -1,26 +1,23 @@
-import { Alert, Button, ErrorState, IconButton, Skeleton, Switch, TextAreaField } from "@/Components/ui";
+import { Alert, Button, ErrorState, formatDayTime, IconButton, Skeleton, Switch } from "@/Components/ui";
 import {
   getMessengerConversation,
   markMessengerRead,
   MESSENGER_KEY,
-  replyInMessenger,
   setMessengerAi,
+  settleMessengerConversation,
 } from "@/services/messengerServices";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
-import { FiArrowLeft, FiSend } from "react-icons/fi";
+import { FiArrowLeft } from "react-icons/fi";
 import { errorText } from "../Assistant/settings/errorText";
 import DraftPanel from "./DraftPanel";
 import MessageBubble from "./MessageBubble";
+import ReplyBox from "./ReplyBox";
 import { customerName } from "./messengerUtils";
-
-const MAX_REPLY = 1900;
 
 const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) => {
   const queryClient = useQueryClient();
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
   const query = useInfiniteQuery({
@@ -52,29 +49,18 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: [MESSENGER_KEY] });
 
-  const reply = useMutation({
-    mutationFn: replyInMessenger,
-    onSuccess: (_, sent) => {
-      setText((current) => (current.trim() === sent.text ? "" : current));
-      return refresh();
-    },
-    // The text stays in the box. The toast is for staff who have opened another conversation.
-    onError: (cause) => {
-      setError(errorText(cause));
-      toast.error(`Reply not sent. ${errorText(cause)}`);
-    },
-  });
   const ai = useMutation({
     mutationFn: setMessengerAi,
     onSuccess: refresh,
     onError: (cause) => toast.error(errorText(cause)),
   });
 
-  const send = () => {
-    if (!text.trim() || reply.isLoading) return;
-    setError("");
-    reply.mutate({ id, text: text.trim() });
-  };
+  const settle = useMutation({
+    mutationFn: settleMessengerConversation,
+    onSuccess: refresh,
+    onError: (cause) => toast.error(errorText(cause)),
+  });
+  const paused = Boolean(conversation?.aiPausedUntil && new Date(conversation.aiPausedUntil) > new Date());
 
   if (!latest || !conversation)
     return query.isError ? (
@@ -111,13 +97,32 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
         />
       </header>
       {conversation.needsHuman ? (
-        <Alert tone="warning" className="m-3 mb-0 shrink-0" title="This customer needs a person">
+        <Alert tone="warning" className="m-3 mb-0 shrink-0" title="This customer needs a person"
+          action={
+            <Button size="sm" loading={settle.isLoading} onClick={() => settle.mutate(id)}>
+              Mark as done
+            </Button>
+          }
+        >
           {conversation.humanReason}
         </Alert>
       ) : null}
       {!latest.aiEnabled && conversation.aiOn ? (
         <Alert tone="neutral" className="m-3 mb-0 shrink-0">
           AI is off for the whole Page, so nobody answers unless you do.
+        </Alert>
+      ) : null}
+      {latest.aiEnabled && conversation.aiOn && paused ? (
+        <Alert
+          tone="neutral"
+          className="m-3 mb-0 shrink-0"
+          action={
+            <Button size="sm" loading={ai.isLoading} onClick={() => ai.mutate({ id, aiOn: true })}>
+              Let AI answer now
+            </Button>
+          }
+        >
+          Staff replied, so AI waits until {formatDayTime(conversation.aiPausedUntil)}.
         </Alert>
       ) : null}
       {latest.draft ? <DraftPanel draft={latest.draft} /> : null}
@@ -138,46 +143,15 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
         <div ref={endRef} />
       </div>
 
-      <form
-        className="shrink-0 border-t border-line bg-surface p-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          send();
-        }}
-      >
+      <div className="shrink-0 border-t border-line bg-surface p-3">
         {latest.canReply ? (
-          <div className="flex items-end gap-2">
-            <TextAreaField
-              className="min-w-0 flex-1"
-              aria-label="Your reply"
-              placeholder="Write a reply. AI stops in this conversation."
-              rows={2}
-              value={text}
-              error={error || (text.length > MAX_REPLY ? `At most ${MAX_REPLY} characters.` : "")}
-              onChange={(event) => {
-                setText(event.target.value);
-                setError("");
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send();
-              }}
-            />
-            <Button
-              type="submit"
-              variant="primary"
-              icon={<FiSend aria-hidden className="size-4" />}
-              loading={reply.isLoading}
-              disabled={!text.trim() || text.length > MAX_REPLY}
-            >
-              Send
-            </Button>
-          </div>
+          <ReplyBox id={id} />
         ) : (
           <p className="m-0 text-ui text-gray-500">
             24 hours have passed since the customer&apos;s last message. You can reply when they write again.
           </p>
         )}
-      </form>
+      </div>
     </>
   );
 };

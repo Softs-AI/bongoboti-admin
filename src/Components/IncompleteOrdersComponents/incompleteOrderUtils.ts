@@ -3,6 +3,18 @@ import { SingleIncompleteOrderDetails } from "@/Types/adminOrdersTypes";
 
 export const money = (value?: number) => formatTaka(value, 2);
 
+const MESSENGER_PREFIX = "messenger-";
+
+/** Where the order came from. The Messenger AI's drafts carry the id of their chat. */
+export const sourceOf = (order: Pick<SingleIncompleteOrderDetails, "sessionId">) => {
+  const isMessenger = Boolean(order.sessionId?.startsWith(MESSENGER_PREFIX));
+  return {
+    isMessenger,
+    label: isMessenger ? "Messenger AI" : "Website",
+    conversationId: isMessenger ? order.sessionId.slice(MESSENGER_PREFIX.length) : "",
+  };
+};
+
 /** Cart value at the prices shown to the customer, before delivery. */
 export const estimateIncompleteTotal = (order?: SingleIncompleteOrderDetails) =>
   order?.products?.reduce(

@@ -16,12 +16,15 @@ import {
 import OrderNotesViewer from "../Orders/SingleOrderRowComponents/OrderNotesViewer";
 import ImageViewer from "../ReusableComponents/ImageViewer/ImageViewer";
 import RowActionMenu from "../ReusableComponents/RowActionMenu/RowActionMenu";
-import { Button, IconButton, StatusBadge } from "../ui";
+import { ROUTES } from "@/Routes";
+import { Link } from "react-router-dom";
+import { Badge, Button, IconButton, StatusBadge } from "../ui";
 import {
   estimateIncompleteTotal,
   formatDateTimeFull,
   money,
   parseIpAddress,
+  sourceOf,
   timeAgo,
 } from "./incompleteOrderUtils";
 
@@ -50,6 +53,7 @@ const IncompleteOrderCard = ({
   onCancel,
 }: Props) => {
   const status = order.status?.toLowerCase() ?? "";
+  const source = sourceOf(order);
   const isPending = status === "pending";
   const ip = parseIpAddress(order.userIpAddress);
   const itemCount = order.products?.reduce(
@@ -86,6 +90,7 @@ const IncompleteOrderCard = ({
             {order.name || "Unnamed customer"}
           </h2>
           <StatusBadge status={order.status} />
+          <Badge tone={source.isMessenger ? "info" : "neutral"}>{source.label}</Badge>
         </div>
         <div className="mt-1 flex items-center">
           <a
@@ -118,7 +123,14 @@ const IncompleteOrderCard = ({
               IP {ip}
             </p>
         ) : null}
-        {order.sessionId ? (
+        {source.isMessenger ? (
+          <Link
+            to={`${ROUTES.MESSENGER}?conversation=${source.conversationId}`}
+            className="text-xs font-medium text-brand-600 hover:underline"
+          >
+            Open the Messenger chat
+          </Link>
+        ) : order.sessionId ? (
           <p className="truncate text-xs text-gray-500" title={order.sessionId}>
             Session {order.sessionId}
           </p>
@@ -246,7 +258,7 @@ const IncompleteOrderCard = ({
 
         {customerNote ? (
           <p className="text-xs break-words whitespace-pre-wrap text-gray-700">
-            <span className="text-gray-500">Customer note: </span>
+            <span className="text-gray-500">{source.isMessenger ? "AI note: " : "Customer note: "}</span>
             {customerNote}
           </p>
         ) : null}

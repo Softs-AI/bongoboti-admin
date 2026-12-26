@@ -5,6 +5,9 @@ import { MessengerMessage } from "@/Types/messengerTypes";
 const imageUrl = (key: string) =>
   key.startsWith("http") ? key : `${AWS_IMAGE_URL}/${key.replace(/^\/+/, "")}`;
 
+/** Without the marks that tell the AI what kind of note it is. */
+const plainNote = (heard: string) => heard.replace(/^\[voice message\] /gm, "").replace(/^\[photo: ([\s\S]*?)\]$/gm, "$1");
+
 const senderOf = (message: MessengerMessage) =>
   message.from === "ai"
     ? "AI"
@@ -14,13 +17,13 @@ const senderOf = (message: MessengerMessage) =>
         ? message.adminName || "Staff"
         : "";
 
-const Attachment = ({ type, url }: { type: string; url: string }) => {
-  // Meta sends https addresses; anything else is not opened.
+const Attachment = ({ type, url: address, mine }: { type: string; url: string; mine: boolean }) => {
+  const url = address ? imageUrl(address) : "";
   if (!url.startsWith("https://")) return <p className="m-0 text-xs text-gray-500">[{type}]</p>;
   if (type === "image" || type === "sticker")
     return (
       <a href={url} target="_blank" rel="noreferrer">
-        <img src={url} alt="Sent by the customer" className={`rounded-md object-contain ${type === "sticker" ? "max-h-16" : "max-h-64"}`} />
+        <img src={url} alt={mine ? "Sent by us" : "Sent by the customer"} className={`rounded-md object-contain ${type === "sticker" ? "max-h-16" : "max-h-64"}`} />
       </a>
     );
   if (type === "audio") return <audio controls src={url} className="max-w-full" />;
@@ -47,8 +50,11 @@ const MessageBubble = ({ message }: { message: MessengerMessage }) => {
           </p>
         ) : null}
         {message.attachments.map((attachment, index) => (
-          <Attachment key={index} {...attachment} />
+          <Attachment key={index} {...attachment} mine={mine} />
         ))}
+        {message.heard ? (
+          <p className="m-0 text-xs break-words whitespace-pre-line text-gray-500">AI understood: {plainNote(message.heard)}</p>
+        ) : null}
         {message.products.length ? (
           <ul className="m-0 list-none divide-y divide-line rounded-md border border-line bg-surface p-0">
             {message.products.map((product) => (

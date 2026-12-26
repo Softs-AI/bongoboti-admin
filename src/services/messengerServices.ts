@@ -24,6 +24,13 @@ export const getMessengerConversation = (id: string, before?: string) =>
 export const replyInMessenger = ({ id, text }: { id: string; text: string }) =>
   axios.post(`${URL}/conversations/${id}/reply`, { text });
 
+export const sendMessengerFile = ({ id, file }: { id: string; file: Blob }) =>
+  axios.post(`${URL}/conversations/${id}/file`, file, { headers: { "Content-Type": file.type } });
+
+/** Staff have dealt with it without writing here, e.g. by phone. */
+export const settleMessengerConversation = (id: string) =>
+  axios.patch(`${URL}/conversations/${id}`, { needsHuman: false });
+
 export const setMessengerAi = ({ id, aiOn }: { id: string; aiOn: boolean }) =>
   axios.patch(`${URL}/conversations/${id}`, { aiOn });
 
@@ -33,11 +40,13 @@ export const getMessengerSettings = () =>
   axios.get<MessengerSettings>(`${URL}/settings`).then(({ data }) => data);
 
 export const saveMessengerSettings = (
-  patch: Partial<Pick<MessengerSettings, "appId" | "pageId" | "aiEnabled" | "shopFacts">> & {
+  patch: Partial<Pick<MessengerSettings, "appId" | "pageId" | "aiEnabled" | "shopFacts" | "alertEmails">> & {
     pageToken?: string;
     appSecret?: string;
   },
 ) => axios.put<MessengerSettings>(`${URL}/settings`, patch).then(({ data }) => data);
+
+export const testMessengerEmail = () => axios.post(`${URL}/settings/test-email`);
 
 export const testMessengerSettings = () =>
   axios.post<MessengerSettings>(`${URL}/settings/test`).then(({ data }) => data);

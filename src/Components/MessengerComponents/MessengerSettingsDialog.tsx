@@ -16,6 +16,7 @@ import {
   MESSENGER_SETTINGS_KEY,
   MESSENGER_WEBHOOK_URL,
   saveMessengerSettings,
+  testMessengerEmail,
   testMessengerSettings,
 } from "@/services/messengerServices";
 import { MessengerSettings } from "@/Types/messengerTypes";
@@ -55,6 +56,8 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
   const [pageToken, setPageToken] = useState("");
   const [appSecret, setAppSecret] = useState("");
   const [shopFacts, setShopFacts] = useState(settings.shopFacts);
+  const savedEmails = settings.alertEmails.join(", ");
+  const [emails, setEmails] = useState(savedEmails);
 
   const store = (next: MessengerSettings, message: string) => {
     queryClient.setQueryData(MESSENGER_SETTINGS_KEY, next);
@@ -84,6 +87,19 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
     onSuccess: (next) => store(next, "Saved. The AI uses it from the next reply."),
     onError,
   });
+  const alerts = useMutation({
+    mutationFn: () => saveMessengerSettings({ alertEmails: emails.split(/[\s,;]+/).filter(Boolean) }),
+    onSuccess: (next) => {
+      setEmails(next.alertEmails.join(", "));
+      store(next, next.alertEmails.length ? "Saved. Send a test email to check it." : "No emails will be sent.");
+    },
+    onError,
+  });
+  const testEmail = useMutation({
+    mutationFn: testMessengerEmail,
+    onSuccess: () => toast.success("Test email sent. Check the inbox and the spam folder."),
+    onError,
+  });
   const ai = useMutation({
     mutationFn: (aiEnabled: boolean) => saveMessengerSettings({ aiEnabled }),
     onSuccess: (next) => store(next, next.aiEnabled ? "AI now answers the Page." : "AI is off for the whole Page."),
@@ -110,7 +126,7 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
         <h3 className="m-0 text-heading font-semibold text-gray-900">What the AI may say about the shop</h3>
         <TextAreaField
           label="Delivery, returns, payment and opening hours"
-          helper="Products and prices come from the catalogue. For anything not written here, the AI hands over to a person."
+          helper="Products and prices come from the catalogue. For anything not written here, the AI asks your team."
           rows={6}
           maxLength={MAX_FACTS}
           value={shopFacts}
@@ -119,6 +135,30 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
         <Button loading={facts.isLoading} disabled={shopFacts === settings.shopFacts} onClick={() => facts.mutate()}>
           Save text
         </Button>
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="m-0 text-heading font-semibold text-gray-900">Email alerts</h3>
+        <TextField
+          label="Send alerts to"
+          placeholder="name@example.com"
+          helper="When a customer needs a person, or the AI saves an order. Up to 5 addresses, with commas between."
+          value={emails}
+          onChange={(event) => setEmails(event.target.value)}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button loading={alerts.isLoading} disabled={emails.trim() === savedEmails} onClick={() => alerts.mutate()}>
+            Save emails
+          </Button>
+          <Button
+            variant="ghost"
+            loading={testEmail.isLoading}
+            disabled={!savedEmails || emails.trim() !== savedEmails}
+            onClick={() => testEmail.mutate()}
+          >
+            Send a test email
+          </Button>
+        </div>
       </section>
 
       <section className="space-y-3">
