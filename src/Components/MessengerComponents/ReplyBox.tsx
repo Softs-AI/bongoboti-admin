@@ -1,14 +1,15 @@
-import { Button, IconButton, TextAreaField } from "@/Components/ui";
+import { Button, IconButton } from "@/Components/ui";
 import { MESSENGER_KEY, replyInMessenger, sendMessengerFile } from "@/services/messengerServices";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { FiImage, FiMic, FiSend, FiSquare, FiX } from "react-icons/fi";
+import { FiArrowUp, FiImage, FiMic, FiSquare, FiX } from "react-icons/fi";
 import { errorText } from "../Assistant/settings/errorText";
 import { toJpeg } from "./mediaFiles";
 import { useVoiceRecorder } from "./useVoiceRecorder";
 
 const MAX_REPLY = 1900;
+const INPUT_MAX_HEIGHT_PX = 140;
 
 /** Text, a photo or a voice message to the customer. */
 const ReplyBox = ({ id }: { id: string }) => {
@@ -17,6 +18,8 @@ const ReplyBox = ({ id }: { id: string }) => {
   const [error, setError] = useState("");
   const [file, setFile] = useState<{ blob: Blob; url: string } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const noteId = useId();
 
   const attach = (blob: Blob | null) => setFile(blob && { blob, url: URL.createObjectURL(blob) });
   useEffect(() => () => void (file && URL.revokeObjectURL(file.url)), [file]);
@@ -42,6 +45,17 @@ const ReplyBox = ({ id }: { id: string }) => {
   });
 
   const tooLong = text.length > MAX_REPLY;
+  const problem = error || (tooLong ? `At most ${MAX_REPLY} characters.` : "");
+  const recording = voice.seconds !== null;
+
+  // The box grows with the text, and gets its height back after a recording.
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, INPUT_MAX_HEIGHT_PX)}px`;
+  }, [text, recording]);
+
   const canSend = (Boolean(text.trim()) || Boolean(file)) && !tooLong && !reply.isLoading;
   const send = () => {
     if (!canSend) return;
@@ -85,7 +99,13 @@ const ReplyBox = ({ id }: { id: string }) => {
           </IconButton>
         </div>
       ) : null}
-      <div className="flex items-end gap-1.5">
+      <div
+        className={`flex items-end gap-1 rounded-lg border bg-white p-1.5 shadow-control focus-within:ring-3 ${
+          problem
+            ? "border-red-500 focus-within:ring-red-500/12"
+            : "border-field focus-within:border-brand-600 focus-within:ring-brand-600/12"
+        }`}
+      >
         <input
           ref={picker}
           type="file"
@@ -97,10 +117,11 @@ const ReplyBox = ({ id }: { id: string }) => {
             event.target.value = "";
           }}
         />
-        <IconButton label="Add a photo" disabled={reply.isLoading} onClick={() => picker.current?.click()}>
+        <IconButton size="md" label="Add a photo" disabled={reply.isLoading} onClick={() => picker.current?.click()}>
           <FiImage className="size-4" />
         </IconButton>
         <IconButton
+          size="md"
           label="Record a voice message"
           disabled={reply.isLoading}
           onClick={() => {
@@ -110,13 +131,15 @@ const ReplyBox = ({ id }: { id: string }) => {
         >
           <FiMic className="size-4" />
         </IconButton>
-        <TextAreaField
-          className="min-w-0 flex-1"
+        <textarea
+          ref={input}
           aria-label="Your reply"
+          aria-invalid={Boolean(problem)}
+          aria-describedby={noteId}
           placeholder="Write a reply"
-          rows={2}
+          rows={1}
           value={text}
-          error={error || (tooLong ? `At most ${MAX_REPLY} characters.` : "")}
+          className="min-h-9 w-full min-w-0 resize-none border-0 bg-transparent px-1 py-2 text-sm text-gray-900 outline-none placeholder:text-gray-500"
           onChange={(event) => {
             setText(event.target.value);
             setError("");
@@ -127,14 +150,18 @@ const ReplyBox = ({ id }: { id: string }) => {
         />
         <Button
           variant="primary"
-          icon={<FiSend aria-hidden className="size-4" />}
+          aria-label="Send reply"
           loading={reply.isLoading}
           disabled={!canSend}
           onClick={send}
+          className="!px-2.5"
         >
-          Send
+          <FiArrowUp aria-hidden className="size-4" />
         </Button>
       </div>
+      <p id={noteId} role={problem ? "alert" : undefined} className={`m-0 text-xs ${problem ? "text-red-700" : "text-gray-500 pointer-coarse:hidden"}`}>
+        {problem || "Ctrl + Enter sends the reply."}
+      </p>
     </div>
   );
 };

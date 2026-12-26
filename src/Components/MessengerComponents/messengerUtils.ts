@@ -1,3 +1,4 @@
+import { AWS_IMAGE_URL } from "@/environment/environment";
 import { MESSENGER_KEY } from "@/services/messengerServices";
 import { MessengerConversation } from "@/Types/messengerTypes";
 import socket from "@/utils/socket";
@@ -7,6 +8,10 @@ import { useEffect } from "react";
 /** Meta shares names only with Advanced Access, so the id tells customers apart. */
 export const customerName = (conversation: Pick<MessengerConversation, "name" | "psid">) =>
   conversation.name || `Messenger customer ${conversation.psid.slice(-4)}`;
+
+/** Full address of a picture that may be saved as a storage key. */
+export const imageUrl = (key: string) =>
+  key.startsWith("http") ? key : `${AWS_IMAGE_URL}/${key.replace(/^\/+/, "")}`;
 
 /** The socket only says that something changed; the data comes from the API. */
 export const useMessengerRefresh = () => {

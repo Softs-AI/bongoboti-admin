@@ -1,4 +1,4 @@
-import { Alert, Button, ErrorState, formatDayTime, IconButton, Skeleton, Switch } from "@/Components/ui";
+import { Avatar, Button, ErrorState, formatDayTime, IconButton, Motif, Skeleton, Switch } from "@/Components/ui";
 import {
   getMessengerConversation,
   markMessengerRead,
@@ -9,10 +9,11 @@ import {
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import toast from "react-hot-toast";
-import { FiArrowLeft } from "react-icons/fi";
+import { FiArrowLeft, FiCheck, FiClock, FiCpu, FiUser } from "react-icons/fi";
 import { errorText } from "../Assistant/settings/errorText";
+import ConversationNotice from "./ConversationNotice";
 import DraftPanel from "./DraftPanel";
-import MessageBubble from "./MessageBubble";
+import MessageList from "./MessageList";
 import ReplyBox from "./ReplyBox";
 import { customerName } from "./messengerUtils";
 
@@ -62,6 +63,8 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
   });
   const paused = Boolean(conversation?.aiPausedUntil && new Date(conversation.aiPausedUntil) > new Date());
 
+  const aiAnswers = Boolean(latest?.aiEnabled && conversation?.aiOn && !paused);
+
   if (!latest || !conversation)
     return query.isError ? (
       <div className="m-auto">
@@ -80,70 +83,98 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
 
   return (
     <>
-      <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-4 py-2.5">
-        <span className="@3xl:hidden">
-          <IconButton label="Back to the list" onClick={onBack}>
+      <header className="flex shrink-0 items-center gap-2.5 border-b border-line bg-surface px-3 py-2.5 @3xl:gap-3 @3xl:px-5 @3xl:py-3">
+        <span className="-mr-1 @3xl:hidden">
+          <IconButton size="md" label="Back to the list" onClick={onBack}>
             <FiArrowLeft className="size-4" />
           </IconButton>
         </span>
-        <h2 className="m-0 min-w-0 flex-1 truncate text-heading font-semibold text-gray-900">
-          {customerName(conversation)}
-        </h2>
-        <Switch
-          label="AI replies"
-          checked={conversation.aiOn}
-          disabled={ai.isLoading}
-          onChange={(aiOn) => ai.mutate({ id, aiOn })}
-        />
+        <Avatar name={customerName(conversation)} size="md" />
+        <div className="min-w-0 flex-1">
+          <h2 className="m-0 truncate text-heading font-semibold text-gray-900">{customerName(conversation)}</h2>
+          <p className="m-0 mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
+            <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${aiAnswers ? "bg-emerald-500" : "bg-gray-400"}`} />
+            {aiAnswers ? "AI is answering" : "Staff answers"}
+          </p>
+        </div>
+        <label
+          className={`flex h-(--control-md) shrink-0 cursor-pointer items-center gap-2 rounded-md border pr-2 pl-2.5 text-ui font-medium transition-colors duration-150 ${
+            conversation.aiOn
+              ? "border-brand-200 bg-brand-50 text-brand-700"
+              : "border-field bg-surface text-gray-700 hover:border-gray-400"
+          }`}
+        >
+          <FiCpu aria-hidden className={`size-4 ${conversation.aiOn ? "" : "text-gray-500"}`} />
+          <span>
+            AI<span className="@max-md:hidden"> replies</span>
+          </span>
+          <Switch
+            aria-label="AI replies"
+            checked={conversation.aiOn}
+            disabled={ai.isLoading}
+            onChange={(aiOn) => ai.mutate({ id, aiOn })}
+          />
+        </label>
       </header>
+      {latest.draft ? <DraftPanel draft={latest.draft} /> : null}
       {conversation.needsHuman ? (
-        <Alert tone="warning" className="m-3 mb-0 shrink-0" title="This customer needs a person"
+        <ConversationNotice
+          tone="warning"
+          icon={<FiUser />}
+          title="This customer needs a person"
           action={
-            <Button size="sm" loading={settle.isLoading} onClick={() => settle.mutate(id)}>
-              Mark as done
+            <Button
+              size="sm"
+              aria-label="Mark as done"
+              icon={<FiCheck aria-hidden className="size-4" />}
+              loading={settle.isLoading}
+              onClick={() => settle.mutate(id)}
+            >
+              <span className="@max-md:hidden">Mark as done</span>
+              <span className="@md:hidden">Done</span>
             </Button>
           }
         >
           {conversation.humanReason}
-        </Alert>
+        </ConversationNotice>
       ) : null}
       {!latest.aiEnabled && conversation.aiOn ? (
-        <Alert tone="neutral" className="m-3 mb-0 shrink-0">
-          AI is off for the whole Page, so nobody answers unless you do.
-        </Alert>
+        <ConversationNotice icon={<FiCpu />} title="AI is off for the whole Page">
+          Nobody answers unless you do.
+        </ConversationNotice>
       ) : null}
       {latest.aiEnabled && conversation.aiOn && paused ? (
-        <Alert
-          tone="neutral"
-          className="m-3 mb-0 shrink-0"
+        <ConversationNotice
+          icon={<FiClock />}
+          title="AI is waiting"
           action={
             <Button size="sm" loading={ai.isLoading} onClick={() => ai.mutate({ id, aiOn: true })}>
-              Let AI answer now
+              Let AI answer
             </Button>
           }
         >
           Staff replied, so AI waits until {formatDayTime(conversation.aiPausedUntil)}.
-        </Alert>
+        </ConversationNotice>
       ) : null}
-      {latest.draft ? <DraftPanel draft={latest.draft} /> : null}
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-        {query.hasNextPage ? (
-          <div className="mb-4 text-center">
-            <Button size="sm" loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-              Show earlier messages
-            </Button>
+      <div className="relative min-h-0 flex-1">
+        <Motif size={44} className="text-brand-600/5" />
+        <div className="relative flex h-full flex-col overflow-y-auto overscroll-contain px-3 py-4 @3xl:px-5 @3xl:py-5">
+          {/* A short conversation sits above the reply box, not at the top. */}
+          <div className="mt-auto">
+            {query.hasNextPage ? (
+              <div className="mb-5 text-center">
+                <Button size="sm" loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+                  Show earlier messages
+                </Button>
+              </div>
+            ) : null}
+            <MessageList messages={messages} customer={customerName(conversation)} />
+            <div ref={endRef} />
           </div>
-        ) : null}
-        <ul aria-live="polite" className="m-0 flex list-none flex-col gap-4 p-0">
-          {messages.map((message) => (
-            <MessageBubble key={message._id} message={message} />
-          ))}
-        </ul>
-        <div ref={endRef} />
+        </div>
       </div>
 
-      <div className="shrink-0 border-t border-line bg-surface p-3">
+      <div className="shrink-0 border-t border-line bg-surface px-3 py-2.5 @3xl:px-5 @3xl:py-3">
         {latest.canReply ? (
           <ReplyBox id={id} />
         ) : (
