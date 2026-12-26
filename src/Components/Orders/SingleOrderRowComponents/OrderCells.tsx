@@ -10,6 +10,7 @@ import {
 } from "@/Components/ui";
 import { copyToClipboard } from "@/Components/utils/PriceCalculator";
 import { ROUTES } from "@/Routes";
+import ConfirmationCall from "@/Components/ConfirmationCalls/ConfirmationCall";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
 import { FiCopy, FiPhone } from "react-icons/fi";
 import { Link } from "react-router-dom";
@@ -64,8 +65,11 @@ const PreOrderNote = ({ order }: { order: AdminSingleOrderDetails }) =>
 /** Status, and that the order waits for stock. */
 export const OrderStatusCell = ({
   order,
+  onCalled,
 }: {
   order: AdminSingleOrderDetails;
+  /** Without it the list offers no call. */
+  onCalled?: () => void;
 }) => (
   <div className="whitespace-nowrap">
     {/* The longest status wraps, so the courier stays clear of the row actions on a laptop. */}
@@ -74,8 +78,29 @@ export const OrderStatusCell = ({
       className="max-2xl:max-w-36 max-2xl:whitespace-normal!"
     />
     <PreOrderNote order={order} />
+    <OrderCall order={order} onCalled={onCalled} className="mt-1 max-w-44" />
   </div>
 );
+
+const OrderCall = ({
+  order,
+  onCalled,
+  className,
+}: {
+  order: AdminSingleOrderDetails;
+  /** Without it the list offers no call. */
+  onCalled?: () => void;
+  className?: string;
+}) =>
+  onCalled ? (
+    <ConfirmationCall
+      order={{ ...order, totalAmount: order.dueAmount }}
+      isPending={order.orderStatus === "Pending" && order.dueAmount > 0}
+      placed
+      onPlaced={onCalled}
+      className={className}
+    />
+  ) : null;
 
 const CustomerFlag = ({ order }: { order: AdminSingleOrderDetails }) => {
   const badge = getCustomerBadge(order.userId);
@@ -162,9 +187,12 @@ export const OrderTotalCell = ({
 export const OrderPhoneCell = ({
   order,
   onOpen,
+  onCalled,
 }: {
   order: AdminSingleOrderDetails;
   onOpen: () => void;
+  /** Without it the list offers no call. */
+  onCalled?: () => void;
 }) => (
   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 py-1">
     <OrderIdCell order={order} onOpen={onOpen} />
@@ -187,6 +215,7 @@ export const OrderPhoneCell = ({
         <CustomerFlag order={order} />
       </div>
     </div>
+    <OrderCall order={order} onCalled={onCalled} className="col-span-2" />
   </div>
 );
 

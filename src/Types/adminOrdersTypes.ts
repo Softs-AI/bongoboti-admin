@@ -66,6 +66,8 @@ export interface AdminSingleOrderDetails {
   paidAmount: number;
   userSubmittedAmount: number;
   dueAmount: number;
+  /** The automatic call that asks the customer to confirm. */
+  confirmationCall?: { ref?: string; status?: string; reason?: string; at?: string };
   posOrderId: string;
   isSentToPos: string;
   /** Any line was a pre-order product when ordered. */

@@ -29,7 +29,7 @@ const DraftPanel = ({ draft }: { draft: SingleIncompleteOrderDetails }) => {
               .join(", ")}
           </p>
           {note ? <p className="m-0 break-words text-gray-500">{note}</p> : null}
-          <ConfirmationCall order={draft} className="mt-1.5" />
+          <ConfirmationCall order={draft} isPending={draft.status === "Pending"} className="mt-1.5" />
         </div>
         <Button variant="primary" size="sm" onClick={() => setProcessing(true)}>
           Process order

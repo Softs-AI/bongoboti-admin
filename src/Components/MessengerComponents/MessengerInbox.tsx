@@ -3,6 +3,7 @@ import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { useContext, useState } from "react";
 import { FiMessageSquare, FiSettings } from "react-icons/fi";
 import { useSearchParams } from "react-router-dom";
+import AiResultsLine from "./AiResultsLine";
 import ConversationList from "./ConversationList";
 import ConversationView from "./ConversationView";
 import MessengerSettingsDialog from "./MessengerSettingsDialog";
@@ -31,6 +32,7 @@ const MessengerInbox = () => {
             </IconButton>
           ) : null}
         </header>
+        <AiResultsLine />
         <ConversationList selected={selected} onSelect={open} />
       </aside>
       <section

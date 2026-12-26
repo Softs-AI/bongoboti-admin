@@ -36,6 +36,17 @@ export const setMessengerAi = ({ id, aiOn }: { id: string; aiOn: boolean }) =>
 
 export const markMessengerRead = (id: string) => axios.post(`${URL}/conversations/${id}/read`);
 
+export interface AiResults {
+  days: number;
+  customers: number;
+  /** Null when the AI answered nobody. */
+  answerSeconds: number | null;
+  orders: number;
+  amount: number;
+}
+
+export const getAiResults = () => axios.get<AiResults>(`${URL}/results`).then(({ data }) => data);
+
 export const getMessengerSettings = () =>
   axios.get<MessengerSettings>(`${URL}/settings`).then(({ data }) => data);
 

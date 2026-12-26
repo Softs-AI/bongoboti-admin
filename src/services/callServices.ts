@@ -25,4 +25,5 @@ export const saveCallSettings = (
   patch: Partial<Omit<CallSettings, "connected" | "keyEnding" | "accountName">> & { apiKey?: string },
 ) => axios.put<CallSettings>(`${URL}/settings`, patch).then(({ data }) => data);
 
-export const callAboutOrder = (id: string) => axios.post(`${URL}/order/${id}`);
+/** `placed`: an order on the Orders page, not a Messenger draft. */
+export const callAboutOrder = (id: string, placed = false) => axios.post(`${URL}/${placed ? "placed-order" : "order"}/${id}`);

@@ -1,3 +1,4 @@
+import { isBeingCalled } from "@/Components/ConfirmationCalls/callState";
 import {
   Button,
   buttonClass,
@@ -80,7 +81,11 @@ const OrdersList = () => {
     isLoading,
     isError,
     refetch,
-  } = useQuery(getKey(), api, { refetchOnWindowFocus: true });
+  } = useQuery(getKey(), api, {
+    refetchOnWindowFocus: true,
+    // Shows the answer to a call soon after it is given.
+    refetchInterval: (data) => (data?.results?.some(isBeingCalled) ? 10_000 : false),
+  });
   const rows = orders?.results ?? [];
 
   const summaryQuery = getAdminOrderListSummaryApi({
@@ -202,7 +207,7 @@ const OrdersList = () => {
       header: "Status",
       // Fits every status but the longest, which wraps.
       width: 160,
-      cell: (order) => <OrderStatusCell order={order} />,
+      cell: (order) => <OrderStatusCell order={order} onCalled={() => void refetch()} />,
     },
     {
       key: "courier",
@@ -242,6 +247,7 @@ const OrdersList = () => {
             <OrderPhoneCell
               order={order}
               onOpen={() => setRecentClick(order.orderId)}
+              onCalled={() => void refetch()}
             />
           ),
         },

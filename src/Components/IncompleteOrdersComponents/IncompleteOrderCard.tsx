@@ -257,7 +257,7 @@ const IncompleteOrderCard = ({
           />
         </div>
 
-        {source.isMessenger ? <ConfirmationCall order={order} /> : null}
+        {source.isMessenger ? <ConfirmationCall order={order} isPending={order.status === "Pending"} /> : null}
 
         {customerNote ? (
           <p className="text-xs break-words whitespace-pre-wrap text-gray-700">
