@@ -1,0 +1,46 @@
+import { BASE_URL_ADMIN } from "@/environment/environment";
+import {
+  MessengerConversationResponse,
+  MessengerFilter,
+  MessengerListResponse,
+  MessengerSettings,
+} from "@/Types/messengerTypes";
+import axios from "axios";
+
+const URL = `${BASE_URL_ADMIN}/messenger`;
+
+/** First part of every inbox query key. */
+export const MESSENGER_KEY = "messenger";
+export const MESSENGER_SETTINGS_KEY = ["messenger-settings"];
+
+export const listMessengerConversations = (params: { filter: MessengerFilter; search: string; page: number }) =>
+  axios.get<MessengerListResponse>(`${URL}/conversations`, { params }).then(({ data }) => data);
+
+export const getMessengerConversation = (id: string, before?: string) =>
+  axios
+    .get<MessengerConversationResponse>(`${URL}/conversations/${id}/messages`, { params: { before } })
+    .then(({ data }) => data);
+
+export const replyInMessenger = ({ id, text }: { id: string; text: string }) =>
+  axios.post(`${URL}/conversations/${id}/reply`, { text });
+
+export const setMessengerAi = ({ id, aiOn }: { id: string; aiOn: boolean }) =>
+  axios.patch(`${URL}/conversations/${id}`, { aiOn });
+
+export const markMessengerRead = (id: string) => axios.post(`${URL}/conversations/${id}/read`);
+
+export const getMessengerSettings = () =>
+  axios.get<MessengerSettings>(`${URL}/settings`).then(({ data }) => data);
+
+export const saveMessengerSettings = (
+  patch: Partial<Pick<MessengerSettings, "pageId" | "aiEnabled" | "shopFacts">> & {
+    pageToken?: string;
+    appSecret?: string;
+  },
+) => axios.put<MessengerSettings>(`${URL}/settings`, patch).then(({ data }) => data);
+
+export const testMessengerSettings = () =>
+  axios.post<MessengerSettings>(`${URL}/settings/test`).then(({ data }) => data);
+
+/** The address to enter in the Meta app. Outside /admin, because Meta has no login. */
+export const MESSENGER_WEBHOOK_URL = `${String(BASE_URL_ADMIN).replace(/\/admin\/?$/, "")}/messenger/webhook`;

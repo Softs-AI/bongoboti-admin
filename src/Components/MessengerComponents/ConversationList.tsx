@@ -1,0 +1,133 @@
+import { Badge, EmptyState, ErrorState, Pagination, SearchField, Skeleton, Tabs } from "@/Components/ui";
+import { listMessengerConversations, MESSENGER_KEY } from "@/services/messengerServices";
+import { MessengerFilter } from "@/Types/messengerTypes";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { FiInbox } from "react-icons/fi";
+import { timeAgo } from "../NotificationComponents/notificationUtils";
+import { customerName } from "./messengerUtils";
+
+const PAGE_SIZE = 30;
+
+const EMPTY: Record<MessengerFilter, string> = {
+  all: "No messages yet",
+  human: "Nobody is waiting for a person",
+  draft: "No order drafts",
+};
+
+const ConversationList = ({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) => {
+  const [filter, setFilter] = useState<MessengerFilter>("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: [MESSENGER_KEY, "list", { filter, search, page }],
+    queryFn: () => listMessengerConversations({ filter, search, page }),
+    keepPreviousData: true,
+    refetchInterval: 30_000,
+  });
+  const rows = data?.results ?? [];
+
+  return (
+    <>
+      <div className="shrink-0 space-y-2 px-4 pt-3">
+        <SearchField
+          className="w-full"
+          aria-label="Search conversations"
+          placeholder="Search name or message"
+          value={search}
+          onSubmit={(value) => {
+            setSearch(value.trim());
+            setPage(1);
+          }}
+        />
+        <Tabs
+          label="Show conversations"
+          value={filter}
+          onChange={(value) => {
+            setFilter(value);
+            setPage(1);
+          }}
+          options={[
+            { value: "all", label: "All" },
+            { value: "human", label: "Needs a person", count: data?.needsHumanCount || undefined },
+            { value: "draft", label: "Drafts" },
+          ]}
+        />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {isLoading ? (
+          <div className="space-y-3 p-4">
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ) : isError ? (
+          <ErrorState message="Conversations could not be loaded." onRetry={() => void refetch()} />
+        ) : !rows.length ? (
+          <EmptyState
+            icon={<FiInbox />}
+            title={search ? "Nothing matches that search" : EMPTY[filter]}
+            message={!search && filter === "all" ? "Messages to your Facebook Page appear here." : undefined}
+          />
+        ) : (
+          <ul className="m-0 list-none divide-y divide-line p-0">
+            {rows.map((row) => {
+              const active = row._id === selected;
+              return (
+                <li key={row._id} className="m-0">
+                  <button
+                    type="button"
+                    aria-current={active ? "true" : undefined}
+                    onClick={() => onSelect(row._id)}
+                    className={`block w-full px-4 py-3 text-left transition-colors duration-150 ${
+                      active ? "bg-brand-50" : "hover:bg-gray-50"
+                    }`}
+                  >
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className={`truncate text-sm text-gray-900 ${row.unreadCount ? "font-semibold" : "font-medium"}`}>
+                        {customerName(row)}
+                      </span>
+                      <span className="shrink-0 text-xs text-gray-500">{timeAgo(row.lastMessageAt)}</span>
+                    </span>
+                    <span className="mt-0.5 flex items-center justify-between gap-2">
+                      <span className={`truncate text-ui ${row.unreadCount ? "text-gray-900" : "text-gray-500"}`}>
+                        {row.lastText}
+                      </span>
+                      {row.unreadCount ? (
+                        <span
+                          aria-label={`${row.unreadCount} unread`}
+                          className="shrink-0 rounded-full bg-brand-600 px-1.5 text-2xs font-semibold text-white tabular-nums"
+                        >
+                          {row.unreadCount}
+                        </span>
+                      ) : null}
+                    </span>
+                    {row.needsHuman || row.hasDraft || !row.aiOn ? (
+                      <span className="mt-1.5 flex flex-wrap gap-1">
+                        {row.needsHuman ? <Badge tone="warning">Needs a person</Badge> : null}
+                        {row.hasDraft ? <Badge tone="info">Order draft</Badge> : null}
+                        {!row.aiOn && !row.needsHuman ? <Badge>AI off</Badge> : null}
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      {(data?.totalPage ?? 1) > 1 ? (
+        <Pagination
+          className="shrink-0 border-t border-line px-3 py-2"
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={data?.totalCount}
+          totalPages={data?.totalPage}
+          onPageChange={setPage}
+        />
+      ) : null}
+    </>
+  );
+};
+
+export default ConversationList;

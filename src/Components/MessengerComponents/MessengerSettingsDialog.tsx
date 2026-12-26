@@ -1,0 +1,201 @@
+import {
+  Alert,
+  Button,
+  buttonClass,
+  Dialog,
+  ErrorState,
+  PasswordField,
+  Skeleton,
+  Switch,
+  TextAreaField,
+  TextField,
+} from "@/Components/ui";
+import {
+  getMessengerSettings,
+  MESSENGER_KEY,
+  MESSENGER_SETTINGS_KEY,
+  MESSENGER_WEBHOOK_URL,
+  saveMessengerSettings,
+  testMessengerSettings,
+} from "@/services/messengerServices";
+import { MessengerSettings } from "@/Types/messengerTypes";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import toast from "react-hot-toast";
+import { FiExternalLink } from "react-icons/fi";
+import { errorText } from "../Assistant/settings/errorText";
+
+const MAX_FACTS = 5000;
+
+const META_LINKS = [
+  { label: "Open Meta apps", href: "https://developers.facebook.com/apps/" },
+  { label: "Open system users, for the token", href: "https://business.facebook.com/settings/system-users" },
+];
+
+const CopyField = ({ label, value }: { label: string; value: string }) => (
+  <div className="flex items-end gap-2">
+    <TextField className="min-w-0 flex-1" label={label} readOnly value={value} />
+    <Button
+      onClick={() =>
+        navigator.clipboard.writeText(value).then(
+          () => toast.success("Copied"),
+          () => toast.error("Could not copy. Select the text instead."),
+        )
+      }
+    >
+      Copy
+    </Button>
+  </div>
+);
+
+const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
+  const queryClient = useQueryClient();
+  const [pageId, setPageId] = useState(settings.pageId);
+  const [pageToken, setPageToken] = useState("");
+  const [appSecret, setAppSecret] = useState("");
+  const [shopFacts, setShopFacts] = useState(settings.shopFacts);
+
+  const store = (next: MessengerSettings, message: string) => {
+    queryClient.setQueryData(MESSENGER_SETTINGS_KEY, next);
+    void queryClient.invalidateQueries({ queryKey: [MESSENGER_KEY] });
+    if (next.notice) toast(next.notice, { duration: 10_000 });
+    else toast.success(message);
+  };
+  const onError = (cause: unknown) => toast.error(errorText(cause), { duration: 8000 });
+
+  const connect = useMutation({
+    mutationFn: () => saveMessengerSettings({ pageId: pageId.trim(), pageToken: pageToken.trim(), appSecret: appSecret.trim() }),
+    onSuccess: (next) => {
+      setPageToken("");
+      setAppSecret("");
+      store(next, "Page connected.");
+    },
+    onError,
+  });
+  const facts = useMutation({
+    mutationFn: () => saveMessengerSettings({ shopFacts }),
+    onSuccess: (next) => store(next, "Saved. The AI uses it from the next reply."),
+    onError,
+  });
+  const ai = useMutation({
+    mutationFn: (aiEnabled: boolean) => saveMessengerSettings({ aiEnabled }),
+    onSuccess: (next) => store(next, next.aiEnabled ? "AI now answers the Page." : "AI is off for the whole Page."),
+    onError,
+  });
+  const test = useMutation({
+    mutationFn: testMessengerSettings,
+    onSuccess: (next) => store(next, "The connection works."),
+    onError,
+  });
+
+  return (
+    <div className="space-y-6">
+      <Switch
+        placement="end"
+        label="AI answers the Page"
+        description="Off: messages still arrive here, and only staff reply."
+        checked={settings.aiEnabled}
+        disabled={ai.isLoading || (!settings.connected && !settings.aiEnabled)}
+        onChange={(value) => ai.mutate(value)}
+      />
+
+      <section className="space-y-3">
+        <h3 className="m-0 text-heading font-semibold text-gray-900">What the AI may say about the shop</h3>
+        <TextAreaField
+          label="Delivery, returns, payment and opening hours"
+          helper="Products and prices come from the catalogue. For anything not written here, the AI hands over to a person."
+          rows={6}
+          maxLength={MAX_FACTS}
+          value={shopFacts}
+          onChange={(event) => setShopFacts(event.target.value)}
+        />
+        <Button loading={facts.isLoading} disabled={shopFacts === settings.shopFacts} onClick={() => facts.mutate()}>
+          Save text
+        </Button>
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="m-0 text-heading font-semibold text-gray-900">Facebook Page</h3>
+        {settings.connected ? (
+          <Alert
+            tone="success"
+            title={`Connected to ${settings.pageName || settings.pageId}`}
+            action={
+              <Button size="sm" loading={test.isLoading} onClick={() => test.mutate()}>
+                Test connection
+              </Button>
+            }
+          />
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {META_LINKS.map(({ label, href }) => (
+            <a key={href} href={href} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
+              {label}
+              <FiExternalLink aria-hidden className="size-3.5" />
+            </a>
+          ))}
+        </div>
+        <CopyField label="Webhook address, for the Meta app" value={MESSENGER_WEBHOOK_URL} />
+        <CopyField label="Verify token, for the Meta app" value={settings.verifyToken} />
+        <form
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            connect.mutate();
+          }}
+        >
+          <TextField label="Page ID" inputMode="numeric" value={pageId} onChange={(event) => setPageId(event.target.value)} />
+          <PasswordField
+            label="Page access token"
+            autoComplete="off"
+            spellCheck={false}
+            helper={settings.tokenEnding ? `Saved, ends in ${settings.tokenEnding}. Leave empty to keep it.` : "Stored encrypted and never shown again."}
+            value={pageToken}
+            onChange={(event) => setPageToken(event.target.value)}
+          />
+          <PasswordField
+            label="App secret"
+            autoComplete="off"
+            spellCheck={false}
+            helper={settings.hasAppSecret ? "Saved. Leave empty to keep it." : "Stored encrypted and never shown again."}
+            value={appSecret}
+            onChange={(event) => setAppSecret(event.target.value)}
+          />
+          <Button
+            type="submit"
+            variant="primary"
+            loading={connect.isLoading}
+            disabled={!pageToken.trim() && !appSecret.trim() && pageId.trim() === settings.pageId}
+          >
+            Save connection
+          </Button>
+        </form>
+      </section>
+    </div>
+  );
+};
+
+/** The Page connection and what the AI knows. For super admins. */
+const MessengerSettingsDialog = ({ onClose }: { onClose: () => void }) => {
+  const { data, isError, refetch } = useQuery({
+    queryKey: MESSENGER_SETTINGS_KEY,
+    queryFn: getMessengerSettings,
+    refetchOnWindowFocus: false,
+  });
+  return (
+    <Dialog open size="lg" title="Messenger settings" onClose={onClose}>
+      {data ? (
+        <SettingsForm settings={data} />
+      ) : isError ? (
+        <ErrorState message="Settings could not be loaded." onRetry={() => void refetch()} />
+      ) : (
+        <div className="space-y-3">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-32 w-full" />
+        </div>
+      )}
+    </Dialog>
+  );
+};
+
+export default MessengerSettingsDialog;

@@ -171,7 +171,7 @@ const NotificationDetailsPage = () => {
     },
     {
       label: "By",
-      value: `${item.actor?.name ?? item.actorName ?? "Unknown"}${
+      value: `${item.actor?.name || item.actorName || (item.entityType === "conversation" ? "Messenger AI" : "Unknown")}${
         item.actorRole ? `, ${item.actorRole}` : ""
       }`,
     },
@@ -211,7 +211,7 @@ const NotificationDetailsPage = () => {
             )}
             {item.link && (
               <Link to={item.link} className={buttonClass("primary")}>
-                Open {item.entityType === "order" ? "order" : "product"}
+                Open {item.entityType}
               </Link>
             )}
           </>
@@ -221,45 +221,47 @@ const NotificationDetailsPage = () => {
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         {/* changes + context */}
         <div className="min-w-0 space-y-5">
-          <Panel title="What changed" flush>
-            {item.changes?.length ? (
-              <DataTable
-                bare
-                label="Changed fields"
-                rows={item.changes}
-                rowKey={(change, index) => `${change.field}-${index}`}
-                minWidth={340}
-                columns={[
-                  {
-                    key: "field",
-                    header: "Field",
-                    width: "28%",
-                    className: "align-top font-medium text-gray-900",
-                    cell: (change) => change.label,
-                  },
-                  {
-                    key: "from",
-                    header: "Before",
-                    className: "max-w-80 align-top break-words text-gray-500",
-                    cell: (change) => change.from,
-                  },
-                  {
-                    key: "to",
-                    header: "After",
-                    className:
-                      "max-w-80 align-top font-medium break-words text-gray-900",
-                    cell: (change) => change.to,
-                  },
-                ]}
-              />
-            ) : (
-              <p className="px-5 py-5 text-sm text-gray-500">
-                {item.type === "product_deleted"
-                  ? "The product was deleted. Its last details are listed below."
-                  : "No field-level changes were recorded."}
-              </p>
-            )}
-          </Panel>
+          {item.entityType !== "conversation" && (
+            <Panel title="What changed" flush>
+              {item.changes?.length ? (
+                <DataTable
+                  bare
+                  label="Changed fields"
+                  rows={item.changes}
+                  rowKey={(change, index) => `${change.field}-${index}`}
+                  minWidth={340}
+                  columns={[
+                    {
+                      key: "field",
+                      header: "Field",
+                      width: "28%",
+                      className: "align-top font-medium text-gray-900",
+                      cell: (change) => change.label,
+                    },
+                    {
+                      key: "from",
+                      header: "Before",
+                      className: "max-w-80 align-top break-words text-gray-500",
+                      cell: (change) => change.from,
+                    },
+                    {
+                      key: "to",
+                      header: "After",
+                      className:
+                        "max-w-80 align-top font-medium break-words text-gray-900",
+                      cell: (change) => change.to,
+                    },
+                  ]}
+                />
+              ) : (
+                <p className="px-5 py-5 text-sm text-gray-500">
+                  {item.type === "product_deleted"
+                    ? "The product was deleted. Its last details are listed below."
+                    : "No field-level changes were recorded."}
+                </p>
+              )}
+            </Panel>
+          )}
 
           {(metaEntries.length > 0 || image) && (
             <Panel

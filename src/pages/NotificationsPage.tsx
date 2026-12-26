@@ -54,6 +54,8 @@ const TYPE_OPTIONS = [
   { value: "product", label: "All product events" },
   { value: "product_updated", label: "Product updated" },
   { value: "product_deleted", label: "Product deleted" },
+  { value: "messenger_needs_human", label: "Messenger: needs a person" },
+  { value: "messenger_order_draft", label: "Messenger: order draft" },
 ];
 
 const SEVERITY_OPTIONS = [

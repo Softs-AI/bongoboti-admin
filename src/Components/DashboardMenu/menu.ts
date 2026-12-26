@@ -63,6 +63,7 @@ export const SECTIONS: { key: string; label: string }[] = [
 export const SECTION_OF: Record<string, string> = {
   dashboard: "overview",
   "dalal-chat": "overview",
+  messenger: "customers",
   payments: "overview",
   reports: "overview",
   orders: "sales",
@@ -392,6 +393,14 @@ export const getMenuItems = (
       icon: FiUsers,
       href: ROUTES.USERS.HOME,
       roles: ["super-admin", "admin", "biller"],
+    },
+    {
+      key: "messenger",
+      label: "Messenger",
+      icon: FiMessageSquare,
+      href: ROUTES.MESSENGER,
+      // Keep in step with INBOX_ROLES in the backend's AdminMessengerController.
+      roles: ["super-admin", "admin", "manager", "biller"],
     },
     {
       key: "search-queries",

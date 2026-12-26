@@ -161,6 +161,7 @@ const ProductWiseSalesReportPage = lazy(
 const CouriersPage = lazy(() => import("./pages/CouriersPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const AdminSessionsPage = lazy(() => import("./pages/AdminSessionsPage"));
+const MessengerInboxPage = lazy(() => import("./pages/MessengerInboxPage"));
 const DalalChatPage = lazy(() => import("./pages/DalalChatPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const SingleProductSalesReportPage = lazy(
@@ -193,6 +194,7 @@ function App() {
             <Route path="" element={<DashboardPage />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="dalal-chat" element={<DalalChatPage />} />
+            <Route path="messenger" element={<MessengerInboxPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="couriers" element={<CouriersPage />} />
             <Route
