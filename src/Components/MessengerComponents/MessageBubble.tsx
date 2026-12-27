@@ -4,7 +4,13 @@ import { MessengerMessage } from "@/Types/messengerTypes";
 import { imageUrl } from "./messengerUtils";
 
 /** Without the marks that tell the AI what kind of note it is. */
-const plainNote = (heard: string) => heard.replace(/^\[voice message\] /gm, "").replace(/^\[photo: ([\s\S]*?)\]$/gm, "$1");
+const plainNote = (heard: string) =>
+  heard
+    .replace(/^\[voice message\] /gm, "")
+    .replace(/^\[photo: ([\s\S]*?)\]$/gm, "$1")
+    .replace(/ \(id [^)]*\)/g, "")
+    .replace(" SAME AS OUR PRODUCT:", "\nSame as our product:")
+    .replace(" NOT FOUND IN OUR SHOP. MOST ALIKE:", "\nNot found in our shop. Most alike:");
 
 const Attachment = ({ type, url: address, mine }: { type: string; url: string; mine: boolean }) => {
   const url = address ? imageUrl(address) : "";
@@ -64,6 +70,16 @@ const MessageBubble = ({ message, mine, last }: { message: MessengerMessage; min
           </li>
         ))}
       </ul>
+    ) : null}
+    {message.reaction ? (
+      <span
+        role="img"
+        aria-label={`The customer reacted with ${message.reaction}`}
+        title="The customer's reaction"
+        className="rounded-full border border-line bg-surface px-1.5 py-0.5 text-xs leading-none shadow-control"
+      >
+        {message.reaction}
+      </span>
     ) : null}
   </div>
 );

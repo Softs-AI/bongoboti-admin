@@ -34,6 +34,8 @@ export interface MessengerMessage {
     mainImageUrl: string;
   }[];
   adminName: string;
+  /** The emoji the customer put on this message. */
+  reaction?: string;
   sentAt: string;
 }
 
