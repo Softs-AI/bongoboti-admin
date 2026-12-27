@@ -23,8 +23,8 @@ interface Props {
 }
 
 const Block = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="min-w-0">
-    <h3 className="mb-1.5 text-xs font-medium text-gray-500">{title}</h3>
+  <section className="min-w-0 bg-surface px-5 py-4">
+    <h3 className="mb-2 text-ui font-semibold text-gray-900">{title}</h3>
     {children}
   </section>
 );
@@ -32,13 +32,17 @@ const Block = ({ title, children }: { title: string; children: ReactNode }) => (
 const Line = ({
   label,
   action,
+  className = "",
   children,
 }: {
   label: string;
   action?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) => (
-  <div className="flex min-h-7 items-center justify-between gap-3">
+  <div
+    className={`flex min-h-7 items-center justify-between gap-3 ${className}`}
+  >
     <dt className="flex min-w-0 items-center text-gray-500">
       {label}
       {action}
@@ -66,6 +70,9 @@ const OrderRowDetails = ({
   const history = getCustomerHistory(order);
   const customerBadge = getCustomerBadge(order.userId);
   const { tradePrice, profit, percent } = getOrderProfit(order);
+  const ip = getDisplayIp(order.userIpAddress);
+  // Orders from Messenger or the panel have no address to match or block.
+  const hasIp = Boolean(ip) && ip !== "not-found";
   const isIpBlocked = Boolean(order.userId?.suspendedIpAddress);
   const coupon = order.coupon?.couponDetails?.couponCode
     ? order.coupon
@@ -73,7 +80,7 @@ const OrderRowDetails = ({
 
   return (
     // Stays in view while the wide table scrolls sideways.
-    <div className="sticky left-5 grid max-w-[calc(100vw-4.5rem)] grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:max-w-5xl lg:grid-cols-4">
+    <div className="sticky left-5 grid max-w-[calc(100vw-4.5rem)] grid-cols-1 gap-px overflow-hidden rounded-lg border border-line bg-line shadow-panel sm:grid-cols-2 lg:max-w-[calc(100vw-20.5rem)] lg:grid-cols-4 2xl:max-w-none">
       <Block title="Customer history">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Button
@@ -93,6 +100,20 @@ const OrderRowDetails = ({
           </span>
           <Badge tone={customerBadge.tone}>{customerBadge.label}</Badge>
         </div>
+        {history.total ? (
+          <div
+            aria-hidden
+            className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full"
+          >
+            {HISTORY.filter(({ key }) => history[key] > 0).map((entry) => (
+              <span
+                key={entry.key}
+                className={entry.dot}
+                style={{ flexGrow: history[entry.key], flexBasis: 0 }}
+              />
+            ))}
+          </div>
+        ) : null}
         {history.total ? (
           <ul className="m-0 mt-1.5 list-none space-y-0.5">
             {HISTORY.filter(({ key }) => history[key] > 0).map((entry) => (
@@ -130,35 +151,39 @@ const OrderRowDetails = ({
             </IconButton>
           ) : null}
         </p>
-        <div className="mt-1.5 flex flex-wrap items-center text-gray-500">
-          <span className="mr-1 min-w-0 truncate" title={order.userIpAddress}>
-            IP{" "}
-            <span className="tabular-nums">
-              {getDisplayIp(order.userIpAddress) || "not recorded"}
-            </span>
-          </span>
-          <IconButton
-            label="Match IP info with order data"
-            onClick={() => openDialog("ip")}
-          >
-            <FiSearch aria-hidden className="size-3.5" />
-          </IconButton>
-          <IconButton
-            label={isIpBlocked ? "Unblock IP" : "Block IP"}
-            tone={isIpBlocked ? "neutral" : "danger"}
-            onClick={() => actions.toggleIpBlock(order)}
-          >
-            {isIpBlocked ? (
-              <FiUnlock aria-hidden className="size-3.5" />
-            ) : (
-              <FiSlash aria-hidden className="size-3.5" />
-            )}
-          </IconButton>
-          {isIpBlocked ? <Badge tone="danger">Blocked</Badge> : null}
-        </div>
-        <p className="mt-1.5 text-gray-500">
-          Source: {order.createdFrom || "–"} / {order.customerSource || "–"}
-        </p>
+        <dl className="m-0 mt-2 border-t border-line pt-2">
+          <Line label="Order source">{order.createdFrom || "–"}</Line>
+          <Line label="Customer source">{order.customerSource || "–"}</Line>
+          {hasIp || isIpBlocked ? (
+            <Line label="IP">
+              <span className="flex min-w-0 items-center justify-end">
+                <span className="mr-1 break-all" title={order.userIpAddress}>
+                  {hasIp ? ip : "–"}
+                </span>
+                {hasIp ? (
+                  <IconButton
+                    label="Match IP info with order data"
+                    onClick={() => openDialog("ip")}
+                  >
+                    <FiSearch aria-hidden className="size-3.5" />
+                  </IconButton>
+                ) : null}
+                <IconButton
+                  label={isIpBlocked ? "Unblock IP" : "Block IP"}
+                  tone={isIpBlocked ? "neutral" : "danger"}
+                  onClick={() => actions.toggleIpBlock(order)}
+                >
+                  {isIpBlocked ? (
+                    <FiUnlock aria-hidden className="size-3.5" />
+                  ) : (
+                    <FiSlash aria-hidden className="size-3.5" />
+                  )}
+                </IconButton>
+                {isIpBlocked ? <Badge tone="danger">Blocked</Badge> : null}
+              </span>
+            </Line>
+          ) : null}
+        </dl>
       </Block>
 
       <Block title="Amounts (৳)">
@@ -179,6 +204,12 @@ const OrderRowDetails = ({
           >
             {formatAmount(order.deliveryCharge, 2)}
           </Line>
+          <Line
+            label="Total"
+            className="my-1 min-h-9 border-y border-line font-semibold [&>dt]:text-gray-900"
+          >
+            {formatAmount(order.totalAmount, 2)}
+          </Line>
           {actions.canSeeCosts ? (
             <>
               <Line label="Trade price">
@@ -197,9 +228,9 @@ const OrderRowDetails = ({
               >
                 {formatAmount(order.deliveryCost, 2)}
               </Line>
-              <Line label="Profit">
+              <Line label="Profit" className="[&>dt]:font-medium [&>dt]:text-gray-900">
                 <span
-                  className={`font-medium ${profit >= 0 ? "text-emerald-700" : "text-red-700"}`}
+                  className={`font-semibold ${profit >= 0 ? "text-emerald-700" : "text-red-700"}`}
                   title={
                     percent !== null
                       ? `${profit.toFixed(2)} (${percent.toFixed(1)}% on trade price)`

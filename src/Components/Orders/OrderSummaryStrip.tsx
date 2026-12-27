@@ -17,6 +17,7 @@ interface Props {
   isError?: boolean;
   activeStatus: string;
   onSelect: (status: string) => void;
+  className?: string;
 }
 
 interface StatusEntry {
@@ -44,10 +45,11 @@ const OrderSummaryStrip = ({
   isError = false,
   activeStatus,
   onSelect,
+  className = "",
 }: Props) => {
   if (!summary && !isError) {
     return (
-      <div className="mb-3 flex h-10 shrink-0 items-center gap-5 border-b border-line">
+      <div className={`flex h-10 items-center gap-5 lg:h-14 ${className}`}>
         <Skeleton className="h-3.5 w-16" />
         <Skeleton className="h-3.5 w-24" />
         <Skeleton className="h-3.5 w-24" />
@@ -85,10 +87,10 @@ const OrderSummaryStrip = ({
   };
 
   return (
-    <div className="mb-3 flex shrink-0 items-center gap-4 border-b border-line">
+    <div className={`flex items-center gap-4 ${className}`}>
       <Tabs
         label="Order status"
-        className="flex-1 border-b-0!"
+        className="flex-1 border-b-0! lg:[&_button]:h-14"
         value={activeStatus}
         onChange={select}
         options={inTabs.map(({ status, count, amount }) => ({
@@ -103,7 +105,11 @@ const OrderSummaryStrip = ({
             >
               {status || "All"}
               {count === undefined ? null : (
-                <span className="ml-1.5 font-normal text-gray-500 tabular-nums">
+                <span
+                  className={`ml-2 rounded-sm px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
+                    status === activeStatus ? "bg-brand-50 text-brand-600" : "bg-gray-100 text-gray-600"
+                  }`}
+                >
                   {formatNumber(count)}
                 </span>
               )}

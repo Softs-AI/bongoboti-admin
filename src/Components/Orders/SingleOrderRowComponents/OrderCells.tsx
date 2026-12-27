@@ -12,6 +12,7 @@ import { copyToClipboard } from "@/Components/utils/PriceCalculator";
 import { ROUTES } from "@/Routes";
 import ConfirmationCall from "@/Components/ConfirmationCalls/ConfirmationCall";
 import { AdminSingleOrderDetails } from "@/Types/adminOrdersTypes";
+import { ReactNode } from "react";
 import { FiCopy, FiPhone } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import {
@@ -73,12 +74,18 @@ export const OrderStatusCell = ({
 }) => (
   <div className="whitespace-nowrap">
     {/* The longest status wraps, so the courier stays clear of the row actions on a laptop. */}
-    <StatusBadge
-      status={order.orderStatus}
-      className="max-2xl:max-w-36 max-2xl:whitespace-normal!"
+    <OrderCall
+      order={order}
+      onCalled={onCalled}
+      className="max-w-52"
+      beside={
+        <StatusBadge
+          status={order.orderStatus}
+          className="max-2xl:max-w-36 max-2xl:whitespace-normal!"
+        />
+      }
     />
     <PreOrderNote order={order} />
-    <OrderCall order={order} onCalled={onCalled} className="mt-1 max-w-44" />
   </div>
 );
 
@@ -86,11 +93,14 @@ const OrderCall = ({
   order,
   onCalled,
   className,
+  beside,
 }: {
   order: AdminSingleOrderDetails;
   /** Without it the list offers no call. */
   onCalled?: () => void;
   className?: string;
+  /** Kept on the button's line. */
+  beside?: ReactNode;
 }) =>
   onCalled ? (
     <ConfirmationCall
@@ -99,8 +109,11 @@ const OrderCall = ({
       placed
       onPlaced={onCalled}
       className={className}
+      beside={beside}
     />
-  ) : null;
+  ) : (
+    beside
+  );
 
 const CustomerFlag = ({ order }: { order: AdminSingleOrderDetails }) => {
   const badge = getCustomerBadge(order.userId);

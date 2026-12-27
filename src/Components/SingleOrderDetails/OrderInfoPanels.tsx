@@ -2,24 +2,17 @@ import {
   deduction,
   isOrderClosedUnpaid,
 } from "@/Components/Orders/SingleOrderRowComponents/orderRowHelpers";
-import { ROUTES } from "@/Routes";
 import {
   AdminNote,
   AdminSingleOrderDetails,
   AdminTrackingHistory,
 } from "@/Types/adminOrdersTypes";
-import { AdminSingleUserDetails } from "@/Types/adminUserTypes";
 import { FiEdit2 } from "react-icons/fi";
-import { Link } from "react-router-dom";
 import OrderTotals from "../Orders/OrderTotals";
 import {
-  Avatar,
   Button,
-  buttonClass,
-  DescriptionList,
   IconButton,
   Panel,
-  formatNumber,
   formatTaka,
 } from "../ui";
 import { formatShortDate } from "./orderDetailsHelpers";
@@ -55,10 +48,24 @@ export const PaymentPanel = ({
 }) => (
   <Panel title="Payment">
     <OrderTotals
+      // The amount still to collect is what this panel is opened for.
+      className={`[&>div:last-child]:-mx-2 [&>div:last-child]:mt-3 [&>div:last-child]:rounded-md [&>div:last-child]:border-0 [&>div:last-child]:px-3 [&>div:last-child]:py-2.5 ${
+        Number(order.dueAmount) > 0 && !isOrderClosedUnpaid(order)
+          ? "[&>div:last-child]:bg-red-50"
+          : "[&>div:last-child]:bg-gray-50"
+      }`}
       lines={[
         { label: "Product price", value: formatTaka(order.productPrice, 2) },
-        { label: "Discount", value: deduction(order.discount) },
-        { label: "Coupon discount", value: deduction(order.couponDiscount) },
+        {
+          label: "Discount",
+          value: deduction(order.discount),
+          hidden: !order.discount,
+        },
+        {
+          label: "Coupon discount",
+          value: deduction(order.couponDiscount),
+          hidden: !order.couponDiscount,
+        },
         {
           label: `Offer discount${order.offerLabel ? ` (${order.offerLabel})` : ""}`,
           value: deduction(order.offerDiscount),
@@ -74,7 +81,11 @@ export const PaymentPanel = ({
           value: deduction(order.pointsRedeemed),
           hidden: !order.pointsRedeemed,
         },
-        { label: "Admin discount", value: deduction(order.adminDiscount) },
+        {
+          label: "Admin discount",
+          value: deduction(order.adminDiscount),
+          hidden: !order.adminDiscount,
+        },
         {
           label: <EditableLabel label="Delivery charge" onEdit={onEditCharge} />,
           value: formatTaka(order.deliveryCharge, 2),
@@ -174,59 +185,3 @@ export const TimelinePanel = ({
       </ol>
     </Panel>
   ) : null;
-
-export const CustomerAccountPanel = ({
-  customer,
-}: {
-  customer?: AdminSingleUserDetails;
-}) => {
-  if (!customer)
-    return (
-      <Panel title="Customer account">
-        <p className="text-sm text-gray-500">
-          Guest checkout. This order has no account.
-        </p>
-      </Panel>
-    );
-
-  return (
-    <Panel
-      title="Customer account"
-      actions={
-        customer._id ? (
-          <Link
-            to={ROUTES.USERS.VIEW(customer._id)}
-            className={buttonClass("secondary", "sm")}
-          >
-            Open profile
-          </Link>
-        ) : undefined
-      }
-    >
-      <div className="flex items-center gap-3">
-        <Avatar name={customer.name} picture={customer.profilePicture} />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-gray-900">
-            {customer.name}
-          </p>
-          <p className="truncate text-xs text-gray-500 tabular-nums">
-            {customer.mobileNumber}
-          </p>
-        </div>
-      </div>
-      <DescriptionList
-        layout="inline"
-        className="mt-4 border-t border-line pt-4"
-        items={[
-          { label: "Orders", value: formatNumber(customer.totalOrderCount) },
-          { label: "Pending", value: formatNumber(customer.totalPendingOrderCount) },
-          { label: "Completed", value: formatNumber(customer.totalCompletedOrderCount) },
-          { label: "Cancelled", value: formatNumber(customer.totalCanceledOrderCount) },
-          { label: "Email", value: customer.email },
-          { label: "Division", value: customer.division },
-          { label: "Address", value: customer.deliveryAddress },
-        ]}
-      />
-    </Panel>
-  );
-};
