@@ -19,13 +19,14 @@ import {
   testMessengerEmail,
   testMessengerSettings,
 } from "@/services/messengerServices";
+import { ROUTES } from "@/Routes";
 import { MessengerSettings } from "@/Types/messengerTypes";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { FiExternalLink } from "react-icons/fi";
+import { Link } from "react-router-dom";
 import { errorText } from "../Assistant/settings/errorText";
-import CallSettingsSection from "../ConfirmationCalls/CallSettingsSection";
 
 const MAX_FACTS = 5000;
 
@@ -166,7 +167,12 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
         </div>
       </section>
 
-      <CallSettingsSection />
+      <section className="space-y-3">
+        <h3 className="m-0 text-heading font-semibold text-gray-900">Confirmation calls</h3>
+        <Link to={ROUTES.CALLS} className={buttonClass("secondary")}>
+          Open the Calls page
+        </Link>
+      </section>
 
       <section className="space-y-3">
         <h3 className="m-0 text-heading font-semibold text-gray-900">Facebook Page</h3>

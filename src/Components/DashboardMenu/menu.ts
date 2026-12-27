@@ -19,6 +19,7 @@ import {
   FiMessageCircle,
   FiMessageSquare,
   FiMonitor,
+  FiPhoneCall,
   FiSearch,
   FiSettings,
   FiShare2,
@@ -65,6 +66,7 @@ export const SECTION_OF: Record<string, string> = {
   "dalal-chat": "overview",
   messenger: "customers",
   "messenger-report": "customers",
+  calls: "sales",
   payments: "overview",
   reports: "overview",
   orders: "sales",
@@ -171,6 +173,14 @@ export const getMenuItems = (
           roles: ["super-admin", "admin", "biller", "manager"],
         },
       ],
+    },
+    {
+      key: "calls",
+      label: "Calls",
+      icon: FiPhoneCall,
+      href: ROUTES.CALLS,
+      // Keep in step with INBOX_ROLES in the backend's AdminMessengerController.
+      roles: ["super-admin", "admin", "manager", "biller"],
     },
     {
       key: "unsuccessItems",

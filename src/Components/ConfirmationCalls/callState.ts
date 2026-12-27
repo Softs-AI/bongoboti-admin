@@ -6,7 +6,7 @@ export interface CallableOrder {
   name?: string;
   phoneNumber: string;
   totalAmount?: number;
-  confirmationCall?: { ref?: string; status?: string; reason?: string; at?: string };
+  confirmationCall?: { ref?: string; status?: string; reason?: string; at?: string; attempts?: number; auto?: boolean };
 }
 
 export const isBeingCalled = ({ confirmationCall: call }: Pick<CallableOrder, "confirmationCall">) =>
