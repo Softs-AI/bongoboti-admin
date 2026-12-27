@@ -13,6 +13,16 @@ export const customerName = (conversation: Pick<MessengerConversation, "name" | 
 export const imageUrl = (key: string) =>
   key.startsWith("http") ? key : `${AWS_IMAGE_URL}/${key.replace(/^\/+/, "")}`;
 
+export const messageElementId = (id: string) => `message-${id}`;
+
+/** Brings a message into view and lets it blink once, so the eye finds it. */
+export const showMessage = (id: string) => {
+  const element = document.getElementById(messageElementId(id));
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  element?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+  element?.animate([{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], { duration: 700, delay: calm ? 0 : 300 });
+};
+
 /** The socket only says that something changed; the data comes from the API. */
 export const useMessengerRefresh = () => {
   const queryClient = useQueryClient();

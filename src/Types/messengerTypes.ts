@@ -16,6 +16,19 @@ export interface MessengerConversation {
   lastCustomerMessageAt?: string;
 }
 
+/** The message that another one answers, in short. */
+export interface MessengerQuote {
+  id: string;
+  from: MessengerMessage["from"];
+  adminName: string;
+  /** Its words, or the names of its products. */
+  text: string;
+  /** The kind of its first file, or "". */
+  file: string;
+  /** An address or a storage key, or "". */
+  image: string;
+}
+
 export interface MessengerMessage {
   _id: string;
   /** "page" is staff writing in Meta's own inbox. */
@@ -36,6 +49,10 @@ export interface MessengerMessage {
   adminName: string;
   /** The emoji the customer put on this message. */
   reaction?: string;
+  /** The message the customer pulled to answer it, or reacted to. */
+  replyTo?: MessengerQuote;
+  /** Not written: `text` is an emoji put on `replyTo`. */
+  isReaction?: boolean;
   sentAt: string;
 }
 

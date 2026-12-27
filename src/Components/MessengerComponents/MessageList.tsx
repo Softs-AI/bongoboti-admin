@@ -2,6 +2,7 @@ import { Avatar, formatDay, formatDayTime, formatTimeOfDay } from "@/Components/
 import { MessengerMessage } from "@/Types/messengerTypes";
 import { FiCpu, FiUser } from "react-icons/fi";
 import MessageBubble from "./MessageBubble";
+import { showMessage } from "./messengerUtils";
 
 /** Messages closer together than this share one name and time. */
 const GROUP_GAP_MS = 5 * 60 * 1000;
@@ -69,7 +70,15 @@ const MessageList = ({ messages, customer }: { messages: MessengerMessage[]; cus
               className={`flex max-w-[85%] min-w-0 flex-col gap-1 @3xl:max-w-[min(70%,36rem)] ${mine ? "items-end" : "items-start"}`}
             >
               {run.map((message, index) => (
-                <MessageBubble key={message._id} message={message} mine={mine} last={index === run.length - 1} />
+                <MessageBubble
+                  key={message._id}
+                  message={message}
+                  mine={mine}
+                  last={index === run.length - 1}
+                  onOpenQuote={
+                    messages.some((m) => m._id === message.replyTo?.id) ? () => showMessage(message.replyTo!.id) : undefined
+                  }
+                />
               ))}
               <p title={formatDayTime(last.sentAt)} className="m-0 mt-0.5 flex items-center gap-1.5 px-1 text-xs text-gray-500">
                 {mine ? (
