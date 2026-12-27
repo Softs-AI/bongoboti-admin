@@ -1,10 +1,13 @@
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import {
+  KnowledgePhoto,
+  KnowledgeSummary,
   MessengerConversationResponse,
   MessengerFilter,
   MessengerListResponse,
   MessengerReport,
   MessengerSettings,
+  ProductKnowledge,
 } from "@/Types/messengerTypes";
 import axios from "axios";
 
@@ -53,6 +56,24 @@ export const MESSENGER_REPORT_KEY = "messenger-report";
 
 export const getMessengerReport = (params: { from: string; to: string }) =>
   axios.get<MessengerReport>(`${URL}/report`, { params }).then(({ data }) => data);
+
+/** First part of both product knowledge keys. */
+export const KNOWLEDGE_KEY = "product-knowledge";
+
+export const listProductKnowledge = () =>
+  axios.get<{ results: KnowledgeSummary[] }>(`${URL}/knowledge`).then(({ data }) => data.results);
+
+export const getProductKnowledge = (productId: string) =>
+  axios.get<ProductKnowledge>(`${URL}/knowledge/${productId}`).then(({ data }) => data);
+
+export const saveProductKnowledge = ({ productId, ...body }: { productId: string; text: string; photos: KnowledgePhoto[] }) =>
+  axios.put(`${URL}/knowledge/${productId}`, body);
+
+/** Returns the storage key. The photo counts only once it is saved with a product. */
+export const uploadKnowledgePhoto = (photo: Blob) =>
+  axios
+    .post<{ key: string }>(`${URL}/knowledge/photo`, photo, { headers: { "Content-Type": photo.type } })
+    .then(({ data }) => data.key);
 
 export const getMessengerSettings = () =>
   axios.get<MessengerSettings>(`${URL}/settings`).then(({ data }) => data);

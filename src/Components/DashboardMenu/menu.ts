@@ -6,6 +6,7 @@ import {
   FiAlertTriangle,
   FiBarChart2,
   FiBell,
+  FiBookOpen,
   FiClock,
   FiCreditCard,
   FiEdit3,
@@ -65,6 +66,7 @@ export const SECTION_OF: Record<string, string> = {
   "dalal-chat": "overview",
   messenger: "customers",
   "messenger-report": "customers",
+  "messenger-knowledge": "customers",
   payments: "overview",
   reports: "overview",
   orders: "sales",
@@ -409,6 +411,14 @@ export const getMenuItems = (
       icon: FiBarChart2,
       href: ROUTES.MESSENGER_REPORT,
       // Keep in step with REPORT_ROLES in the backend's AdminMessengerController.
+      roles: ["super-admin", "admin"],
+    },
+    {
+      key: "messenger-knowledge",
+      label: "Product knowledge",
+      icon: FiBookOpen,
+      href: ROUTES.MESSENGER_KNOWLEDGE(),
+      // Keep in step with KNOWLEDGE_ROLES in the backend's AdminProductKnowledgeController.
       roles: ["super-admin", "admin"],
     },
     {

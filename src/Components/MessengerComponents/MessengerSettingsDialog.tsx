@@ -20,10 +20,12 @@ import {
   testMessengerSettings,
 } from "@/services/messengerServices";
 import { MessengerSettings } from "@/Types/messengerTypes";
+import { ROUTES } from "@/Routes";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { FiExternalLink } from "react-icons/fi";
+import { Link } from "react-router-dom";
 import { errorText } from "../Assistant/settings/errorText";
 import CallSettingsSection from "../ConfirmationCalls/CallSettingsSection";
 
@@ -136,6 +138,13 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
         <Button loading={facts.isLoading} disabled={shopFacts === settings.shopFacts} onClick={() => facts.mutate()}>
           Save text
         </Button>
+        <p className="m-0 text-ui text-gray-500">
+          Details and photos of one product go in{" "}
+          <Link to={ROUTES.MESSENGER_KNOWLEDGE()} className="font-medium text-brand-600 underline">
+            Product knowledge
+          </Link>
+          .
+        </p>
       </section>
 
       <section className="space-y-3">

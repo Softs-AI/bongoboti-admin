@@ -26,6 +26,7 @@ const TRAILS: [string, ...Crumb[]][] = [
   ["/dalal-chat", { label: "Dalal Chat" }],
   ["/messenger", { label: "Messenger" }],
   ["/messenger/report", { label: "Messenger", to: ROUTES.MESSENGER }, { label: "Report" }],
+  ["/messenger/knowledge", { label: "Messenger", to: ROUTES.MESSENGER }, { label: "Product knowledge" }],
   ["/reports", REPORTS],
   ["/product-wise-report", REPORTS, { label: "Product report" }],
   [

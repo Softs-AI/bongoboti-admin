@@ -100,6 +100,7 @@ export const ROUTES = {
   DALAL_CHAT: "/dalal-chat",
   MESSENGER: "/messenger",
   MESSENGER_REPORT: "/messenger/report",
+  MESSENGER_KNOWLEDGE: (productId?: string) => `/messenger/knowledge${productId ? `?product=${productId}` : ""}`,
 
   NOTIFICATIONS: {
     HOME: "/notifications",
