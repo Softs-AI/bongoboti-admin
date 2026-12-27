@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import { FiPhoneCall } from "react-icons/fi";
 import { errorText } from "../Assistant/settings/errorText";
 import { timeAgo } from "../IncompleteOrdersComponents/incompleteOrderUtils";
-import { CallableOrder, isBeingCalled } from "./callState";
+import { CallableOrder, isBeingCalled, stageOf } from "./callState";
 import { confirmDialog } from "../ui/overlay/confirm";
 
 type Tone = "success" | "danger" | "warning" | "info" | "neutral";
@@ -35,8 +35,9 @@ const ConfirmationCall = ({ order, isPending, placed = false, onPlaced, classNam
   const queryClient = useQueryClient();
   const call = order.confirmationCall?.ref ? order.confirmationCall : undefined;
   const isActive = isBeingCalled(order);
-  const result = isActive
-    ? { label: "Calling now", tone: "info" as Tone }
+  const stage = stageOf(call?.status);
+  const result = stage
+    ? { label: isActive ? stage : "Call did not go through", tone: (isActive ? "info" : "danger") as Tone }
     : (RESULTS[call?.status ?? ""] ?? { label: "Answered, chose nothing", tone: "warning" as Tone });
 
   const place = useMutation({
