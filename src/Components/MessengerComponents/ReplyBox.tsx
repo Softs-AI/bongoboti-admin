@@ -113,6 +113,8 @@ const ReplyBox = ({ id }: { id: string }) => {
           hidden
           onChange={(event) => {
             pick(event.target.files?.[0]);
+            // So Enter sends the photo too.
+            input.current?.focus();
             // So the same photo can be picked again.
             event.target.value = "";
           }}
@@ -145,7 +147,13 @@ const ReplyBox = ({ id }: { id: string }) => {
             setError("");
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send();
+            // While a Bangla keyboard is still composing, Enter only picks the word.
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            // A phone keyboard has no Shift + Enter, so there Enter stays a new line.
+            const onPhone = window.matchMedia("(pointer: coarse)").matches;
+            if (onPhone && !event.ctrlKey && !event.metaKey) return;
+            event.preventDefault();
+            if (!event.repeat) send();
           }}
         />
         <Button
@@ -160,7 +168,7 @@ const ReplyBox = ({ id }: { id: string }) => {
         </Button>
       </div>
       <p id={noteId} role={problem ? "alert" : undefined} className={`m-0 text-xs ${problem ? "text-red-700" : "text-gray-500 pointer-coarse:hidden"}`}>
-        {problem || "Ctrl + Enter sends the reply."}
+        {problem || "Enter sends the reply. Shift + Enter starts a new line."}
       </p>
     </div>
   );
