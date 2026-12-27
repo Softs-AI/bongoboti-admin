@@ -14,6 +14,8 @@ export interface MessengerConversation {
   lastText: string;
   lastMessageAt: string;
   lastCustomerMessageAt?: string;
+  /** When the customer last had the chat open. */
+  customerReadAt?: string;
 }
 
 /** The message that another one answers, in short. */

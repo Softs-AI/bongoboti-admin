@@ -41,8 +41,17 @@ interface MessageBubbleProps {
 /** One message: what it answers, text, files, products and the reaction to it. Name and time belong to its group. */
 const MessageBubble = ({ message, mine, last, onOpenQuote }: MessageBubbleProps) => (
   <div id={messageElementId(message._id)} className={`flex max-w-full min-w-0 flex-col gap-1.5 ${mine ? "items-end" : "items-start"}`}>
-    {message.replyTo ? <MessageQuote quote={message.replyTo} reaction={message.isReaction ? message.text : ""} onOpen={onOpenQuote} /> : null}
-    {message.text && !(message.isReaction && message.replyTo) ? (
+    {message.replyTo && (message.isReaction || !message.text) ? (
+      <div className="max-w-full rounded-2xl border border-line bg-surface p-1.5 shadow-control">
+        <MessageQuote quote={message.replyTo} reaction={message.isReaction ? message.text : ""} onOpen={onOpenQuote} />
+      </div>
+    ) : null}
+    {message.replyTo && message.text && !message.isReaction ? (
+      <div className={`max-w-full rounded-2xl border border-line bg-surface p-1.5 shadow-control ${last ? "rounded-bl-sm" : ""}`}>
+        <MessageQuote quote={message.replyTo} onOpen={onOpenQuote} />
+        <p className="m-0 px-2.5 pt-2 pb-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-gray-900">{message.text}</p>
+      </div>
+    ) : message.text && !(message.isReaction && message.replyTo) ? (
       <p
         className={`m-0 max-w-full rounded-2xl px-4 py-2.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-line ${
           mine
@@ -87,7 +96,7 @@ const MessageBubble = ({ message, mine, last, onOpenQuote }: MessageBubbleProps)
         aria-label={`The customer reacted with ${message.reaction}`}
         title="The customer's reaction"
         // Sits on the lower edge of the message, as in Messenger.
-        className={`relative z-1 -mt-3.5 rounded-full border border-line bg-surface px-1.5 py-1 text-sm leading-none shadow-control ${mine ? "mr-3" : "ml-3"}`}
+        className={`relative z-1 -mt-4 flex size-7 items-center justify-center rounded-full border border-line bg-surface text-base leading-none shadow-control ${mine ? "mr-3" : "ml-3"}`}
       >
         {message.reaction}
       </span>

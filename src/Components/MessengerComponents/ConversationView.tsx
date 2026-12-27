@@ -168,7 +168,7 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
                 </Button>
               </div>
             ) : null}
-            <MessageList messages={messages} customer={customerName(conversation)} />
+            <MessageList messages={messages} conversation={conversation} />
             <div ref={endRef} />
           </div>
         </div>
