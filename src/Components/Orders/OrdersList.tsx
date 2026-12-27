@@ -83,8 +83,8 @@ const OrdersList = () => {
     refetch,
   } = useQuery(getKey(), api, {
     refetchOnWindowFocus: true,
-    // Shows the answer to a call soon after it is given.
-    refetchInterval: (data) => (data?.results?.some(isBeingCalled) ? 10_000 : false),
+    // New orders and calls show up by themselves, a running call's answer sooner.
+    refetchInterval: (data) => (data?.results?.some(isBeingCalled) ? 5000 : 15_000),
   });
   const rows = orders?.results ?? [];
 

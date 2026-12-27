@@ -50,7 +50,7 @@ const CallsView = () => {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: RECENT_CALLS_KEY,
     queryFn: getRecentCalls,
-    refetchInterval: (latest) => (latest?.calls.some(isBeingCalled) ? 5000 : 60_000),
+    refetchInterval: (latest) => (latest?.calls.some(isBeingCalled) ? 5000 : 15_000),
   });
   const summary = data?.summary;
 
