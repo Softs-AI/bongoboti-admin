@@ -1,3 +1,4 @@
+import { formatDay } from "@/Components/ui/format";
 import { AWS_IMAGE_URL } from "@/environment/environment";
 import { MESSENGER_KEY } from "@/services/messengerServices";
 import { MessengerConversation } from "@/Types/messengerTypes";
@@ -12,6 +13,19 @@ export const customerName = (conversation: Pick<MessengerConversation, "name" | 
 /** Full address of a picture that may be saved as a storage key. */
 export const imageUrl = (key: string) =>
   key.startsWith("http") ? key : `${AWS_IMAGE_URL}/${key.replace(/^\/+/, "")}`;
+
+/** "Today", "Yesterday", then the date. */
+export const dayOf = (iso: string) => {
+  const date = new Date(iso);
+  const daysAgo = (days: number) => {
+    const day = new Date();
+    day.setDate(day.getDate() - days);
+    return day.toDateString();
+  };
+  if (date.toDateString() === daysAgo(0)) return "Today";
+  if (date.toDateString() === daysAgo(1)) return "Yesterday";
+  return formatDay(iso);
+};
 
 export const messageElementId = (id: string) => `message-${id}`;
 

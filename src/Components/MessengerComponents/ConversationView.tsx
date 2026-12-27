@@ -7,11 +7,13 @@ import {
   settleMessengerConversation,
 } from "@/services/messengerServices";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { FiArrowLeft, FiCheck, FiClock, FiCpu, FiUser } from "react-icons/fi";
+import { FiAlertTriangle, FiArrowLeft, FiCheck, FiClock, FiCpu, FiList, FiUser } from "react-icons/fi";
 import { errorText } from "../Assistant/settings/errorText";
+import { ConductButton } from "./Conduct";
 import ConversationNotice from "./ConversationNotice";
+import CustomerHistory from "./CustomerHistory";
 import DraftPanel from "./DraftPanel";
 import MessageList from "./MessageList";
 import ReplyBox from "./ReplyBox";
@@ -20,6 +22,7 @@ import { customerName } from "./messengerUtils";
 const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) => {
   const queryClient = useQueryClient();
   const endRef = useRef<HTMLDivElement>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const query = useInfiniteQuery({
     queryKey: [MESSENGER_KEY, "conversation", id],
@@ -33,8 +36,26 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
   const newestId = latest?.messages[latest.messages.length - 1]?._id;
 
   // Loading earlier messages leaves the newest one, and the scroll position, alone.
+  // Pictures and fonts arrive after the text, so the end is kept in view until someone scrolls up.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+    const content = endRef.current?.parentElement;
+    const box = content?.parentElement;
+    if (!content || !box) return;
+    let atEnd = true;
+    const toEnd = () => {
+      if (atEnd) box.scrollTop = box.scrollHeight;
+    };
+    const onScroll = () => {
+      atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    };
+    toEnd();
+    const observer = new ResizeObserver(toEnd);
+    observer.observe(content);
+    box.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      box.removeEventListener("scroll", onScroll);
+    };
   }, [newestId]);
 
   const unread = conversation?.unreadCount ?? 0;
@@ -63,7 +84,7 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
   });
   const paused = Boolean(conversation?.aiPausedUntil && new Date(conversation.aiPausedUntil) > new Date());
 
-  const aiAnswers = Boolean(latest?.aiEnabled && conversation?.aiOn && !paused);
+  const aiAnswers = Boolean(latest?.aiEnabled && conversation?.aiOn && !paused && !latest.restricted);
 
   if (!latest || !conversation)
     return query.isError ? (
@@ -91,10 +112,14 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
         </span>
         <Avatar name={customerName(conversation)} size="md" />
         <div className="min-w-0 flex-1">
-          <h2 className="m-0 truncate text-heading font-semibold text-gray-900">{customerName(conversation)}</h2>
-          <p className="m-0 mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
+          <div className="flex min-w-0 items-center gap-2 @max-md:flex-col @max-md:items-start @max-md:gap-1">
+            <h2 className="m-0 max-w-full truncate text-heading font-semibold text-gray-900">{customerName(conversation)}</h2>
+            <ConductButton conduct={conversation.conduct} />
+          </div>
+          {/* On a phone the switch and the notices below say the same. */}
+          <p className="m-0 mt-0.5 flex items-center gap-1.5 text-xs text-gray-500 @max-md:hidden">
             <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${aiAnswers ? "bg-emerald-500" : "bg-gray-400"}`} />
-            {aiAnswers ? "AI is answering" : "Staff answers"}
+            {aiAnswers ? "AI is answering" : latest.restricted ? "Messages paused by Meta" : "Staff answers"}
           </p>
         </div>
         <label
@@ -115,7 +140,21 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
             onChange={(aiOn) => ai.mutate({ id, aiOn })}
           />
         </label>
+        <IconButton
+          size="md"
+          label="Customer history"
+          className="border border-field bg-surface"
+          onClick={() => setHistoryOpen(true)}
+        >
+          <FiList aria-hidden className="size-4" />
+        </IconButton>
       </header>
+      <CustomerHistory
+        id={id}
+        name={customerName(conversation)}
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+      />
       {latest.draft ? <DraftPanel draft={latest.draft} /> : null}
       {conversation.needsHuman ? (
         <ConversationNotice
@@ -136,6 +175,11 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
           }
         >
           {conversation.humanReason}
+        </ConversationNotice>
+      ) : null}
+      {latest.restricted ? (
+        <ConversationNotice tone="warning" icon={<FiAlertTriangle />} title="Meta has paused messages from your Page">
+          A reply from here may not go out. If it is urgent, call the customer.
         </ConversationNotice>
       ) : null}
       {!latest.aiEnabled && conversation.aiOn ? (

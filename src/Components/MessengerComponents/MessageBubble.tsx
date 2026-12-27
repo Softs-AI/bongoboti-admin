@@ -1,8 +1,7 @@
-import { formatTaka } from "@/Components/ui";
-import { CLIENT_SIDE_URL } from "@/environment/environment";
 import { MessengerMessage } from "@/Types/messengerTypes";
 import MessageQuote from "./MessageQuote";
 import { imageUrl, messageElementId } from "./messengerUtils";
+import ProductCard from "./ProductCard";
 
 /** Without the marks that tell the AI what kind of note it is. */
 const plainNote = (heard: string) =>
@@ -69,23 +68,10 @@ const MessageBubble = ({ message, mine, last, onOpenQuote }: MessageBubbleProps)
       <p className="m-0 text-xs break-words whitespace-pre-line text-gray-500">AI understood: {plainNote(message.heard)}</p>
     ) : null}
     {message.products.length ? (
-      <ul className="m-0 list-none divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface p-0 shadow-control">
+      <ul className={`m-0 flex flex-1 list-none flex-wrap gap-2 p-0 ${mine ? "justify-end" : ""}`}>
         {message.products.map((product) => (
           <li key={product.id} className="m-0">
-            <a
-              href={`${CLIENT_SIDE_URL}/product/${product.slug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-3 px-3 py-2 transition-colors hover:bg-gray-50"
-            >
-              {product.mainImageUrl ? (
-                <img src={imageUrl(product.mainImageUrl)} alt="" className="size-10 shrink-0 rounded object-cover" />
-              ) : null}
-              <span className="min-w-0 flex-1 truncate text-ui font-medium text-gray-900">{product.name}</span>
-              <span className="shrink-0 text-ui text-gray-900 tabular-nums">
-                {formatTaka(product.discountPrice || product.price)}
-              </span>
-            </a>
+            <ProductCard product={product} />
           </li>
         ))}
       </ul>

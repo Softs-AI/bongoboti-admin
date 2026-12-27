@@ -16,6 +16,45 @@ export interface MessengerConversation {
   lastCustomerMessageAt?: string;
   /** When the customer last had the chat open. */
   customerReadAt?: string;
+  /** Missing until the AI has read the chat for behaviour. */
+  conduct?: CustomerConduct;
+}
+
+export type ConductKind = "rude" | "insult" | "sexual" | "hate" | "threat";
+
+/** How a customer behaves; see the backend's messenger/conduct.ts. */
+export interface CustomerConduct {
+  /** 0 to 100. */
+  rating: number;
+  /** Messages of theirs that were read. */
+  messages: number;
+  kinds: { kind: ConductKind; count: number }[];
+}
+
+/** How the AI or a person treated customers, as judged by the AI. */
+export interface AgentConduct {
+  /** Customers whose chat was judged. */
+  judged: number;
+  well: number;
+  partly: number;
+  poorly: number;
+  /** Why it did not go well with a customer. */
+  notes: { conversationId: string; result: "partly" | "poorly"; why: string }[];
+  /** Messages read, and how many of them were bad. */
+  checked: number;
+  bad: number;
+  politeRate: number | null;
+}
+
+export interface FlaggedMessage {
+  id: string;
+  by: MessengerMessage["from"] | "staff";
+  adminName: string;
+  kind: ConductKind;
+  at: string;
+  conversationId: string;
+  customer: Pick<MessengerConversation, "name" | "psid">;
+  text: string;
 }
 
 /** The message that another one answers, in short. */
@@ -65,6 +104,15 @@ export interface MessengerListResponse {
   totalCount: number;
   totalPage: number;
   needsHumanCount: number;
+  restriction?: MessengerRestriction | null;
+}
+
+/** Meta does not let the Page send anything for now. */
+export interface MessengerRestriction {
+  since: string;
+  nextTryAt: string;
+  /** Customers the AI answers once it is over. */
+  waiting: number;
 }
 
 export interface MessengerConversationResponse {
@@ -75,7 +123,53 @@ export interface MessengerConversationResponse {
   canReply: boolean;
   /** The switch for the whole Page. */
   aiEnabled: boolean;
+  /** Meta does not let the Page send anything for now. */
+  restricted?: boolean;
   draft: SingleIncompleteOrderDetails | null;
+}
+
+export interface TimelineItem {
+  id: string;
+  name: string;
+  image: string;
+  price: number;
+  quantity?: number;
+}
+
+/** One thing that happened with a Messenger customer; see the backend's messenger/timeline.ts. */
+export interface TimelineEvent {
+  id: string;
+  at: string;
+  kind: "started" | "shown" | "asked" | "priced" | "chose" | "changed" | "dropped" | "ordered" | "step" | "call" | "call_asked" | "needs_person";
+  items?: TimelineItem[];
+  /** Taken out by a change. */
+  removed?: TimelineItem[];
+  total?: number;
+  text?: string;
+  orderNumber?: string;
+  confirmedBy?: "call" | "chat";
+  /** "LOST": the call engine never reported a result. */
+  call?: { status: string; reason: string; auto?: boolean; active: boolean; talkSeconds?: number };
+  callAt?: string;
+}
+
+export interface TimelineProduct extends TimelineItem {
+  outcome: "ordered" | "cancelled" | "in_draft" | "not_ordered" | "asked_only";
+  orderNumber?: string;
+  at: string;
+}
+
+export interface MessengerTimeline {
+  /** Newest last. */
+  events: TimelineEvent[];
+  hasOlder: boolean;
+  summary: {
+    orders: { orderNumber: string; status: string; total: number }[];
+    calls: number;
+    answered: number;
+    missed: number;
+    products: TimelineProduct[];
+  };
 }
 
 export interface MessengerSettings {
@@ -91,6 +185,10 @@ export interface MessengerSettings {
   alertEmails: string[];
   /** The saved addresses, else the one in Shop settings. */
   alertsGoTo: string[];
+  /** Customers hear of every step of their order. */
+  orderUpdates: boolean;
+  /** Meta approved messages for sending them after 24 hours too. */
+  lateUpdates: boolean;
   notice?: string;
 }
 
@@ -115,10 +213,23 @@ export interface MessengerReport {
   /** Customers who wrote. */
   customers: number;
   total: MessengerPerformance;
-  ai: MessengerPerformance;
+  ai: MessengerPerformance & { conduct: AgentConduct | null };
   team: MessengerPerformance;
   /** "page" is anybody writing in Meta's own inbox, which does not say who. */
-  people: (MessengerPerformance & { kind: "staff" | "page"; name: string })[];
+  people: (MessengerPerformance & { kind: "staff" | "page"; name: string; conduct: AgentConduct | null })[];
+  behaviour: {
+    /** Staff's and the AI's first, then newest first. */
+    flagged: FlaggedMessage[];
+    flaggedTotal: number;
+    /** Customers who wrote in the period, by their rating. `list` starts with the lowest. */
+    customers: {
+      polite: number;
+      mixed: number;
+      difficult: number;
+      unrated: number;
+      list: (CustomerConduct & Pick<MessengerConversation, "name" | "psid"> & { id: string })[];
+    };
+  };
   days: { date: string; ai: number; team: number; orders: number }[];
   /** `calls` counts repeats; the rest count each order's last call. */
   calls: {

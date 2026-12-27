@@ -2,6 +2,7 @@ import { BASE_URL_ADMIN } from "@/environment/environment";
 import {
   KnowledgePhoto,
   KnowledgeSummary,
+  MessengerTimeline,
   MessengerConversationResponse,
   MessengerFilter,
   MessengerListResponse,
@@ -24,6 +25,10 @@ export const getMessengerConversation = (id: string, before?: string) =>
   axios
     .get<MessengerConversationResponse>(`${URL}/conversations/${id}/messages`, { params: { before } })
     .then(({ data }) => data);
+
+/** What the customer chose, ordered and was called about. `before` is the id of the oldest event so far. */
+export const getMessengerTimeline = (id: string, before?: string) =>
+  axios.get<MessengerTimeline>(`${URL}/conversations/${id}/timeline`, { params: { before } }).then(({ data }) => data);
 
 export const replyInMessenger = ({ id, text }: { id: string; text: string }) =>
   axios.post(`${URL}/conversations/${id}/reply`, { text });
@@ -79,11 +84,15 @@ export const getMessengerSettings = () =>
   axios.get<MessengerSettings>(`${URL}/settings`).then(({ data }) => data);
 
 export const saveMessengerSettings = (
-  patch: Partial<Pick<MessengerSettings, "appId" | "pageId" | "aiEnabled" | "shopFacts" | "alertEmails">> & {
+  patch: Partial<Pick<MessengerSettings, "appId" | "pageId" | "aiEnabled" | "shopFacts" | "alertEmails" | "orderUpdates">> & {
     pageToken?: string;
     appSecret?: string;
   },
 ) => axios.put<MessengerSettings>(`${URL}/settings`, patch).then(({ data }) => data);
+
+/** Has Meta approve the order updates that go out later than 24 hours. */
+export const allowLateOrderUpdates = () =>
+  axios.post<MessengerSettings>(`${URL}/settings/late-updates`).then(({ data }) => data);
 
 export const testMessengerEmail = () => axios.post(`${URL}/settings/test-email`);
 

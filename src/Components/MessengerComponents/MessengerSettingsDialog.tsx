@@ -11,6 +11,7 @@ import {
   TextField,
 } from "@/Components/ui";
 import {
+  allowLateOrderUpdates,
   getMessengerSettings,
   MESSENGER_KEY,
   MESSENGER_SETTINGS_KEY,
@@ -107,6 +108,16 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
     onSuccess: (next) => store(next, next.aiEnabled ? "AI now answers the Page." : "AI is off for the whole Page."),
     onError,
   });
+  const updates = useMutation({
+    mutationFn: (orderUpdates: boolean) => saveMessengerSettings({ orderUpdates }),
+    onSuccess: (next) => store(next, next.orderUpdates ? "Customers now hear how their order moves." : "Order updates are off."),
+    onError,
+  });
+  const lateUpdates = useMutation({
+    mutationFn: allowLateOrderUpdates,
+    onSuccess: (next) => store(next, "Order updates now go out after 24 hours too."),
+    onError,
+  });
   const test = useMutation({
     mutationFn: testMessengerSettings,
     onSuccess: (next) => store(next, "The connection works."),
@@ -123,6 +134,34 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
         disabled={ai.isLoading || (!settings.connected && !settings.aiEnabled)}
         onChange={(value) => ai.mutate(value)}
       />
+
+      <section className="space-y-3">
+        <Switch
+          placement="end"
+          label="Order updates in Messenger"
+          description="Customers who ordered here hear about the call, the courier, where the parcel is, and the delivery."
+          checked={settings.orderUpdates}
+          disabled={updates.isLoading || (!settings.connected && !settings.orderUpdates)}
+          onChange={(value) => updates.mutate(value)}
+        />
+        {settings.orderUpdates ? (
+          <Alert
+            tone={settings.lateUpdates ? "success" : "warning"}
+            title={settings.lateUpdates ? "Updates go out after 24 hours too" : "Updates stop 24 hours after the customer last wrote"}
+            action={
+              settings.lateUpdates ? undefined : (
+                <Button size="sm" loading={lateUpdates.isLoading} onClick={() => lateUpdates.mutate()}>
+                  Ask Meta
+                </Button>
+              )
+            }
+          >
+            {settings.lateUpdates
+              ? null
+              : "Meta has to approve the messages for later. The Page token needs the permission page_utility_messaging."}
+          </Alert>
+        ) : null}
+      </section>
 
       <section className="space-y-3">
         <h3 className="m-0 text-heading font-semibold text-gray-900">What the AI may say about the shop</h3>

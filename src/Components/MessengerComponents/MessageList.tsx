@@ -1,9 +1,9 @@
-import { Avatar, formatDay, formatDayTime, formatTimeOfDay } from "@/Components/ui";
+import { Avatar, formatDayTime, formatTimeOfDay } from "@/Components/ui";
 import { MessengerConversation, MessengerMessage } from "@/Types/messengerTypes";
 import { Fragment } from "react";
 import { FiCheck, FiCpu, FiEye, FiUser } from "react-icons/fi";
 import MessageBubble from "./MessageBubble";
-import { customerName, showMessage } from "./messengerUtils";
+import { customerName, dayOf, showMessage } from "./messengerUtils";
 
 /** Messages closer together than this share one name and time. */
 const GROUP_GAP_MS = 5 * 60 * 1000;
@@ -16,18 +16,6 @@ const senderOf = (message: MessengerMessage) =>
       : message.from === "admin"
         ? message.adminName || "Staff"
         : "";
-
-const dayOf = (iso: string) => {
-  const date = new Date(iso);
-  const daysAgo = (days: number) => {
-    const day = new Date();
-    day.setDate(day.getDate() - days);
-    return day.toDateString();
-  };
-  if (date.toDateString() === daysAgo(0)) return "Today";
-  if (date.toDateString() === daysAgo(1)) return "Yesterday";
-  return formatDay(iso);
-};
 
 interface Group {
   messages: MessengerMessage[];
@@ -49,6 +37,17 @@ const groupMessages = (messages: MessengerMessage[]) => {
     else groups.push({ messages: [message], day: newDay ? dayOf(message.sentAt) : "" });
   });
   return groups;
+};
+
+/** Each product goes out as a message of its own; those in a row are shown side by side. */
+const inRows = (run: MessengerMessage[]) => {
+  const onlyProducts = (m: MessengerMessage) => m.products.length > 0 && !m.text && !m.attachments.length && !m.replyTo;
+  const rows: MessengerMessage[][] = [];
+  run.forEach((message, index) => {
+    if (index && onlyProducts(message) && onlyProducts(run[index - 1])) rows[rows.length - 1].push(message);
+    else rows.push([message]);
+  });
+  return rows;
 };
 
 /**
@@ -101,21 +100,30 @@ const MessageList = ({ messages, conversation }: MessageListProps) => {
               <div
                 className={`flex max-w-[85%] min-w-0 flex-col gap-1 @3xl:max-w-[min(70%,36rem)] ${mine ? "items-end" : "items-start"}`}
               >
-                {run.map((message, index) => (
-                  <Fragment key={message._id}>
+                {inRows(run).map((row) => {
+                  const bubbles = row.map((message) => (
                     <MessageBubble
+                      key={message._id}
                       message={message}
                       mine={mine}
-                      last={index === run.length - 1}
+                      last={message === last}
                       onOpenQuote={
                         messages.some((m) => m._id === message.replyTo?.id) ? () => showMessage(message.replyTo!.id) : undefined
                       }
                     />
-                    {message !== last && receiptOf(message._id) ? (
-                      <p className="m-0 px-1 py-0.5 text-xs text-gray-500">{receiptOf(message._id)}</p>
-                    ) : null}
-                  </Fragment>
-                ))}
+                  ));
+                  const receipt = row.map((m) => (m === last ? null : receiptOf(m._id))).find(Boolean);
+                  return (
+                    <Fragment key={row[0]._id}>
+                      {row.length > 1 ? (
+                        <div className={`my-1 flex max-w-full flex-wrap gap-2 ${mine ? "justify-end" : ""}`}>{bubbles}</div>
+                      ) : (
+                        bubbles
+                      )}
+                      {receipt ? <p className="m-0 px-1 py-0.5 text-xs text-gray-500">{receipt}</p> : null}
+                    </Fragment>
+                  );
+                })}
                 <p title={formatDayTime(last.sentAt)} className="m-0 mt-0.5 flex items-center gap-1.5 px-1 text-xs text-gray-500">
                   {mine ? (
                     <>

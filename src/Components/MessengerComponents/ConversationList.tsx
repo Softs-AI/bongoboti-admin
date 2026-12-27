@@ -6,6 +6,7 @@ import { useState } from "react";
 import { FiInbox } from "react-icons/fi";
 import { timeAgo } from "../NotificationComponents/notificationUtils";
 import { customerName } from "./messengerUtils";
+import RestrictionNotice from "./RestrictionNotice";
 
 const PAGE_SIZE = 30;
 
@@ -29,6 +30,7 @@ const ConversationList = ({ selected, onSelect }: { selected: string; onSelect: 
 
   return (
     <>
+      {data?.restriction ? <RestrictionNotice restriction={data.restriction} /> : null}
       <div className="shrink-0 space-y-1 px-3 pt-3">
         <SearchField
           className="w-full"
