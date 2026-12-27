@@ -40,7 +40,7 @@ const MessageBubble = ({ message, mine, last }: { message: MessengerMessage; min
     {message.attachments.map((attachment, index) => (
       <Attachment key={index} {...attachment} mine={mine} />
     ))}
-    {message.heard ? (
+    {message.heard && message.from === "customer" ? (
       <p className="m-0 text-xs break-words whitespace-pre-line text-gray-500">AI understood: {plainNote(message.heard)}</p>
     ) : null}
     {message.products.length ? (

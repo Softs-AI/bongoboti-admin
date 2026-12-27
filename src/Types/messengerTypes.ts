@@ -110,3 +110,33 @@ export interface MessengerReport {
     failed: number;
   };
 }
+
+export interface KnowledgePhoto {
+  key: string;
+  /** What the photo shows. The AI chooses by this. */
+  note: string;
+}
+
+export interface KnowledgeSummary {
+  product: { _id: string; id: string; name: string; mainImageUrl: string; isAvailable: boolean };
+  /** The start of it. */
+  text: string;
+  photos: number;
+  updatedAt: string;
+}
+
+export interface ProductKnowledge {
+  product: {
+    _id: string;
+    id: string;
+    name: string;
+    slug: string;
+    price: number;
+    discountPrice: number;
+    mainImageUrl: string;
+    details?: string;
+    productDescription?: string;
+  };
+  text: string;
+  photos: KnowledgePhoto[];
+}

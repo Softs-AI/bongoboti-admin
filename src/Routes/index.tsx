@@ -101,6 +101,7 @@ export const ROUTES = {
   MESSENGER: "/messenger",
   CALLS: "/calls",
   MESSENGER_REPORT: "/messenger/report",
+  MESSENGER_KNOWLEDGE: (productId?: string) => `/messenger/knowledge${productId ? `?product=${productId}` : ""}`,
 
   NOTIFICATIONS: {
     HOME: "/notifications",

@@ -137,6 +137,13 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
         <Button loading={facts.isLoading} disabled={shopFacts === settings.shopFacts} onClick={() => facts.mutate()}>
           Save text
         </Button>
+        <p className="m-0 text-ui text-gray-500">
+          Details and photos of one product go in{" "}
+          <Link to={ROUTES.MESSENGER_KNOWLEDGE()} className="font-medium text-brand-600 underline">
+            Product knowledge
+          </Link>
+          .
+        </p>
       </section>
 
       <section className="space-y-3">

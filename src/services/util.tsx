@@ -50,7 +50,6 @@ defaultQueryClient.setDefaultOptions({
   queries: {
     staleTime: 0,
     retry: 1,
-    notifyOnChangeProps: ["data", "error"],
   },
   mutations: {
     onError: (err) => {

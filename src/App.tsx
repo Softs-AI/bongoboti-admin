@@ -164,6 +164,7 @@ const AdminSessionsPage = lazy(() => import("./pages/AdminSessionsPage"));
 const MessengerInboxPage = lazy(() => import("./pages/MessengerInboxPage"));
 const CallsPage = lazy(() => import("./pages/CallsPage"));
 const MessengerReportPage = lazy(() => import("./pages/MessengerReportPage"));
+const ProductKnowledgePage = lazy(() => import("./pages/ProductKnowledgePage"));
 const DalalChatPage = lazy(() => import("./pages/DalalChatPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const SingleProductSalesReportPage = lazy(
@@ -199,6 +200,7 @@ function App() {
             <Route path="messenger" element={<MessengerInboxPage />} />
             <Route path="calls" element={<CallsPage />} />
             <Route path="messenger/report" element={<MessengerReportPage />} />
+            <Route path="messenger/knowledge" element={<ProductKnowledgePage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="couriers" element={<CouriersPage />} />
             <Route

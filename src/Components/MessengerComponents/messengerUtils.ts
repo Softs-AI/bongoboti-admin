@@ -26,7 +26,7 @@ export const useMessengerRefresh = () => {
 };
 
 export const formatDuration = (seconds: number) => {
-  if (seconds < 90) return `${Math.round(seconds)} s`;
+  if (seconds < 90) return `${Math.round(seconds)} sec`;
   if (seconds < 90 * 60) return `${Math.round(seconds / 60)} min`;
-  return `${Number((seconds / 3600).toFixed(1))} h`;
+  return `${Number((seconds / 3600).toFixed(1))} hours`;
 };
