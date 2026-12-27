@@ -1,8 +1,9 @@
 import { lazy, Suspense } from "react";
-import { Route, BrowserRouter as Router, Routes } from "react-router-dom";
+import { Navigate, Route, BrowserRouter as Router, Routes } from "react-router-dom";
 import "./App.css";
 import SocketNotificationToast from "./Components/ReusableComponents/Toast/SocketNotificationToast";
 import AdminLayout from "./Layouts/AdminLayout";
+import { ROUTES } from "./Routes";
 
 // Each page is its own chunk; AdminLayout holds the Suspense boundary.
 const NotFoundPage = lazy(
@@ -165,7 +166,7 @@ const MessengerInboxPage = lazy(() => import("./pages/MessengerInboxPage"));
 const CallsPage = lazy(() => import("./pages/CallsPage"));
 const MessengerReportPage = lazy(() => import("./pages/MessengerReportPage"));
 const ProductKnowledgePage = lazy(() => import("./pages/ProductKnowledgePage"));
-const DalalChatPage = lazy(() => import("./pages/DalalChatPage"));
+const AdvanceAiPage = lazy(() => import("./pages/AdvanceAiPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const SingleProductSalesReportPage = lazy(
   () => import("./pages/SingleProductSalesReportPage"),
@@ -196,7 +197,9 @@ function App() {
           <Route path="/" element={<AdminLayout />}>
             <Route path="" element={<DashboardPage />} />
             <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="dalal-chat" element={<DalalChatPage />} />
+            <Route path="advance-ai" element={<AdvanceAiPage />} />
+            {/* The page's earlier address, for saved links. */}
+            <Route path="dalal-chat" element={<Navigate to={ROUTES.ADVANCE_AI} replace />} />
             <Route path="messenger" element={<MessengerInboxPage />} />
             <Route path="calls" element={<CallsPage />} />
             <Route path="messenger/report" element={<MessengerReportPage />} />

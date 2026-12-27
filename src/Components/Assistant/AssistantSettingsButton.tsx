@@ -26,7 +26,7 @@ const AssistantSettingsButton = ({ isSuperAdmin, ref }: { isSuperAdmin: boolean;
   return (
     <>
       <IconButton
-        label="Dalal Chat settings"
+        label="Advance AI settings"
         onPointerEnter={preloadUsage}
         onFocus={preloadUsage}
         onClick={() => setSection(isSuperAdmin ? "usage" : "personal")}

@@ -230,7 +230,7 @@ export const describeAssistantError = (error: unknown): AssistantErrorInfo => {
         ambiguous: false,
       };
     case 503:
-      return rejected(serverMessage || "Dalal Chat is not set up yet.");
+      return rejected(serverMessage || "Advance AI is not set up yet.");
     default:
       return status >= 500
         ? { message: SERVER_MESSAGE, retry: "never", ambiguous: true }
@@ -241,12 +241,12 @@ export const describeAssistantError = (error: unknown): AssistantErrorInfo => {
 /**
  * Example prompts for the empty state (Bangla, Banglish and English). Each one
  * is a job the assistant's own tools can finish end to end, so a first try
- * always works: sales, pending orders, best customers and low stock.
+ * always works: what needs doing, pending orders, sales and low stock.
  */
 export const EXAMPLE_PROMPTS: string[] = [
-  "গত ৭ দিনের বিক্রি কেমন হলো?",
+  "আজকে কী কী কাজ বাকি আছে?",
   "pending order gulo dekhao",
-  "আমার সেরা ১০ জন কাস্টমার কারা?",
+  "গত ৭ দিনের বিক্রি কেমন হলো?",
   "Show products that are running low on stock",
 ];
 

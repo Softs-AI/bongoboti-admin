@@ -23,7 +23,7 @@ const CONTENT: Crumb = { label: "Content pages" };
 const TRAILS: [string, ...Crumb[]][] = [
   ["/", { label: "Dashboard" }],
   ["/dashboard", { label: "Dashboard" }],
-  ["/dalal-chat", { label: "Dalal Chat" }],
+  ["/advance-ai", { label: "Advance AI" }],
   ["/calls", { label: "Calls" }],
   ["/messenger", { label: "Messenger" }],
   ["/messenger/report", { label: "Messenger", to: ROUTES.MESSENGER }, { label: "Report" }],

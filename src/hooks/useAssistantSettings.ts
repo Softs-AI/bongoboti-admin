@@ -1,4 +1,4 @@
-import { getAssistantModels, getAssistantPersonal, getAssistantSettings, getAssistantUsage } from "@/services/assistantServices";
+import { getAssistantModels, getAssistantOverview, getAssistantPersonal, getAssistantSettings, getAssistantUsage } from "@/services/assistantServices";
 import { useQuery } from "@tanstack/react-query";
 
 export const ASSISTANT_SETTINGS_KEY = ["assistant-settings"];
@@ -31,9 +31,19 @@ export const useAssistantModels = (keyEnding: string | undefined) =>
     refetchOnWindowFocus: false,
   });
 
+/** The shop's figures on an empty chat; read again each time one opens. */
+export const useAssistantOverview = () =>
+  useQuery({
+    queryKey: ["assistant-overview"],
+    queryFn: getAssistantOverview,
+    staleTime: 30_000,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  });
+
 export const ASSISTANT_PERSONAL_KEY = ["assistant-personal"];
 
-/** The signed-in admin's own preferences and what Dalal noted about them. */
+/** The signed-in admin's own preferences and what Advance AI noted about them. */
 export const useAssistantPersonal = () =>
   useQuery({
     queryKey: ASSISTANT_PERSONAL_KEY,

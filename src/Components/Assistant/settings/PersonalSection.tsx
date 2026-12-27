@@ -32,13 +32,13 @@ const PersonalSection = ({
   onStartersChange: (text: string) => void;
 }) => (
   <div>
-    <SectionTitle title="Personalization" description="How Dalal talks to you. Other admins have their own." />
-    <SettingRow label="What Dalal calls you">
+    <SectionTitle title="Personalization" description="How Advance AI talks to you. Other admins have their own." />
+    <SettingRow label="What Advance AI calls you">
       <TextField
-        aria-label="What Dalal calls you"
+        aria-label="What Advance AI calls you"
         className="w-56"
         maxLength={40}
-        placeholder="Apu, Bhai, your name"
+        placeholder="Sir"
         value={draft.nickname}
         onChange={(event) => onChange({ nickname: event.target.value })}
       />
@@ -61,7 +61,7 @@ const PersonalSection = ({
     <SettingRow
       stacked
       label="Your instructions"
-      description="Dalal follows these in every chat. They go to Gemini, so leave out passwords, phone numbers and links."
+      description="Advance AI follows these in every chat. They go to Gemini, so leave out passwords, phone numbers and links."
     >
       <TextAreaField
         aria-label="Your instructions"

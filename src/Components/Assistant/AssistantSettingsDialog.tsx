@@ -41,7 +41,7 @@ const toStarters = (text: string) =>
     .filter(Boolean)
     .slice(0, 6);
 
-/** Every Dalal Chat setting in one window. Usage, model and key are for super admins. */
+/** Every Advance AI setting in one window. Usage, model and key are for super admins. */
 const AssistantSettingsDialog = ({
   isSuperAdmin,
   initialSection,
@@ -80,7 +80,7 @@ const AssistantSettingsDialog = ({
     onSuccess: (next) => {
       queryClient.setQueryData(ASSISTANT_PERSONAL_KEY, next);
       discard();
-      toast.success("Saved. Dalal uses it from the next message.");
+      toast.success("Saved. Advance AI uses it from the next message.");
     },
     onError: (error) => toast.error(errorText(error)),
   });

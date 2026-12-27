@@ -20,7 +20,7 @@ const STATUS: Record<AssistantActionCard["status"], { label: string; tone: Tone 
 };
 
 /**
- * A change Dalal prepared. Nothing has happened yet: it runs only on হ্যাঁ.
+ * A change Advance AI prepared. Nothing has happened yet: it runs only on হ্যাঁ.
  * The values are the real ones, from the server; the AI never sees this card.
  */
 export default function ActionConfirmCard({

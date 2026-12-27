@@ -6,6 +6,7 @@ import { FiCheck, FiCopy } from "react-icons/fi";
 import ActionConfirmCard from "./ActionConfirmCard";
 import { AssistantDataCards, AssistantProductCards } from "./AssistantDataCards";
 import { followUpPrompts, isBangla, summarizeToolCalls } from "./assistantHelpers";
+import AssistantMark from "./AssistantMark";
 import AssistantReplyText from "./AssistantReplyText";
 
 interface AssistantMessageProps {
@@ -49,7 +50,7 @@ const UserMessage = ({
   onDiscard,
 }: Pick<AssistantMessageProps, "entry" | "busy" | "onRetry" | "onRefresh" | "onDiscard">) => (
   <div data-chat-entry="user" className="flex flex-col items-end gap-2">
-    <div className="max-w-[85%] rounded-lg bg-brand-600 px-3.5 py-2.5 text-sm text-white">
+    <div className="max-w-[85%] rounded-lg rounded-br-sm bg-brand-600 px-3.5 py-2.5 text-sm text-white">
       {entry.previews?.length ? (
         <div className="mb-2 flex flex-wrap gap-1.5">
           {entry.previews.map((url) => (
@@ -105,40 +106,45 @@ export default function AssistantMessage(props: AssistantMessageProps) {
       : [];
 
   return (
-    <article aria-label="Dalal" className="group/reply min-w-0">
-      {tools.length > 0 ? (
-        <p className="m-0 mb-1.5 text-xs text-gray-500">
-          {tools.map((tool) => (tool.failed ? `${tool.label} (failed)` : tool.label)).join(" · ")}
-        </p>
-      ) : null}
-      {entry.content.trim() ? (
-        <div className="flex items-start gap-1">
-          <div className="min-w-0 flex-1 text-sm leading-relaxed">
-            <AssistantReplyText text={entry.content} />
+    <article aria-label="Advance AI" className="group/reply flex min-w-0 items-start gap-3">
+      <span className="hidden @2xl:block">
+        <AssistantMark />
+      </span>
+      <div className="min-w-0 flex-1 @2xl:pt-1">
+        {tools.length > 0 ? (
+          <p className="m-0 mb-1.5 text-xs text-gray-500">
+            {tools.map((tool) => (tool.failed ? `${tool.label} (failed)` : tool.label)).join(" · ")}
+          </p>
+        ) : null}
+        {entry.content.trim() ? (
+          <div className="flex items-start gap-1">
+            <div className="min-w-0 flex-1 text-sm leading-relaxed">
+              <AssistantReplyText text={entry.content} />
+            </div>
+            <span className="opacity-0 transition-opacity duration-150 group-hover/reply:opacity-100 focus-within:opacity-100">
+              <CopyReply text={entry.content} />
+            </span>
           </div>
-          <span className="opacity-0 transition-opacity duration-150 group-hover/reply:opacity-100 focus-within:opacity-100">
-            <CopyReply text={entry.content} />
-          </span>
-        </div>
-      ) : null}
-      {entry.products?.length ? <AssistantProductCards products={entry.products} /> : null}
-      {entry.cards?.length ? <AssistantDataCards cards={entry.cards} /> : null}
-      {entry.action ? (
-        <ActionConfirmCard
-          action={entry.action}
-          onNavigate={onNavigate}
-          onAnswer={(decision) => onAnswerAction(entry.id, decision)}
-        />
-      ) : null}
-      {followUps.length > 0 ? (
-        <div aria-label="Ask next" className="mt-3 flex flex-wrap gap-2">
-          {followUps.map((prompt) => (
-            <Button key={prompt} size="sm" onClick={() => onAsk(prompt)}>
-              {prompt}
-            </Button>
-          ))}
-        </div>
-      ) : null}
+        ) : null}
+        {entry.products?.length ? <AssistantProductCards products={entry.products} /> : null}
+        {entry.cards?.length ? <AssistantDataCards cards={entry.cards} /> : null}
+        {entry.action ? (
+          <ActionConfirmCard
+            action={entry.action}
+            onNavigate={onNavigate}
+            onAnswer={(decision) => onAnswerAction(entry.id, decision)}
+          />
+        ) : null}
+        {followUps.length > 0 ? (
+          <div aria-label="Ask next" className="mt-3 flex flex-wrap gap-2">
+            {followUps.map((prompt) => (
+              <Button key={prompt} size="sm" onClick={() => onAsk(prompt)}>
+                {prompt}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+      </div>
     </article>
   );
 }

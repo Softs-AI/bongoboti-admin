@@ -23,7 +23,7 @@ const KeySection = () => {
       store(next);
       setApiKey("");
       if (next.notice) toast(next.notice, { duration: 10_000 });
-      else toast.success("API key saved. Dalal Chat is ready.");
+      else toast.success("API key saved. Advance AI is ready.");
     },
     onError: (cause) => setError(errorText(cause)),
   });
@@ -40,7 +40,7 @@ const KeySection = () => {
   const confirmRemove = async () => {
     const sure = await confirmDialog({
       title: "Remove the saved API key?",
-      description: "Dalal Chat stops replying until a key is added again, unless the server has its own key.",
+      description: "Advance AI stops replying until a key is added again, unless the server has its own key.",
       confirmLabel: "Remove key",
       danger: true,
     });
@@ -49,9 +49,9 @@ const KeySection = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      <SectionTitle title="API key" description="The key Dalal uses to talk to Gemini, for the whole shop." />
+      <SectionTitle title="API key" description="The key Advance AI uses to talk to Gemini, for the whole shop." />
       {settings?.source === "none" ? (
-        <Alert tone="warning">No API key yet. Dalal Chat cannot reply without one.</Alert>
+        <Alert tone="warning">No API key yet. Advance AI cannot reply without one.</Alert>
       ) : settings ? (
         <Alert
           tone="success"

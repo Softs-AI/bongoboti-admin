@@ -7,7 +7,7 @@ import { FiTrash2 } from "react-icons/fi";
 import { errorText } from "./errorText";
 import { SectionTitle, SettingRow } from "./shared";
 
-/** What Dalal learned about this admin. Changes here are saved at once. */
+/** What Advance AI learned about this admin. Changes here are saved at once. */
 const MemorySection = ({ personal }: { personal: AssistantPersonal }) => {
   const queryClient = useQueryClient();
   const options = {
@@ -29,7 +29,7 @@ const MemorySection = ({ personal }: { personal: AssistantPersonal }) => {
   const forgetAll = async () => {
     const sure = await confirmDialog({
       title: "Forget everything about you?",
-      description: "Dalal's notes about you are deleted for good. Your chats and Personalization stay.",
+      description: "Advance AI's notes about you are deleted for good. Your chats and Personalization stay.",
       confirmLabel: "Forget everything",
       danger: true,
     });
@@ -38,10 +38,10 @@ const MemorySection = ({ personal }: { personal: AssistantPersonal }) => {
 
   return (
     <div>
-      <SectionTitle title="Memory" description="What Dalal noted about how you like to work. Only you can see it here." />
+      <SectionTitle title="Memory" description="What Advance AI noted about how you like to work. Only you can see it here." />
       <SettingRow
         label="Learn from my chats"
-        description="When off, Dalal notes nothing new and does not use the notes below."
+        description="When off, Advance AI notes nothing new and does not use the notes below."
       >
         <Switch
           aria-label="Learn from my chats"
@@ -70,7 +70,7 @@ const MemorySection = ({ personal }: { personal: AssistantPersonal }) => {
           </Button>
         </>
       ) : (
-        <EmptyState title="No notes yet" message="When you show how you like things done, Dalal keeps a short note here." />
+        <EmptyState title="No notes yet" message="When you show how you like things done, Advance AI keeps a short note here." />
       )}
     </div>
   );

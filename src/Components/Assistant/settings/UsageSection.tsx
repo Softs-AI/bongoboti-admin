@@ -114,7 +114,7 @@ const MonthBudget = ({ month, onSaved }: { month: AssistantUsage["month"]; onSav
           </div>
           <div className="mt-2 flex justify-between gap-4 text-xs text-gray-500 tabular-nums">
             <span className={share >= 100 ? "font-medium text-red-700" : ""}>
-              {share >= 100 ? "Over budget. Dalal keeps working." : `${Math.round(share)}% used`}
+              {share >= 100 ? "Over budget. Advance AI keeps working." : `${Math.round(share)}% used`}
             </span>
             <span>
               Now: day {day} of {days}
@@ -176,7 +176,7 @@ const Figures = ({ usage, drawChart }: { usage: AssistantUsage; drawChart: boole
   const runs = tools.reduce((sum, row) => sum + row.count, 0);
 
   if (!totals.requests && !totals.questions) {
-    return <EmptyState title="Nothing used in this period" message="Figures appear here after the next message to Dalal." />;
+    return <EmptyState title="Nothing used in this period" message="Figures appear here after the next message to Advance AI." />;
   }
 
   const facts = [
@@ -251,7 +251,7 @@ const Figures = ({ usage, drawChart }: { usage: AssistantUsage; drawChart: boole
         </Block>
       ) : null}
       {tools.length ? (
-        <Block title="What Dalal did most">
+        <Block title="What Advance AI did most">
           <ul className="m-0 list-none divide-y divide-line p-0">
             {tools.slice(0, 6).map((row) => (
               <MeterRow
@@ -266,7 +266,7 @@ const Figures = ({ usage, drawChart }: { usage: AssistantUsage; drawChart: boole
       ) : null}
       {problems.length ? (
         <Block title="Failed requests">
-          <p className="m-0 mt-0.5 text-xs text-gray-500">Dalal then asks a backup model, so the chat may still have been answered.</p>
+          <p className="m-0 mt-0.5 text-xs text-gray-500">Advance AI then asks a backup model, so the chat may still have been answered.</p>
           <ul className="m-0 list-none divide-y divide-line p-0">
             {problems.map((row) => (
               <li key={`${row.model}-${row.status}-${row.reason}`} className="m-0 flex items-start justify-between gap-6 py-3">

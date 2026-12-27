@@ -64,7 +64,7 @@ export const SECTIONS: { key: string; label: string }[] = [
 
 export const SECTION_OF: Record<string, string> = {
   dashboard: "overview",
-  "dalal-chat": "overview",
+  "advance-ai": "overview",
   messenger: "customers",
   "messenger-report": "customers",
   calls: "sales",
@@ -129,10 +129,10 @@ export const getMenuItems = (
       roles: ["collaborator"],
     },
     {
-      key: "dalal-chat",
-      label: "Dalal Chat",
+      key: "advance-ai",
+      label: "Advance AI",
       icon: FiMessageCircle,
-      href: ROUTES.DALAL_CHAT,
+      href: ROUTES.ADVANCE_AI,
       // Keep in step with permissionsForRole in the backend's assistant folder.
       roles: ["super-admin", "admin", "manager", "biller", "content-manager"],
     },
@@ -328,13 +328,14 @@ export const getMenuItems = (
         },
       ],
     },
-    {
-      key: "landing",
-      label: "Landing pages",
-      icon: FiLayout,
-      href: ROUTES.PRODUCTS.LANDING("1"),
-      roles: ["super-admin", "admin"],
-    },
+    // Hidden from the menu for now; the pages still open by their address.
+    // {
+    //   key: "landing",
+    //   label: "Landing pages",
+    //   icon: FiLayout,
+    //   href: ROUTES.PRODUCTS.LANDING("1"),
+    //   roles: ["super-admin", "admin"],
+    // },
     {
       key: "elit-buzz",
       label: "SMS panel",
