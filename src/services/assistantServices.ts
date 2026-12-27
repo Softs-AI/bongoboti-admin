@@ -264,8 +264,15 @@ export const chooseAssistantModel = async (model: string): Promise<AssistantSett
 };
 
 /** One tiny request with the key and model in use. Fails when Gemini does not answer. */
-export const testAssistantConnection = async (): Promise<{ model: string; durationMs: number }> => {
-  const { data } = await axios.post<{ model: string; durationMs: number }>(`${ASSISTANT_URL}/settings/test`);
+/** `notice` says which model answers instead of the chosen one. */
+export interface AssistantConnectionTest {
+  model: string;
+  durationMs: number;
+  notice?: string;
+}
+
+export const testAssistantConnection = async (): Promise<AssistantConnectionTest> => {
+  const { data } = await axios.post<AssistantConnectionTest>(`${ASSISTANT_URL}/settings/test`);
   return data;
 };
 

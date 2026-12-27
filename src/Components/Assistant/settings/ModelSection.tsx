@@ -71,7 +71,7 @@ const ModelSection = ({ onAddKey }: { onAddKey: () => void }) => {
     <div>
       <SectionTitle
         title="Model"
-        description="The Gemini model Dalal thinks with. A choice is tried first, then saved right away. If it is busy or at its limit, a backup model answers."
+        description="The Gemini model Dalal thinks with. A choice is tried first, then saved right away. If it is slow, busy or at its limit, another model answers by itself."
       />
       {settings?.source === "none" ? (
         <EmptyState

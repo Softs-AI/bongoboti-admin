@@ -298,7 +298,8 @@ const UsageSection = ({ drawChart }: { /** Drawing takes long enough to stall an
 
   const test = useMutation({
     mutationFn: testAssistantConnection,
-    onSuccess: ({ model, durationMs }) => toast.success(`${model} answered in ${seconds(durationMs)}.`),
+    onSuccess: ({ model, durationMs, notice }) =>
+      notice ? toast(notice, { duration: 10_000 }) : toast.success(`${model} answered in ${seconds(durationMs)}.`),
     onError: (error) => toast.error(errorText(error)),
     onSettled: refresh,
   });
