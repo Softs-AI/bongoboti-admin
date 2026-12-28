@@ -1,4 +1,4 @@
-import { Button, Drawer, ErrorState, Skeleton } from "@/Components/ui";
+import { Button, ErrorState, Skeleton } from "@/Components/ui";
 import { getMessengerTimeline, MESSENGER_KEY } from "@/services/messengerServices";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
@@ -20,7 +20,8 @@ const Loading = () => (
   </div>
 );
 
-const History = ({ id }: { id: string }) => {
+/** Everything a Messenger customer chose, ordered and was called about. Fills the height it is given. */
+const CustomerHistory = ({ id }: { id: string }) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const shown = useRef<{ first?: string; height: number; atEnd: boolean }>({ height: 0, atEnd: true });
@@ -95,12 +96,5 @@ const History = ({ id }: { id: string }) => {
     </div>
   );
 };
-
-/** Everything a Messenger customer chose, ordered and was called about, in a panel from the side. */
-const CustomerHistory = ({ id, name, open, onClose }: { id: string; name: string; open: boolean; onClose: () => void }) => (
-  <Drawer open={open} onClose={onClose} title="Customer history" description={name} flush>
-    <History id={id} />
-  </Drawer>
-);
 
 export default CustomerHistory;

@@ -15,6 +15,7 @@ const RestrictionNotice = ({ restriction }: { restriction: MessengerRestriction 
         No reply has gone out since {formatDayTime(restriction.since)}. {waitingText(restriction.waiting)}The AI answers them by itself
         once Meta allows it, up to 24 hours after they wrote.
       </p>
+      {restriction.reason ? <p className="m-0 mt-1 break-words">Meta says: {restriction.reason}</p> : null}
       <p className="m-0 mt-1">If it lasts, open Page Status on Facebook to see the reason and ask for a review.</p>
       <p className="m-0 mt-1 text-gray-500">Next try after {formatDayTime(restriction.nextTryAt)}</p>
     </div>

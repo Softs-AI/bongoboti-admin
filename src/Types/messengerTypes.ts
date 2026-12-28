@@ -170,6 +170,8 @@ export interface MessengerCustomerOrders {
 export interface MessengerRestriction {
   since: string;
   nextTryAt: string;
+  /** Meta's own words and code; missing for an older pause. */
+  reason?: string;
   /** Customers the AI answers once it is over. */
   waiting: number;
 }

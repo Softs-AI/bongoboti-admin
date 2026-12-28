@@ -1,7 +1,6 @@
 import {
   Badge,
   buttonClass,
-  Drawer,
   EmptyState,
   ErrorState,
   formatDayTime,
@@ -104,7 +103,8 @@ const Orders = ({ data }: { data: MessengerCustomerOrders }) => {
   );
 };
 
-const Body = ({ id }: { id: string }) => {
+/** How many orders a Messenger customer made and where each one is. */
+const CustomerOrders = ({ id }: { id: string }) => {
   const { data, isError, refetch } = useQuery({
     queryKey: [MESSENGER_KEY, "orders", id],
     queryFn: () => getMessengerCustomerOrders(id),
@@ -120,12 +120,5 @@ const Body = ({ id }: { id: string }) => {
     </div>
   );
 };
-
-/** How many orders a Messenger customer made and where each one is, in a panel from the side. */
-const CustomerOrders = ({ id, name, open, onClose }: { id: string; name: string; open: boolean; onClose: () => void }) => (
-  <Drawer open={open} onClose={onClose} title="Orders" description={name}>
-    <Body id={id} />
-  </Drawer>
-);
 
 export default CustomerOrders;
