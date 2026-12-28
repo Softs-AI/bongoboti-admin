@@ -346,13 +346,15 @@ const AdvancePaymentsListOverview = () => {
         onChange={(value) => handleFilter(value, "status")}
       />
 
-      <FilterBar>
-        <SearchField
-          placeholder="Transaction ID"
-          value={transactionId}
-          onSubmit={(value) => handleFilter(value, "transactionId")}
-          className="w-full sm:w-48"
-        />
+      <FilterBar
+        search={{
+          placeholder: "Transaction ID",
+          value: transactionId,
+          onSubmit: (value) => handleFilter(value, "transactionId"),
+          className: "min-w-0 max-sm:flex-1 sm:w-48",
+        }}
+        foldedCount={[phoneNumber, orderId, paymentMethod].filter(Boolean).length}
+      >
         <SearchField
           placeholder="Mobile number"
           inputMode="tel"

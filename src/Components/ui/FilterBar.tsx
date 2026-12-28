@@ -1,5 +1,5 @@
-import { ReactNode } from "react";
-import { FiX } from "react-icons/fi";
+import { ReactNode, useState } from "react";
+import { FiSliders, FiX } from "react-icons/fi";
 import { Button } from "./Button";
 import { SearchField, SearchFieldProps } from "./forms/SearchField";
 
@@ -17,6 +17,7 @@ export const FilterBar = ({
   search,
   active = [],
   onClear,
+  foldedCount,
   actions,
   className = "",
   children,
@@ -29,12 +30,19 @@ export const FilterBar = ({
   active?: ActiveFilter[];
   /** Shows "Clear all" while set; pass it only when something is applied. */
   onClear?: () => void;
+  /**
+   * On a phone, puts the filters behind a button beside the search. The number
+   * is how many of them are applied; it shows on the button.
+   */
+  foldedCount?: number;
   /** Right side: a view switch, an export. */
   actions?: ReactNode;
   className?: string;
   /** `FilterSelect`, `Combobox filter`, `DateRangeField filter`. */
   children?: ReactNode;
 }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const canFold = foldedCount !== undefined;
   const clear = onClear ? (
     <Button size="sm" variant="ghost" onClick={onClear}>
       Clear all
@@ -44,7 +52,24 @@ export const FilterBar = ({
     <div className={`mb-3 shrink-0 ${className}`}>
       <div className="flex flex-wrap items-center gap-2">
         {search ? <SearchField {...search} /> : null}
-        {children}
+        {canFold ? (
+          <Button
+            size="sm"
+            className="sm:hidden"
+            icon={<FiSliders aria-hidden />}
+            aria-expanded={isOpen}
+            onClick={() => setIsOpen((open) => !open)}
+          >
+            Filters{foldedCount ? ` (${foldedCount})` : ""}
+          </Button>
+        ) : null}
+        {canFold ? (
+          <div className={isOpen ? "contents" : "hidden sm:contents"}>
+            {children}
+          </div>
+        ) : (
+          children
+        )}
         {active.length ? null : clear}
         {actions ? (
           <div className="ml-auto flex flex-wrap items-center gap-2">

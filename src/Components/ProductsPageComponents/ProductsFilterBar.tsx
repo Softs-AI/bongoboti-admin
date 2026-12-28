@@ -1,6 +1,8 @@
+import { ContextDataType, DataContext } from "@/Context/DataProvider";
+import { canOpenPage } from "@/Layouts/pageAccess";
 import { ROUTES } from "@/Routes";
 import { AdminProductOverview } from "@/services/adminProductsServices";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { FiFileText, FiHash, FiPlus, FiSliders } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import {
@@ -142,6 +144,8 @@ const ProductsFilterBar = ({
   onClear,
   onDownloadPdf,
 }: Props) => {
+  const { userDetails }: ContextDataType = useContext(DataContext);
+  const canEdit = canOpenPage(ROUTES.PRODUCTS.ADD_NEW, "", userDetails?.role ?? "");
   const [isOpen, setIsOpen] = useState(false);
   const activeCount = Object.values(values).filter(Boolean).length;
   const foldedCount = activeCount - (values.name ? 1 : 0);
@@ -178,12 +182,19 @@ const ProductsFilterBar = ({
             >
               <span className="max-sm:sr-only">PDF</span>
             </Button>
-            {/* All products as a Meta (Facebook/Instagram) catalogue CSV. */}
-            <ExportMetaCatalogueButton className="max-sm:w-9 max-sm:px-0" />
-            <Link to={ROUTES.PRODUCTS.ADD_NEW} className={buttonClass("primary")}>
-              <FiPlus aria-hidden />
-              Add product
-            </Link>
+            {canEdit ? (
+              <>
+                {/* All products as a Meta (Facebook/Instagram) catalogue CSV. */}
+                <ExportMetaCatalogueButton className="max-sm:w-9 max-sm:px-0" />
+                <Link
+                  to={ROUTES.PRODUCTS.ADD_NEW}
+                  className={buttonClass("primary")}
+                >
+                  <FiPlus aria-hidden />
+                  Add product
+                </Link>
+              </>
+            ) : null}
           </>
         }
       />

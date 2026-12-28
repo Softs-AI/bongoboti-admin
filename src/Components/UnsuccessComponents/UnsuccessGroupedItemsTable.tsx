@@ -52,6 +52,7 @@ const UnsuccessGroupedItemsTable = ({
     {
       key: "products",
       header: "Products",
+      wideOnPhone: true,
       cell: (group) => (
         <ProductLines>
           {group.items.map((item) => (

@@ -260,15 +260,17 @@ const OrdersList = () => {
   return (
     <div className="flex h-full min-h-0 flex-col max-sm:h-auto">
       {/* Title, statuses and the main action share one line, so the table gets the height. */}
-      <header className="relative mb-3 flex shrink-0 flex-wrap items-center gap-x-5 rounded-lg border border-line bg-surface px-4 shadow-panel lg:flex-nowrap">
+      <header className="relative mb-3 flex shrink-0 flex-wrap items-center gap-x-5 max-sm:gap-y-1 sm:rounded-lg sm:border sm:border-line sm:bg-surface sm:px-4 sm:shadow-panel lg:flex-nowrap">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 right-0 w-1/2 overflow-hidden rounded-r-lg mask-l-from-10%"
+          className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 sm:block overflow-hidden rounded-r-lg mask-l-from-10%"
         >
           <Motif size={44} className="text-brand-600/12" />
         </div>
-        <div className="relative flex h-14 items-center gap-3.5">
-          <PageIcon />
+        <div className="relative flex items-center gap-3.5 sm:h-14">
+          <span className="hidden sm:contents">
+            <PageIcon />
+          </span>
           <h1 className="text-title font-semibold text-gray-900">Orders</h1>
         </div>
         <Link
@@ -278,7 +280,7 @@ const OrdersList = () => {
           <FiPlus aria-hidden /> Add order
         </Link>
         <OrderSummaryStrip
-          className="relative min-w-0 basis-full max-lg:border-t max-lg:border-line lg:flex-1 lg:basis-0 lg:before:h-6 lg:before:w-px lg:before:bg-line"
+          className="relative min-w-0 basis-full sm:max-lg:border-t sm:max-lg:border-line lg:flex-1 lg:basis-0 lg:before:h-6 lg:before:w-px lg:before:bg-line"
           summary={summary}
           isError={isSummaryError}
           activeStatus={orderStatus}

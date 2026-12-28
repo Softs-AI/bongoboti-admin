@@ -73,7 +73,7 @@ const KnowledgeList = ({
           image={row.mainImageUrl || null}
           onClick={() => onOpen(row._id)}
           meta={isPhone ? knowledgeOf(row) : undefined}
-          className="max-w-44 sm:max-w-md"
+          className="sm:max-w-md"
         />
       ),
     },

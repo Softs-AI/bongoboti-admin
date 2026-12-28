@@ -19,8 +19,9 @@ import {
 } from "@/Components/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import toast from "react-hot-toast";
+import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { ROUTES } from "@/Routes";
 
 const TYPE_LABEL: Record<WalletTransactionType, string> = {
@@ -57,7 +58,7 @@ const columns: Column<WalletEntry>[] = [
         <CellMain to={ROUTES.ORDERS.VIEW(item.orderId)} title={item.orderId} />
       ) : null,
   },
-  { key: "note", header: "Note", cell: (item) => item.note },
+  { key: "note", header: "Note", wideOnPhone: true, cell: (item) => item.note },
   {
     key: "points",
     header: "Points",
@@ -82,6 +83,9 @@ const columns: Column<WalletEntry>[] = [
 ];
 
 const UserWalletSection = ({ userId }: { userId: string }) => {
+  const { userDetails }: ContextDataType = useContext(DataContext);
+  // Keep in step with the wallet rule in the backend's adminAccess.
+  const canAdjust = ["super-admin", "admin"].includes(userDetails?.role ?? "");
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [points, setPoints] = useState("");
@@ -151,7 +155,9 @@ const UserWalletSection = ({ userId }: { userId: string }) => {
         ]}
       />
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div
+        className={`grid items-start gap-5 ${canAdjust ? "xl:grid-cols-[minmax(0,1fr)_340px]" : ""}`}
+      >
         <Panel title="Wallet history" flush className="overflow-hidden">
           <DataTable
             bare
@@ -176,33 +182,35 @@ const UserWalletSection = ({ userId }: { userId: string }) => {
           />
         </Panel>
 
-        <Panel title="Adjust points">
-          <div className="flex flex-col gap-4">
-            <NumberField
-              label="Points"
-              helper="50 to add, -50 to remove"
-              // Phone number pads have no minus sign.
-              inputMode="text"
-              value={points}
-              onChange={(event) => setPoints(event.target.value)}
-            />
-            <TextField
-              label="Reason"
-              placeholder="Why is this being adjusted?"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-            <Button
-              variant="primary"
-              className="self-start"
-              loading={isAdjusting}
-              disabled={!Number(points) || note.trim().length === 0}
-              onClick={() => adjust()}
-            >
-              Adjust points
-            </Button>
-          </div>
-        </Panel>
+        {canAdjust ? (
+          <Panel title="Adjust points">
+            <div className="flex flex-col gap-4">
+              <NumberField
+                label="Points"
+                helper="50 to add, -50 to remove"
+                // Phone number pads have no minus sign.
+                inputMode="text"
+                value={points}
+                onChange={(event) => setPoints(event.target.value)}
+              />
+              <TextField
+                label="Reason"
+                placeholder="Why is this being adjusted?"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+              <Button
+                variant="primary"
+                className="self-start"
+                loading={isAdjusting}
+                disabled={!Number(points) || note.trim().length === 0}
+                onClick={() => adjust()}
+              >
+                Adjust points
+              </Button>
+            </div>
+          </Panel>
+        ) : null}
       </div>
     </div>
   );

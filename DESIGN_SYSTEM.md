@@ -80,7 +80,8 @@ Invoice PDFs keep their own format.
 - Panels: `border border-line shadow-panel`. Controls: `shadow-control`. Menus:
   `shadow-popover`. Dialogs: `shadow-dialog`. Nothing else.
 - Control heights: `--control-sm` 32px (toolbars, table rows), `--control-md` 36px
-  (default, all forms), `--control-lg` 40px (login pages). Nothing in between.
+  (default, all forms), `--control-lg` 40px (login pages). Nothing in between. On phones they
+  grow to 36, 40 and 44px by themselves.
 - Icons: `react-icons/fi`. 16px in controls, 14px in dense rows. No tinted tile
   behind an icon, and no icon that only repeats its label.
 
@@ -183,7 +184,7 @@ action. Both take the same items as `Menu`. Loading keeps the button's width. La
 Also: `sort` + `onSortChange`, `selection={{selected,onChange}}` + `bulkActions`,
 `onRowClick`, `expandedRow`, `minWidth`, `density="regular|compact"`, `fill` (the
 table scrolls inside the page; default for list pages), `bare` (inside a `Panel flush`),
-`toolbar`, `rowClassName`, and `sortValue` on a column to sort the loaded rows in the
+`toolbar`, `rowClassName`, `cards`, `wideOnPhone` on a column, and `sortValue` on a column to sort the loaded rows in the
 browser. `footer` on a column prints a total row. Images take a URL or an uploaded key.
 Return `<></>` from a cell that should stay blank; `null` prints "–".
 
@@ -248,7 +249,8 @@ pairs), `FilterBar`, `PageHeader`,
 `SectionHeader`, `Panel`.
 
 `FilterBar` `search={SearchField props}`, filters as children (`FilterSelect`,
-`Combobox filter`, `DateRangeField filter`), `actions` on the right, `onClear` while something is
+`Combobox filter`, `DateRangeField filter`), `foldedCount` to put them behind a "Filters"
+button on a phone, `actions` on the right, `onClear` while something is
 applied, and `active={[{key,label,value,onRemove}]}` for filters the controls don't show.
 
 ## 8. Layout
@@ -258,6 +260,8 @@ applied, and `active={[{key,label,value,onRemove}]}` for filters the controls do
   over a faint weave. Keep the description to one short sentence: it is cut at one line. No back link: the sidebar and the header breadcrumb do that. The icon comes from `findPageIcon`
   in `DashboardMenu/menu.ts`; a page outside the menu gets a line in `ICONS_BY_PATH`.
 
+- `Layouts/pageAccess.ts` keeps a role out of pages its menu hides. A page linked from
+  elsewhere for that role goes in `LINKED_PAGES`. The backend still has to check every request.
 - The shell gives the page `p-4 lg:p-6` and a definite height. Pages add no outer
   padding, `100vh` maths or background of their own.
 - **List**: `PageHeader` → `FilterBar` → `DataTable fill`. The table scrolls, the page
@@ -286,8 +290,20 @@ sideways. `overscroll-contain` on drawers, dialogs and menus. Scrollbars come fr
 ### Responsive
 
 Phone 390, tablet 768, laptop 1280, desktop 1440 and 1920. Under `sm`, dialogs fill the
-width, tables keep their key columns and scroll sideways, filters collapse into one
-row that wraps, footers stack. Inputs are 16px on touch screens so iOS doesn't zoom.
+width, tables become cards, and filters fold behind a button. Inputs are 16px on touch screens so iOS doesn't zoom.
+
+### Phone: an app, not a small website
+
+- `PageHeader` is a plain title on the canvas, without the band, icon tile and weave. One
+  action sits beside the title; two or more share a row under it.
+- Below 768px the sidebar is a drawer and `AppTabBar` shows the four pages the role uses most,
+  plus Menu. Records, forms and Advance AI (`isInnerPage`) show Back instead of the tabs, so
+  their own footer has the bottom edge.
+- `DataTable` draws a card per row: the first column is its heading, columns without a header
+  are its actions, the rest are label and value pairs. Mark messages and addresses
+  `wideOnPhone`. Pass `cards={false}` only for figures that are compared down a column.
+- Chat pages fill the screen edge to edge. Fixed edges respect the safe areas; use
+  `var(--safe-bottom, env(safe-area-inset-bottom))` inside a page.
 
 ## 9. Accessibility
 

@@ -1,7 +1,7 @@
 import DashboardMenu from "@/Components/DashboardMenu/DashboardMenu";
-import { findPageIcon } from "@/Components/DashboardMenu/menu";
+import { findActiveHref, findPageIcon } from "@/Components/DashboardMenu/menu";
 import Navbar from "@/Components/Navbar/Navbar";
-import { PageIconContext } from "@/Components/ui";
+import { buttonClass, EmptyState, PageIconContext } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { ROUTES } from "@/Routes";
 import { getOverallCountApi } from "@/services/dashboardServices";
@@ -9,17 +9,28 @@ import { OverAllCountResponseType } from "@/Types/dashboardTypes";
 import { useQuery } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import { useContext, useEffect, useRef, useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { FiLock } from "react-icons/fi";
+import {
+  Link,
+  Navigate,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import AppTabBar from "./AppTabBar";
+import { canOpenPage, firstPageOf, isInnerPage } from "./pageAccess";
 import PageBoundary from "./PageBoundary";
 import { useMediaQuery } from "./useMediaQuery";
 
 const RAIL_KEY = "bb-admin-sidebar-collapsed";
 
+/** Undefined until the admin has opened or closed the sidebar by hand. */
 const readRailPreference = () => {
   try {
-    return localStorage.getItem(RAIL_KEY) === "1";
+    const saved = localStorage.getItem(RAIL_KEY);
+    return saved === null ? undefined : saved === "1";
   } catch {
-    return false;
+    return undefined;
   }
 };
 
@@ -30,7 +41,10 @@ export default function AdminLayout() {
 
   const isDesktop = useMediaQuery("(min-width: 48rem)");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [isRail, setIsRail] = useState(readRailPreference);
+  // A tablet starts with the icon rail: the open menu takes a third of it.
+  const isWide = useMediaQuery("(min-width: 64rem)");
+  const [railPreference, setRailPreference] = useState(readRailPreference);
+  const isRail = railPreference ?? !isWide;
   const sidebarRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLElement>(null);
 
@@ -76,7 +90,7 @@ export default function AdminLayout() {
   if (isLoggedOut) return null;
 
   const setRail = (next: boolean) => {
-    setIsRail(next);
+    setRailPreference(next);
     try {
       localStorage.setItem(RAIL_KEY, next ? "1" : "0");
     } catch {
@@ -86,9 +100,31 @@ export default function AdminLayout() {
 
   const isModalDrawer = !isDesktop && isDrawerOpen;
   const collapsed = isDesktop && isRail;
-  const pageIcon = findPageIcon(
-    location.pathname,
-    new URLSearchParams(location.search).get("type") ?? "",
+  const type = new URLSearchParams(location.search).get("type") ?? "";
+  const pageIcon = findPageIcon(location.pathname, type);
+  const showTabs =
+    !isDesktop && !isInnerPage(location.pathname, location.search);
+
+  // The server checks every request; this keeps a typed address from opening a
+  // page the menu hides. Unknown role: the details are still loading.
+  const role = userDetails?.role;
+  const canOpen = !role || canOpenPage(location.pathname, type, role);
+  const isHome = ["/", ROUTES.HOME].includes(location.pathname);
+  const page = canOpen ? (
+    <Outlet />
+  ) : isHome ? (
+    <Navigate to={firstPageOf(role)} replace />
+  ) : (
+    <EmptyState
+      icon={<FiLock />}
+      title="You don't have access to this page"
+      message="Ask a super admin if you need it for your work."
+      action={
+        <Link to={firstPageOf(role)} className={buttonClass("primary")}>
+          Go to your first page
+        </Link>
+      }
+    />
   );
 
   return (
@@ -110,7 +146,7 @@ export default function AdminLayout() {
         className={
           isDesktop
             ? `h-full shrink-0 bg-brand-700 ${collapsed ? "w-16" : "w-60"}`
-            : `fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-brand-700 transition-[translate] duration-200 ease-out ${
+            : `fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] bg-brand-700 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-[translate] duration-200 ease-out ${
                 isDrawerOpen ? "translate-x-0" : "-translate-x-full"
               }`
         }
@@ -140,10 +176,9 @@ export default function AdminLayout() {
       >
         <Navbar
           isDesktop={isDesktop}
-          isSidebarOpen={isDesktop ? !isRail : isDrawerOpen}
-          onToggleSidebar={() =>
-            isDesktop ? setRail(!isRail) : setIsDrawerOpen(true)
-          }
+          isInnerPage={!isDesktop && !showTabs}
+          isSidebarOpen={!isRail}
+          onToggleSidebar={() => setRail(!isRail)}
           overAllCount={data as OverAllCountResponseType}
         />
         {/* The one page scroller. Definite height: pages that use h-full fill this
@@ -154,14 +189,25 @@ export default function AdminLayout() {
           id="main-content"
           ref={contentRef}
           tabIndex={-1}
-          className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-canvas p-4 outline-none lg:p-6 pointer-fine:pr-1 pointer-fine:[scrollbar-gutter:stable] lg:pointer-fine:pr-3"
+          className={`relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-canvas p-4 outline-none lg:p-6 pointer-fine:pr-1 pointer-fine:[scrollbar-gutter:stable] lg:pointer-fine:pr-3 ${
+            showTabs ? "[--safe-bottom:0px]" : ""
+          }`}
         >
           <PageBoundary resetKey={location.pathname}>
             <PageIconContext.Provider value={pageIcon}>
-              <Outlet />
+              {page}
             </PageIconContext.Provider>
           </PageBoundary>
         </main>
+        {showTabs ? (
+          <AppTabBar
+            role={role ?? ""}
+            activeHref={findActiveHref(location.pathname, type)}
+            overAllCount={data as OverAllCountResponseType}
+            isMenuOpen={isDrawerOpen}
+            onOpenMenu={() => setIsDrawerOpen(true)}
+          />
+        ) : null}
       </div>
     </div>
   );

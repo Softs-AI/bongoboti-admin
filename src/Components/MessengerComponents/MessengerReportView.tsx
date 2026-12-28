@@ -191,6 +191,7 @@ const CasesPanel = ({ cases }: { cases: MessengerReport["cases"] }) => (
     <DataTable
       bare
       label="Who settled what"
+      cards={false}
       rows={caseRows(cases)}
       rowKey={(row) => row.name}
       columns={caseColumns}

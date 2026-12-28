@@ -241,6 +241,7 @@ const UsersOverview = () => {
     {
       key: "contact",
       header: "Contact",
+      wideOnPhone: true,
       cell: (user) =>
         user.mobileNumber || user.email ? (
           <>
@@ -270,6 +271,7 @@ const UsersOverview = () => {
     {
       key: "address",
       header: "Address",
+      wideOnPhone: true,
       cell: (user) => {
         const ip = parseIp(user.userIpAddress);
         const address = [user.district, user.deliveryAddress]
@@ -473,16 +475,21 @@ const UsersOverview = () => {
       />
 
       <FilterBar
+        search={{
+          icon: <FiPhone />,
+          inputMode: "tel",
+          placeholder: "Phone number",
+          value: phoneNumber,
+          onSubmit: (value) => goTo({ phoneNumber: value }),
+          className: "min-w-0 max-sm:flex-1 sm:w-44",
+        }}
+        foldedCount={
+          [name, referralCode, segment !== "all", sort !== "newest"].filter(
+            Boolean,
+          ).length
+        }
         onClear={hasFilters ? () => navigate(ROUTES.USERS.HOME) : undefined}
       >
-        <SearchField
-          icon={<FiPhone />}
-          inputMode="tel"
-          placeholder="Phone number"
-          value={phoneNumber}
-          onSubmit={(value) => goTo({ phoneNumber: value })}
-          className="w-full sm:w-44"
-        />
         <SearchField
           icon={<FiUser />}
           placeholder="Customer name"

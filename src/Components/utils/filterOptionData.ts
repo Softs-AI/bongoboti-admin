@@ -8,6 +8,7 @@ export interface Option {
 export const adminTypeList: Option[] = [
   { value: "super-admin", label: "Super Admin" },
   { value: "admin", label: "Admin" },
+  { value: "manager", label: "Manager" },
   { value: "collaborator", label: "Collaborator" },
   { value: "content-manager", label: "Content Manager" },
   { value: "biller", label: "Biller" },

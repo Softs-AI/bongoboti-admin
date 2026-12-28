@@ -193,6 +193,7 @@ const ManageAdminOverview = () => {
           {
             key: "address",
             header: "Address",
+            wideOnPhone: true,
             className: "max-w-80",
             cell: (member) =>
               member.deliveryAddress ? (

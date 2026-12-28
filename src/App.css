@@ -111,6 +111,21 @@
     }
   }
 
+  /* Phones: every control is large enough for a thumb. */
+  @media (width < 40rem) {
+    :root {
+      --control-sm: 2.25rem;
+      --control-md: 2.5rem;
+      --control-lg: 2.75rem;
+      --text-title: 1.25rem;
+      --text-title--line-height: 1.625rem;
+    }
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     width: 100%;
     font-family: var(--font-sans);

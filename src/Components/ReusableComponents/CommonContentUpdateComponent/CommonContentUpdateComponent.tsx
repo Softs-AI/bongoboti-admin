@@ -54,7 +54,7 @@ const CommonContentUpdateComponent = ({
     <div>
       <PageHeader
         title={label}
-        description="Shown on the public website as soon as it is saved."
+        description="Saved here only. The website does not show this text yet."
         actions={
           <Button
             variant="primary"

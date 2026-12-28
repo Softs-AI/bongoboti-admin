@@ -13,7 +13,7 @@ export const readCookie = () => {
 
 axios.interceptors.request.use(
   (config) => {
-    let accessToken = readCookie();
+    const accessToken = readCookie();
     if (accessToken) {
       config.headers["Authorization"] = `Bearer ${accessToken}`;
     }
@@ -29,7 +29,6 @@ axios.interceptors.response.use(
     return response;
   },
   (error) => {
-    console.log(error);
     const message =
       error?.response?.data?.message ||
       error?.response?.data?.error?.message ||

@@ -153,7 +153,11 @@ const OrderRowDetails = ({
         </p>
         <dl className="m-0 mt-2 border-t border-line pt-2">
           <Line label="Order source">{order.createdFrom || "–"}</Line>
-          <Line label="Customer source">{order.customerSource || "–"}</Line>
+          <Line label="Customer source">
+            {order.customerSource === "not-found"
+              ? "Unknown"
+              : order.customerSource || "–"}
+          </Line>
           {hasIp || isIpBlocked ? (
             <Line label="IP">
               <span className="flex min-w-0 items-center justify-end">

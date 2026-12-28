@@ -277,6 +277,7 @@ const BongobotikaChatsOverview = () => {
             {
               key: "message",
               header: "First message",
+              wideOnPhone: true,
               cell: (row) => (
                 <CellMain
                   className="max-w-md"

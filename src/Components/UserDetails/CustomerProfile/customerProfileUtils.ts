@@ -72,7 +72,7 @@ export const customerSegment = (stats: {
 
 /** userIpAddress is stored either as a plain IP or as {"at","value"} JSON. */
 export const parseIp = (raw?: string) => {
-  if (!raw) return "";
+  if (!raw || raw === "not-found") return "";
   try {
     const parsed = JSON.parse(raw);
     return typeof parsed?.value === "string" ? parsed.value : raw;

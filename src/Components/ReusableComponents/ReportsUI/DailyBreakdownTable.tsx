@@ -76,6 +76,7 @@ const DailyBreakdownTable = ({
     <DataTable
       bare
       label="Day by day"
+      cards={false}
       rows={report}
       rowKey={(row) => row.date}
       columns={columns}

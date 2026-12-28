@@ -252,7 +252,8 @@ const AdvanceAiPage = () => {
   );
 
   return (
-    <div className="@container relative flex h-full min-h-[420px] overflow-hidden rounded-lg border border-line bg-canvas shadow-panel">
+    // On a phone it fills the page area edge to edge, like a chat app.
+    <div className="@container relative flex h-full min-h-[420px] overflow-hidden rounded-lg border border-line bg-canvas shadow-panel max-sm:absolute max-sm:inset-0 max-sm:h-auto max-sm:min-h-0 max-sm:rounded-none max-sm:border-0">
       <aside className="hidden w-64 shrink-0 border-r border-line bg-surface @3xl:block">
         {history}
       </aside>

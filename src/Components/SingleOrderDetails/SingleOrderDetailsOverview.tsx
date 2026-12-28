@@ -201,7 +201,8 @@ const SingleOrderDetailsOverview = ({ orderId }: { orderId: string }) => {
         description={[
           formatOrderDate(order.createdAt),
           order.paymentMethod || "Payment method not set",
-          order.customerSource ? `from ${order.customerSource}` : "",
+          order.customerSource && order.customerSource !== "not-found"
+            ? `from ${order.customerSource}` : "",
         ]
           .filter(Boolean)
           .join(", ")}

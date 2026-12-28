@@ -106,6 +106,7 @@ const SmsDashboard = () => {
           {
             key: "message",
             header: "Message",
+            wideOnPhone: true,
             width: "50%",
             className: "align-top text-gray-900",
             cell: (sms) => (
