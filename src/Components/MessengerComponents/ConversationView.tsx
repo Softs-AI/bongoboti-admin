@@ -3,13 +3,14 @@ import {
   getMessengerConversation,
   markMessengerRead,
   MESSENGER_KEY,
+  sendOrderUpdate,
   setMessengerAi,
   settleMessengerConversation,
 } from "@/services/messengerServices";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { FiAlertTriangle, FiArrowLeft, FiCheck, FiClock, FiCpu, FiList, FiUser } from "react-icons/fi";
+import { FiAlertTriangle, FiArrowLeft, FiCheck, FiClock, FiCpu, FiList, FiPackage, FiUser } from "react-icons/fi";
 import { errorText } from "../Assistant/settings/errorText";
 import { ConductButton } from "./Conduct";
 import ConversationNotice from "./ConversationNotice";
@@ -81,6 +82,12 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
     mutationFn: settleMessengerConversation,
     onSuccess: refresh,
     onError: (cause) => toast.error(errorText(cause)),
+  });
+  const update = useMutation({
+    mutationFn: sendOrderUpdate,
+    onSuccess: () => toast.success("Order update sent."),
+    onError: (cause) => toast.error(errorText(cause)),
+    onSettled: refresh,
   });
   const paused = Boolean(conversation?.aiPausedUntil && new Date(conversation.aiPausedUntil) > new Date());
 
@@ -177,6 +184,19 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
           {conversation.humanReason}
         </ConversationNotice>
       ) : null}
+      {conversation.lateUpdate && latest.canReply ? (
+        <ConversationNotice
+          icon={<FiPackage />}
+          title="Order update ready to send"
+          action={
+            <Button size="sm" loading={update.isLoading} onClick={() => update.mutate(id)}>
+              Send update
+            </Button>
+          }
+        >
+          <span className="block max-h-32 overflow-y-auto whitespace-pre-line">{conversation.lateUpdate.text}</span>
+        </ConversationNotice>
+      ) : null}
       {latest.restricted ? (
         <ConversationNotice tone="warning" icon={<FiAlertTriangle />} title="Meta has paused messages from your Page">
           A reply from here may not go out. If it is urgent, call the customer.
@@ -223,7 +243,7 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
           <ReplyBox id={id} />
         ) : (
           <p className="m-0 text-ui text-gray-500">
-            24 hours have passed since the customer&apos;s last message. You can reply when they write again.
+            7 days have passed since the customer&apos;s last message. You can reply when they write again.
           </p>
         )}
       </div>

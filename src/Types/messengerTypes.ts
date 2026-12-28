@@ -16,6 +16,8 @@ export interface MessengerConversation {
   lastCustomerMessageAt?: string;
   /** When the customer last had the chat open. */
   customerReadAt?: string;
+  /** An order update that Meta takes only from a person, as 24 hours have passed. */
+  lateUpdate?: { text: string; at: string };
   /** Missing until the AI has read the chat for behaviour. */
   conduct?: CustomerConduct;
 }
@@ -119,7 +121,7 @@ export interface MessengerConversationResponse {
   conversation: MessengerConversation;
   messages: MessengerMessage[];
   hasOlder: boolean;
-  /** False once 24 hours have passed since the customer last wrote. */
+  /** False once 7 days have passed since the customer last wrote. */
   canReply: boolean;
   /** The switch for the whole Page. */
   aiEnabled: boolean;

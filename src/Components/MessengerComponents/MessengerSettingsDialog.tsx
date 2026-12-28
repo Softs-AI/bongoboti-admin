@@ -147,7 +147,7 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
         {settings.orderUpdates ? (
           <Alert
             tone={settings.lateUpdates ? "success" : "warning"}
-            title={settings.lateUpdates ? "Updates go out after 24 hours too" : "Updates stop 24 hours after the customer last wrote"}
+            title={settings.lateUpdates ? "Updates go out after 24 hours too" : "After 24 hours, staff send the updates"}
             action={
               settings.lateUpdates ? undefined : (
                 <Button size="sm" loading={lateUpdates.isLoading} onClick={() => lateUpdates.mutate()}>
@@ -158,7 +158,7 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
           >
             {settings.lateUpdates
               ? null
-              : "Meta has to approve the messages for later. The Page token needs the permission page_utility_messaging."}
+              : "They wait in the chat for 7 days, for one click. To send them automatically, Meta has to approve the messages. The Page token needs the permission page_utility_messaging."}
           </Alert>
         ) : null}
       </section>

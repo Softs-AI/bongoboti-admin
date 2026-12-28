@@ -56,6 +56,7 @@ const TYPE_OPTIONS = [
   { value: "product_deleted", label: "Product deleted" },
   { value: "messenger_needs_human", label: "Messenger: needs a person" },
   { value: "messenger_order_draft", label: "Messenger: order draft" },
+  { value: "messenger_order_update", label: "Messenger: order update" },
   { value: "confirmation_call", label: "Confirmation call" },
 ];
 

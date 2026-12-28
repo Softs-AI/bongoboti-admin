@@ -33,6 +33,9 @@ export const getMessengerTimeline = (id: string, before?: string) =>
 export const replyInMessenger = ({ id, text }: { id: string; text: string }) =>
   axios.post(`${URL}/conversations/${id}/reply`, { text });
 
+/** Sends the order update that waits in this chat. */
+export const sendOrderUpdate = (id: string) => axios.post(`${URL}/conversations/${id}/order-update`);
+
 export const sendMessengerFile = ({ id, file }: { id: string; file: Blob }) =>
   axios.post(`${URL}/conversations/${id}/file`, file, { headers: { "Content-Type": file.type } });
 
