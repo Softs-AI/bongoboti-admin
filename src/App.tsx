@@ -163,6 +163,7 @@ const CouriersPage = lazy(() => import("./pages/CouriersPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const AdminSessionsPage = lazy(() => import("./pages/AdminSessionsPage"));
 const MessengerInboxPage = lazy(() => import("./pages/MessengerInboxPage"));
+const AutomationPage = lazy(() => import("./pages/AutomationPage"));
 const CallsPage = lazy(() => import("./pages/CallsPage"));
 const MessengerReportPage = lazy(() => import("./pages/MessengerReportPage"));
 const ProductKnowledgePage = lazy(() => import("./pages/ProductKnowledgePage"));
@@ -201,6 +202,7 @@ function App() {
             {/* The page's earlier address, for saved links. */}
             <Route path="dalal-chat" element={<Navigate to={ROUTES.ADVANCE_AI} replace />} />
             <Route path="messenger" element={<MessengerInboxPage />} />
+            <Route path="automation" element={<AutomationPage />} />
             <Route path="calls" element={<CallsPage />} />
             <Route path="messenger/report" element={<MessengerReportPage />} />
             <Route path="messenger/knowledge" element={<ProductKnowledgePage />} />

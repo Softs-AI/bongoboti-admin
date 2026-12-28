@@ -44,6 +44,8 @@ export const TYPE_LABELS: Record<string, string> = {
   messenger_needs_human: "Messenger: needs a person",
   messenger_order_draft: "Messenger: order draft",
   messenger_order_update: "Messenger: order update",
+  messenger_assigned: "Messenger: customer given",
+  automation: "Automation",
   confirmation_call: "Confirmation call",
 };
 

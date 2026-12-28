@@ -100,6 +100,7 @@ export const ROUTES = {
   ADVANCE_AI: "/advance-ai",
   MESSENGER: "/messenger",
   CALLS: "/calls",
+  AUTOMATION: "/automation",
   MESSENGER_REPORT: "/messenger/report",
   MESSENGER_KNOWLEDGE: (productId?: string) => `/messenger/knowledge${productId ? `?product=${productId}` : ""}`,
 

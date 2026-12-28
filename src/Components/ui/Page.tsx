@@ -4,24 +4,20 @@ import { PageIconContext } from "./pageIcon";
 import { ReactNode, useContext } from "react";
 
 /** The page's menu icon on a weave tile. */
-export const PageIcon = ({ size = "md" }: { size?: "sm" | "md" }) => {
+export const PageIcon = () => {
   const Icon = useContext(PageIconContext);
   return (
     <span
       aria-hidden
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-brand-600 text-white shadow-primary outline-3 outline-brand-100 ${
-        size === "sm" ? "size-9 rounded-md" : "size-12 rounded-lg sm:size-14"
-      }`}
+      className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-brand-600 text-white shadow-primary outline-3 outline-brand-100"
     >
       <Motif size={28} className="text-white/18" />
-      <Icon
-        className={`relative ${size === "sm" ? "size-4.5" : "size-5.5 sm:size-6"}`}
-      />
+      <Icon className="relative size-4.5" />
     </span>
   );
 };
 
-/** Heading band at the top of every page. The icon is the page's menu icon. */
+/** Heading band at the top of every page: one line on a wide screen, so the page gets the height. The icon is the page's menu icon. */
 export const PageHeader = ({
   title,
   count,
@@ -40,7 +36,7 @@ export const PageHeader = ({
   className?: string;
 }) => (
   <header
-    className={`relative mb-5 flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-line bg-surface px-4 py-4 shadow-panel sm:min-h-22 sm:px-5 ${className}`}
+    className={`relative mb-3 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-lg border border-line bg-surface px-4 py-1.5 shadow-panel lg:flex-nowrap ${className}`}
   >
     <div
       aria-hidden
@@ -48,10 +44,10 @@ export const PageHeader = ({
     >
       <Motif size={44} className="text-brand-600/12" />
     </div>
-    <div className="relative flex min-w-0 items-center gap-3.5 sm:gap-4">
+    <div className="relative flex min-w-0 flex-1 basis-48 items-center gap-3.5">
       <PageIcon />
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <div className="min-w-0 flex-1 2xl:flex 2xl:items-center 2xl:gap-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 2xl:max-w-2/3 2xl:shrink-0">
           <h1 className="min-w-0 text-title font-semibold break-words text-gray-900">
             {title}
           </h1>
@@ -63,14 +59,17 @@ export const PageHeader = ({
           {status}
         </div>
         {description ? (
-          <div className="mt-0.5 max-w-[70ch] text-sm wrap-anywhere text-gray-500">
+          <div
+            title={typeof description === "string" ? description : undefined}
+            className="line-clamp-2 text-xs wrap-anywhere text-gray-500 lg:line-clamp-1 2xl:min-w-0 2xl:flex-1 2xl:border-l 2xl:border-line 2xl:py-1 2xl:pl-4 2xl:text-ui"
+          >
             {description}
           </div>
         ) : null}
       </div>
     </div>
     {actions ? (
-      <div className="relative flex flex-wrap items-center gap-2 has-[>.w-full]:w-full sm:has-[>.w-full]:w-auto">
+      <div className="relative flex flex-wrap items-center gap-2 has-[>.w-full]:w-full lg:shrink-0 sm:has-[>.w-full]:w-auto">
         {actions}
       </div>
     ) : null}

@@ -20,6 +20,28 @@ export interface MessengerConversation {
   lateUpdate?: { text: string; at: string };
   /** Missing until the AI has read the chat for behaviour. */
   conduct?: CustomerConduct;
+  /** The member of staff who looks after this customer. */
+  assignedTo?: { id: string; name: string };
+  /** Staff put it on top of the list. */
+  urgent?: boolean;
+  /** No automatic follow-ups for this customer. */
+  noFollowUps?: boolean;
+  /** Only staff see these. Not in the list. */
+  notes?: MessengerNote[];
+}
+
+export interface MessengerNote {
+  _id: string;
+  text: string;
+  by: string;
+  byId: string;
+  at: string;
+}
+
+export interface InboxPerson {
+  id: string;
+  name: string;
+  role: string;
 }
 
 export type ConductKind = "rude" | "insult" | "sexual" | "hate" | "threat";
@@ -100,13 +122,48 @@ export interface MessengerMessage {
 }
 
 export type MessengerFilter = "all" | "human" | "draft";
+/** Narrows the list further. */
+export type MessengerOnly = "" | "unread" | "urgent" | "mine" | "unassigned" | "order_pending" | "order_progress" | "order_likely";
 
 export interface MessengerListResponse {
-  results: (MessengerConversation & { hasDraft: boolean })[];
+  results: (MessengerConversation & {
+    hasDraft: boolean;
+    order?: {
+      /** Orders made in this chat. */
+      count: number;
+      /** Of the newest one, or "". */
+      lastStatus: string;
+      /** Nothing ordered yet, but the AI reads in the chat that they are about to. */
+      likely: boolean;
+    };
+  })[];
   totalCount: number;
   totalPage: number;
   needsHumanCount: number;
   restriction?: MessengerRestriction | null;
+}
+
+/** Cancelled, returned and refunded are "lost". */
+export type OrderGroup = "pending" | "progress" | "delivered" | "lost";
+
+export interface MessengerCustomerOrders {
+  counts: Record<"total" | OrderGroup | "openAmount" | "deliveredAmount", number>;
+  hasDraft: boolean;
+  likely: boolean;
+  userId: string;
+  /** Newest first. */
+  orders: {
+    orderId: string;
+    status: string;
+    group: OrderGroup;
+    total: number;
+    createdAt: string;
+    /** Made in this chat; else found by the mobile number. */
+    here: boolean;
+    courier: string;
+    trackingUrl: string;
+    items: { name: string; quantity: number; image: string }[];
+  }[];
 }
 
 /** Meta does not let the Page send anything for now. */
@@ -231,6 +288,18 @@ export interface MessengerReport {
       unrated: number;
       list: (CustomerConduct & Pick<MessengerConversation, "name" | "psid"> & { id: string })[];
     };
+  };
+  /** Times that the AI called for a person. */
+  cases: {
+    opened: number;
+    settled: number;
+    /** Median, from the call until somebody settled it. */
+    settleSeconds: number | null;
+    /** Now, not in the period. */
+    waiting: number;
+    people: { name: string; settled: number; settleSeconds: number | null }[];
+    /** Customers given to each person now. */
+    workload: { name: string; customers: number; waiting: number }[];
   };
   days: { date: string; ai: number; team: number; orders: number }[];
   /** `calls` counts repeats; the rest count each order's last call. */

@@ -253,9 +253,9 @@ applied, and `active={[{key,label,value,onRemove}]}` for filters the controls do
 
 ## 8. Layout
 
-- Every page starts with `PageHeader`: a white band with the page's sidebar icon in
-  a maroon weave tile, then title, count, description and actions
-  over a faint weave. No back link: the sidebar and the header breadcrumb do that. The icon comes from `findPageIcon`
+- Every page starts with `PageHeader`: a white band, one line of about 56px on a wide screen (the description goes under the title below `2xl`), with
+  the page's sidebar icon in a maroon weave tile, then title, count, description and actions
+  over a faint weave. Keep the description to one short sentence: it is cut at one line. No back link: the sidebar and the header breadcrumb do that. The icon comes from `findPageIcon`
   in `DashboardMenu/menu.ts`; a page outside the menu gets a line in `ICONS_BY_PATH`.
 
 - The shell gives the page `p-4 lg:p-6` and a definite height. Pages add no outer

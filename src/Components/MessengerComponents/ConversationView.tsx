@@ -1,4 +1,4 @@
-import { Avatar, Button, ErrorState, formatDayTime, IconButton, Motif, Skeleton, Switch } from "@/Components/ui";
+import { Avatar, Badge, Button, ErrorState, formatDayTime, IconButton, Motif, Skeleton, Switch } from "@/Components/ui";
 import {
   getMessengerConversation,
   markMessengerRead,
@@ -10,11 +10,13 @@ import {
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { FiAlertTriangle, FiArrowLeft, FiCheck, FiClock, FiCpu, FiList, FiPackage, FiUser } from "react-icons/fi";
+import { FiAlertTriangle, FiArrowLeft, FiCheck, FiClock, FiCpu, FiList, FiPackage, FiShoppingBag, FiUser, FiUserCheck } from "react-icons/fi";
 import { errorText } from "../Assistant/settings/errorText";
 import { ConductButton } from "./Conduct";
 import ConversationNotice from "./ConversationNotice";
 import CustomerHistory from "./CustomerHistory";
+import CustomerOrders from "./CustomerOrders";
+import ConversationHandling from "./ConversationHandling";
 import DraftPanel from "./DraftPanel";
 import MessageList from "./MessageList";
 import ReplyBox from "./ReplyBox";
@@ -23,6 +25,8 @@ import { customerName } from "./messengerUtils";
 const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) => {
   const queryClient = useQueryClient();
   const endRef = useRef<HTMLDivElement>(null);
+  const [ordersOpen, setOrdersOpen] = useState(false);
+  const [handlingOpen, setHandlingOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const query = useInfiniteQuery({
@@ -120,13 +124,24 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
         <Avatar name={customerName(conversation)} size="md" />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2 @max-md:flex-col @max-md:items-start @max-md:gap-1">
-            <h2 className="m-0 max-w-full truncate text-heading font-semibold text-gray-900">{customerName(conversation)}</h2>
+            <h2 className="m-0 flex max-w-full min-w-0 text-heading font-semibold text-gray-900">
+              <button
+                type="button"
+                title="Show their orders"
+                onClick={() => setOrdersOpen(true)}
+                className="min-w-0 truncate rounded-sm text-left underline-offset-2 hover:text-brand-600 hover:underline"
+              >
+                {customerName(conversation)}
+              </button>
+            </h2>
             <ConductButton conduct={conversation.conduct} />
+            {conversation.urgent ? <Badge tone="danger">Urgent</Badge> : null}
           </div>
           {/* On a phone the switch and the notices below say the same. */}
           <p className="m-0 mt-0.5 flex items-center gap-1.5 text-xs text-gray-500 @max-md:hidden">
             <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${aiAnswers ? "bg-emerald-500" : "bg-gray-400"}`} />
             {aiAnswers ? "AI is answering" : latest.restricted ? "Messages paused by Meta" : "Staff answers"}
+            {conversation.assignedTo ? <span className="truncate">· given to {conversation.assignedTo.name}</span> : null}
           </p>
         </div>
         <label
@@ -147,6 +162,20 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
             onChange={(aiOn) => ai.mutate({ id, aiOn })}
           />
         </label>
+        {/* On a phone the name opens them. */}
+        <span className="@max-md:hidden">
+          <IconButton size="md" label="Orders" className="border border-field bg-surface" onClick={() => setOrdersOpen(true)}>
+            <FiShoppingBag aria-hidden className="size-4" />
+          </IconButton>
+        </span>
+        <IconButton
+          size="md"
+          label={conversation.notes?.length ? `Person and notes (${conversation.notes.length})` : "Person and notes"}
+          className={`border bg-surface ${conversation.notes?.length ? "border-brand-200 text-brand-700" : "border-field"}`}
+          onClick={() => setHandlingOpen(true)}
+        >
+          <FiUserCheck aria-hidden className="size-4" />
+        </IconButton>
         <IconButton
           size="md"
           label="Customer history"
@@ -156,6 +185,8 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
           <FiList aria-hidden className="size-4" />
         </IconButton>
       </header>
+      <CustomerOrders id={id} name={customerName(conversation)} open={ordersOpen} onClose={() => setOrdersOpen(false)} />
+      <ConversationHandling conversation={conversation} open={handlingOpen} onClose={() => setHandlingOpen(false)} />
       <CustomerHistory
         id={id}
         name={customerName(conversation)}

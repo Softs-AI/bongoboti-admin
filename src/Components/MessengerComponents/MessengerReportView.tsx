@@ -157,6 +157,49 @@ const rowsOf = ({ ai, people }: MessengerReport): Row[] => [
   })),
 ];
 
+const caseColumns: Column<CaseRow>[] = [
+  { key: "name", header: "Who", sticky: "left", cell: (row) => <CellMain title={row.name} /> },
+  { key: "settled", header: "Settled", align: "right", cell: (row) => <CellFigure value={formatNumber(row.settled)} /> },
+  { key: "time", header: "Usual time to settle", align: "right", cell: (row) => <CellFigure value={time(row.settleSeconds)} /> },
+  {
+    key: "now",
+    header: "Customers now",
+    align: "right",
+    cell: (row) => <CellFigure value={formatNumber(row.customers)} meta={row.waiting ? `${formatNumber(row.waiting)} waiting` : undefined} />,
+  },
+];
+
+type CaseRow = { name: string; settled: number; settleSeconds: number | null; customers: number; waiting: number };
+
+const caseRows = ({ people, workload }: MessengerReport["cases"]): CaseRow[] =>
+  [...new Set([...people, ...workload].map(({ name }) => name))].map((name) => ({
+    settled: 0,
+    settleSeconds: null,
+    customers: 0,
+    waiting: 0,
+    ...people.find((person) => person.name === name),
+    ...workload.find((person) => person.name === name),
+    name: name || "Unknown",
+  }));
+
+const CasesPanel = ({ cases }: { cases: MessengerReport["cases"] }) => (
+  <Panel
+    flush
+    title="Customers who needed a person"
+    description={`${formatNumber(cases.opened)} calls for a person and ${formatNumber(cases.settled)} settled in this period. ${formatNumber(cases.waiting)} waiting now. Counted since this figure was added.`}
+  >
+    <DataTable
+      bare
+      label="Who settled what"
+      rows={caseRows(cases)}
+      rowKey={(row) => row.name}
+      columns={caseColumns}
+      minWidth={560}
+      empty={<EmptyState title="Nothing settled yet" message="A customer counts once staff reply or mark the conversation as done." />}
+    />
+  </Panel>
+);
+
 const ReportBody = ({ report }: { report: MessengerReport }) => {
   const { ai, team, total, calls, days } = report;
   const dates = days.map(({ date }) => shortenDateLabel(date));
@@ -197,6 +240,8 @@ const ReportBody = ({ report }: { report: MessengerReport }) => {
       >
         <DataTable bare label="Results of the AI and each person" rows={rowsOf(report)} rowKey={(row) => row.key} columns={columns} minWidth={1080} />
       </Panel>
+
+      {report.cases ? <CasesPanel cases={report.cases} /> : null}
 
       <BehaviourPanels behaviour={report.behaviour} />
 

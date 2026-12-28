@@ -268,7 +268,7 @@ const OrdersList = () => {
           <Motif size={44} className="text-brand-600/12" />
         </div>
         <div className="relative flex h-14 items-center gap-3.5">
-          <PageIcon size="sm" />
+          <PageIcon />
           <h1 className="text-title font-semibold text-gray-900">Orders</h1>
         </div>
         <Link

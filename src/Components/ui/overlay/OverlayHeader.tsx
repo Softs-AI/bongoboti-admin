@@ -23,7 +23,7 @@ export const OverlayHeader = ({
       <Motif size={44} className="text-brand-600/10" />
     </div>
     <div className="relative flex min-w-0 items-center gap-3.5">
-      <PageIcon size="sm" />
+      <PageIcon />
       <div className="min-w-0">
         <DialogTitle className="text-base leading-6 font-semibold break-words text-gray-900">
           {title}

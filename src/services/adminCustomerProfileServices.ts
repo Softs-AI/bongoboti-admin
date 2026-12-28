@@ -157,6 +157,19 @@ export interface CustomerProfile {
     incompleteCheckouts: number;
   };
   timeline: CustomerTimelineEvent[];
+  /** Null when none of their orders was made in Messenger. */
+  messenger?: {
+    conversationId: string;
+    lastMessageAt: string;
+    assignedTo: string;
+    /** 0 to 100. */
+    rating: number | null;
+    summary: string;
+    facts: string[];
+    mood: string;
+    stage: string;
+    cases: { _id: string; reason: string; openedAt: string; closedAt?: string; closedBy?: string }[];
+  } | null;
 }
 
 export const getAdminCustomerProfileApi = (userId: string) => ({

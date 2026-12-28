@@ -33,6 +33,7 @@ import {
   FiUser,
   FiUserCheck,
   FiUsers,
+  FiZap,
 } from "react-icons/fi";
 
 export type MenuItem = {
@@ -79,6 +80,7 @@ export const SECTION_OF: Record<string, string> = {
   "product-setup": "catalog",
   "product-reviews": "catalog",
   coupons: "marketing",
+  automation: "marketing",
   affiliate: "marketing",
   landing: "marketing",
   "elit-buzz": "marketing",
@@ -304,6 +306,14 @@ export const getMenuItems = (
           href: ROUTES.COUPON_ORDERS,
         },
       ],
+    },
+    {
+      key: "automation",
+      label: "Automation",
+      icon: FiZap,
+      href: ROUTES.AUTOMATION,
+      // Keep in step with ROLES in the backend's AdminAutomationController.
+      roles: ["super-admin", "admin"],
     },
     {
       key: "affiliate",

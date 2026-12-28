@@ -1,6 +1,6 @@
-import { Avatar, Badge, EmptyState, ErrorState, Pagination, SearchField, Skeleton, Tabs } from "@/Components/ui";
+import { Avatar, Badge, EmptyState, ErrorState, FilterSelect, Pagination, SearchField, Skeleton, StatusBadge, Tabs } from "@/Components/ui";
 import { listMessengerConversations, MESSENGER_KEY } from "@/services/messengerServices";
-import { MessengerFilter } from "@/Types/messengerTypes";
+import { MessengerFilter, MessengerOnly } from "@/Types/messengerTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FiInbox } from "react-icons/fi";
@@ -16,13 +16,24 @@ const EMPTY: Record<MessengerFilter, string> = {
   draft: "No order drafts",
 };
 
+const ONLY: { value: Exclude<MessengerOnly, "">; label: string }[] = [
+  { value: "order_pending", label: "Order pending" },
+  { value: "order_progress", label: "Order on its way" },
+  { value: "order_likely", label: "About to order" },
+  { value: "mine", label: "Given to me" },
+  { value: "unassigned", label: "Waiting, given to nobody" },
+  { value: "urgent", label: "Urgent" },
+  { value: "unread", label: "Unread" },
+];
+
 const ConversationList = ({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) => {
   const [filter, setFilter] = useState<MessengerFilter>("all");
+  const [only, setOnly] = useState<MessengerOnly>("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: [MESSENGER_KEY, "list", { filter, search, page }],
-    queryFn: () => listMessengerConversations({ filter, search, page }),
+    queryKey: [MESSENGER_KEY, "list", { filter, only, search, page }],
+    queryFn: () => listMessengerConversations({ filter, only, search, page }),
     keepPreviousData: true,
     refetchInterval: 30_000,
   });
@@ -39,6 +50,17 @@ const ConversationList = ({ selected, onSelect }: { selected: string; onSelect: 
           value={search}
           onSubmit={(value) => {
             setSearch(value.trim());
+            setPage(1);
+          }}
+        />
+        <FilterSelect
+          className="mt-2 w-full"
+          allLabel="All conversations"
+          aria-label="Narrow the list"
+          value={only}
+          options={ONLY}
+          onChange={(value) => {
+            setOnly(value as MessengerOnly);
             setPage(1);
           }}
         />
@@ -68,8 +90,8 @@ const ConversationList = ({ selected, onSelect }: { selected: string; onSelect: 
         ) : !rows.length ? (
           <EmptyState
             icon={<FiInbox />}
-            title={search ? "Nothing matches that search" : EMPTY[filter]}
-            message={!search && filter === "all" ? "Messages to your Facebook Page appear here." : undefined}
+            title={search ? "Nothing matches that search" : only ? "No conversations here" : EMPTY[filter]}
+            message={!search && !only && filter === "all" ? "Messages to your Facebook Page appear here." : undefined}
           />
         ) : (
           <ul className="m-0 list-none space-y-0.5 p-2">
@@ -106,11 +128,20 @@ const ConversationList = ({ selected, onSelect }: { selected: string; onSelect: 
                           </span>
                         ) : null}
                       </span>
-                      {row.needsHuman || row.hasDraft || !row.aiOn ? (
+                      {row.urgent || row.assignedTo || row.order?.lastStatus || row.order?.likely || row.needsHuman || row.hasDraft || !row.aiOn ? (
                         <span className="mt-1.5 flex flex-wrap gap-1">
+                          {row.urgent ? <Badge tone="danger">Urgent</Badge> : null}
                           {row.needsHuman ? <Badge tone="warning">Needs a person</Badge> : null}
-                          {row.hasDraft ? <Badge tone="info">Order draft</Badge> : null}
+                          {row.order?.lastStatus ? (
+                            <StatusBadge
+                              status={row.order.lastStatus}
+                              label={`Order ${row.order.lastStatus.toLowerCase()}${row.order.count > 1 ? ` (${row.order.count} orders)` : ""}`}
+                            />
+                          ) : null}
+                          {row.hasDraft ? <Badge tone="info">Order half done</Badge> : null}
+                          {row.order?.likely ? <Badge tone="success">About to order</Badge> : null}
                           {!row.aiOn && !row.needsHuman ? <Badge>AI off</Badge> : null}
+                          {row.assignedTo ? <Badge>{row.assignedTo.name}</Badge> : null}
                         </span>
                       ) : null}
                     </span>
