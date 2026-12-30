@@ -205,6 +205,23 @@ export const getAssistantSession = async (): Promise<AssistantSession> => {
   return data;
 };
 
+/** How the shop stands now. A part the admin's role may not see is missing. */
+export interface AssistantOverview {
+  sales?: Record<"today" | "week" | "month", { orders: number; amount: number }>;
+  pendingOrders?: { count: number; amount: number };
+  products?: { total: number; low: number; out: number };
+  reviewsWaiting?: number;
+}
+
+/** `incomplete`: some part failed to load. */
+export const getAssistantOverview = async (): Promise<{
+  overview: AssistantOverview;
+  incomplete: boolean;
+}> => {
+  const { data } = await axios.get(`${ASSISTANT_URL}/overview`);
+  return { overview: data?.overview ?? {}, incomplete: data?.incomplete === true };
+};
+
 /** The state of the Gemini key. The server never returns the key itself. */
 export interface AssistantSettings {
   /** "panel": saved on this page. "env": the server's own. */
@@ -264,8 +281,15 @@ export const chooseAssistantModel = async (model: string): Promise<AssistantSett
 };
 
 /** One tiny request with the key and model in use. Fails when Gemini does not answer. */
-export const testAssistantConnection = async (): Promise<{ model: string; durationMs: number }> => {
-  const { data } = await axios.post<{ model: string; durationMs: number }>(`${ASSISTANT_URL}/settings/test`);
+/** `notice` says which model answers instead of the chosen one. */
+export interface AssistantConnectionTest {
+  model: string;
+  durationMs: number;
+  notice?: string;
+}
+
+export const testAssistantConnection = async (): Promise<AssistantConnectionTest> => {
+  const { data } = await axios.post<AssistantConnectionTest>(`${ASSISTANT_URL}/settings/test`);
   return data;
 };
 
@@ -307,7 +331,7 @@ export const setAssistantBudget = async (monthlyBudgetUsd: number | null): Promi
   await axios.put(`${ASSISTANT_URL}/settings/budget`, { monthlyBudgetUsd });
 };
 
-/** How this admin wants Dalal to answer. Each admin has their own. */
+/** How this admin wants Dalal Chat to answer. Each admin has their own. */
 export interface AssistantPreferences {
   nickname: string;
   language: "auto" | "bangla" | "banglish" | "english";
@@ -321,7 +345,7 @@ export interface AssistantPreferences {
 
 export interface AssistantPersonal {
   preferences: AssistantPreferences;
-  /** What Dalal noted about them, newest first. */
+  /** What Dalal Chat noted about them, newest first. */
   notes: { text: string; at: string }[];
 }
 
@@ -335,7 +359,7 @@ export const saveAssistantPersonal = async (preferences: AssistantPreferences): 
   return data;
 };
 
-/** One note, or everything Dalal learned about this admin. */
+/** One note, or everything Dalal Chat learned about this admin. */
 export const forgetAssistantMemory = async (text?: string): Promise<AssistantPersonal> => {
   const { data } = await axios.post<AssistantPersonal>(`${ASSISTANT_URL}/personal/forget`, text === undefined ? {} : { text });
   return data;

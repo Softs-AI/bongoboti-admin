@@ -4,24 +4,23 @@ import { PageIconContext } from "./pageIcon";
 import { ReactNode, useContext } from "react";
 
 /** The page's menu icon on a weave tile. */
-export const PageIcon = ({ size = "md" }: { size?: "sm" | "md" }) => {
+export const PageIcon = () => {
   const Icon = useContext(PageIconContext);
   return (
     <span
       aria-hidden
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-brand-600 text-white shadow-primary outline-3 outline-brand-100 ${
-        size === "sm" ? "size-9 rounded-md" : "size-12 rounded-lg sm:size-14"
-      }`}
+      className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-brand-600 text-white shadow-primary outline-3 outline-brand-100"
     >
       <Motif size={28} className="text-white/18" />
-      <Icon
-        className={`relative ${size === "sm" ? "size-4.5" : "size-5.5 sm:size-6"}`}
-      />
+      <Icon className="relative size-4.5" />
     </span>
   );
 };
 
-/** Heading band at the top of every page. The icon is the page's menu icon. */
+/**
+ * Heading at the top of every page. From `sm` a band with the page's menu icon, one line on a
+ * wide screen; on a phone a plain title on the canvas, like an app screen.
+ */
 export const PageHeader = ({
   title,
   count,
@@ -40,37 +39,43 @@ export const PageHeader = ({
   className?: string;
 }) => (
   <header
-    className={`relative mb-5 flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-line bg-surface px-4 py-4 shadow-panel sm:min-h-22 sm:px-5 ${className}`}
+    className={`relative mb-3 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:min-h-14 sm:gap-x-5 sm:rounded-lg sm:border sm:border-line sm:bg-surface sm:px-4 sm:py-1.5 sm:shadow-panel lg:flex-nowrap ${className}`}
   >
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-y-0 right-0 w-2/3 overflow-hidden rounded-r-lg mask-l-from-10% sm:w-1/2"
+      className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 overflow-hidden rounded-r-lg mask-l-from-10% sm:block"
     >
       <Motif size={44} className="text-brand-600/12" />
     </div>
-    <div className="relative flex min-w-0 items-center gap-3.5 sm:gap-4">
-      <PageIcon />
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+    <div className="relative flex min-w-0 flex-1 basis-48 items-center gap-3.5 max-sm:contents">
+      <span className="hidden sm:contents">
+        <PageIcon />
+      </span>
+      <div className="min-w-0 flex-1 max-sm:contents 2xl:flex 2xl:items-center 2xl:gap-4">
+        <div className="flex min-w-0 flex-wrap max-sm:min-h-(--control-md) max-sm:flex-1 items-center gap-x-2 gap-y-1 sm:gap-x-2.5 2xl:max-w-2/3 2xl:shrink-0">
           <h1 className="min-w-0 text-title font-semibold break-words text-gray-900">
             {title}
           </h1>
           {count !== undefined ? (
-            <span className="rounded-sm bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-600 tabular-nums">
+            <span className="rounded-sm bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-600 tabular-nums max-sm:bg-brand-100 max-sm:px-1.5">
               {typeof count === "number" ? formatNumber(count) : count}
             </span>
           ) : null}
           {status}
         </div>
         {description ? (
-          <div className="mt-0.5 max-w-[70ch] text-sm wrap-anywhere text-gray-500">
+          <div
+            title={typeof description === "string" ? description : undefined}
+            className="line-clamp-2 text-xs wrap-anywhere text-gray-500 max-sm:order-2 max-sm:-mt-1.5 max-sm:basis-full lg:line-clamp-1 2xl:min-w-0 2xl:flex-1 2xl:border-l 2xl:border-line 2xl:py-1 2xl:pl-4 2xl:text-ui"
+          >
             {description}
           </div>
         ) : null}
       </div>
     </div>
     {actions ? (
-      <div className="relative flex flex-wrap items-center gap-2 has-[>.w-full]:w-full sm:has-[>.w-full]:w-auto">
+      // On a phone one action sits beside the title; several share a row under it.
+      <div className="relative flex flex-wrap items-center gap-2 max-sm:order-1 max-sm:not-has-[>:nth-child(2)]:*:px-3 max-sm:has-[>:nth-child(2)]:order-3 max-sm:has-[>:nth-child(2)]:w-full max-sm:has-[>:nth-child(2)]:*:grow max-sm:has-[>.w-full]:order-3 max-sm:has-[>.w-full]:w-full lg:shrink-0">
         {actions}
       </div>
     ) : null}

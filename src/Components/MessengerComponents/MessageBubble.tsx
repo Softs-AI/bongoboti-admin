@@ -1,7 +1,7 @@
-import { formatTaka } from "@/Components/ui";
-import { CLIENT_SIDE_URL } from "@/environment/environment";
 import { MessengerMessage } from "@/Types/messengerTypes";
-import { imageUrl } from "./messengerUtils";
+import MessageQuote from "./MessageQuote";
+import { imageUrl, messageElementId } from "./messengerUtils";
+import ProductCard from "./ProductCard";
 
 /** Without the marks that tell the AI what kind of note it is. */
 const plainNote = (heard: string) =>
@@ -29,10 +29,28 @@ const Attachment = ({ type, url: address, mine }: { type: string; url: string; m
   );
 };
 
-/** One message: text, files and products. Name and time belong to its group. */
-const MessageBubble = ({ message, mine, last }: { message: MessengerMessage; mine: boolean; last: boolean }) => (
-  <div className={`flex max-w-full min-w-0 flex-col gap-1.5 ${mine ? "items-end" : "items-start"}`}>
-    {message.text ? (
+interface MessageBubbleProps {
+  message: MessengerMessage;
+  mine: boolean;
+  last: boolean;
+  /** Set when the message it answers is on the page. */
+  onOpenQuote?: () => void;
+}
+
+/** One message: what it answers, text, files, products and the reaction to it. Name and time belong to its group. */
+const MessageBubble = ({ message, mine, last, onOpenQuote }: MessageBubbleProps) => (
+  <div id={messageElementId(message._id)} className={`flex max-w-full min-w-0 flex-col gap-1.5 ${mine ? "items-end" : "items-start"}`}>
+    {message.replyTo && (message.isReaction || !message.text) ? (
+      <div className="max-w-full rounded-2xl border border-line bg-surface p-1.5 shadow-control">
+        <MessageQuote quote={message.replyTo} reaction={message.isReaction ? message.text : ""} onOpen={onOpenQuote} />
+      </div>
+    ) : null}
+    {message.replyTo && message.text && !message.isReaction ? (
+      <div className={`max-w-full rounded-2xl border border-line bg-surface p-1.5 shadow-control ${last ? "rounded-bl-sm" : ""}`}>
+        <MessageQuote quote={message.replyTo} onOpen={onOpenQuote} />
+        <p className="m-0 px-2.5 pt-2 pb-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-gray-900">{message.text}</p>
+      </div>
+    ) : message.text && !(message.isReaction && message.replyTo) ? (
       <p
         className={`m-0 max-w-full rounded-2xl px-4 py-2.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-line ${
           mine
@@ -50,23 +68,10 @@ const MessageBubble = ({ message, mine, last }: { message: MessengerMessage; min
       <p className="m-0 text-xs break-words whitespace-pre-line text-gray-500">AI understood: {plainNote(message.heard)}</p>
     ) : null}
     {message.products.length ? (
-      <ul className="m-0 list-none divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface p-0 shadow-control">
+      <ul className={`m-0 flex flex-1 list-none flex-wrap gap-2 p-0 ${mine ? "justify-end" : ""}`}>
         {message.products.map((product) => (
           <li key={product.id} className="m-0">
-            <a
-              href={`${CLIENT_SIDE_URL}/product/${product.slug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-3 px-3 py-2 transition-colors hover:bg-gray-50"
-            >
-              {product.mainImageUrl ? (
-                <img src={imageUrl(product.mainImageUrl)} alt="" className="size-10 shrink-0 rounded object-cover" />
-              ) : null}
-              <span className="min-w-0 flex-1 truncate text-ui font-medium text-gray-900">{product.name}</span>
-              <span className="shrink-0 text-ui text-gray-900 tabular-nums">
-                {formatTaka(product.discountPrice || product.price)}
-              </span>
-            </a>
+            <ProductCard product={product} />
           </li>
         ))}
       </ul>
@@ -76,7 +81,8 @@ const MessageBubble = ({ message, mine, last }: { message: MessengerMessage; min
         role="img"
         aria-label={`The customer reacted with ${message.reaction}`}
         title="The customer's reaction"
-        className="rounded-full border border-line bg-surface px-1.5 py-0.5 text-xs leading-none shadow-control"
+        // Sits on the lower edge of the message, as in Messenger.
+        className={`relative z-1 -mt-4 flex size-7 items-center justify-center rounded-full border border-line bg-surface text-base leading-none shadow-control ${mine ? "mr-3" : "ml-3"}`}
       >
         {message.reaction}
       </span>

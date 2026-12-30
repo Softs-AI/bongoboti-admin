@@ -32,7 +32,7 @@ const CategoriesPageOverview = ({
 
   return (
     <CatalogueListPage
-      title={categoryType === "blog" ? "Blog categories" : "Product categories"}
+      title={categoryType === "blog" ? "Blog categories" : "Categories"}
       singular="category"
       plural="categories"
       emptyMessage={`Add your first category to start organising ${

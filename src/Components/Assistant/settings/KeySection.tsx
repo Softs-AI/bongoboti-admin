@@ -49,7 +49,7 @@ const KeySection = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      <SectionTitle title="API key" description="The key Dalal uses to talk to Gemini, for the whole shop." />
+      <SectionTitle title="API key" description="The key Dalal Chat uses to talk to Gemini, for the whole shop." />
       {settings?.source === "none" ? (
         <Alert tone="warning">No API key yet. Dalal Chat cannot reply without one.</Alert>
       ) : settings ? (

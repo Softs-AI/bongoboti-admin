@@ -89,7 +89,7 @@ export const Dialog = ({
           {children}
         </OverlayBody>
         {footer ? (
-          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3.5 max-sm:[&>button]:grow pb-[max(0.875rem,env(safe-area-inset-bottom))]">
             {footer}
           </footer>
         ) : null}

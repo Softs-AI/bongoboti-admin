@@ -10,12 +10,14 @@ import { Fragment, type ReactNode } from "react";
 type Block =
   | { type: "p"; lines: string[] }
   | { type: "h"; text: string }
-  | { type: "ol"; items: string[] }
+  /** `start`: text between two steps splits a list, and the second part counts on. */
+  | { type: "ol"; start: number; items: string[] }
   | { type: "ul"; items: string[] };
 
 const HEADING = /^#{1,6}[ \t]+(.+)$/;
 // "1. ", "2) ", Bangla digits "১. "
-const ORDERED = /^[ \t]*(?:\d{1,2}|[০-৯]{1,2})[.)][ \t]+(.+)$/;
+const ORDERED = /^[ \t]*(\d{1,2}|[০-৯]{1,2})[.)][ \t]+(.+)$/;
+const toNumber = (digits: string) => Number(digits.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d))));
 const BULLET = /^[ \t]*[-*•][ \t]+(.+)$/;
 
 const toBlocks = (text: string): Block[] => {
@@ -42,9 +44,9 @@ const toBlocks = (text: string): Block[] => {
     } else if (ordered) {
       if (current?.type !== "ol") {
         flush();
-        current = { type: "ol", items: [] };
+        current = { type: "ol", start: toNumber(ordered[1]), items: [] };
       }
-      current.items.push(ordered[1]);
+      current.items.push(ordered[2]);
     } else if (bullet) {
       if (current?.type !== "ul") {
         flush();
@@ -140,9 +142,9 @@ export default function AssistantReplyText({ text }: { text: string }) {
                     aria-hidden
                     className="mt-px grid size-5 shrink-0 place-items-center rounded-full bg-gray-100 text-xs font-medium text-gray-700 tabular-nums"
                   >
-                    {index + 1}
+                    {block.start + index}
                   </span>
-                  <span className="sr-only">Step {index + 1}: </span>
+                  <span className="sr-only">Step {block.start + index}: </span>
                   <span className="min-w-0 flex-1 whitespace-pre-wrap">
                     {inline(item)}
                   </span>

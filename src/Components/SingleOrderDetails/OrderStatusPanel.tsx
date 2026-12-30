@@ -4,6 +4,7 @@ import type { OrderDialogKind } from "../Orders/SingleOrderRowComponents/OrderDi
 import { getOrderTrackingUrl } from "../Orders/SingleOrderRowComponents/orderRowHelpers";
 import { Button, Panel, SelectField, StatusBadge } from "../ui";
 import { orderStatusList } from "../utils/filterOptionData";
+import OrderProgress from "./OrderProgress";
 
 interface Props {
   order: AdminSingleOrderDetails;
@@ -33,6 +34,9 @@ const OrderStatusPanel = ({
 
   return (
     <Panel>
+      <div className="mb-5 border-b border-line pb-5">
+        <OrderProgress status={order.orderStatus} />
+      </div>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6">
         <div className="flex min-w-0 items-end gap-2 self-start">
           <SelectField

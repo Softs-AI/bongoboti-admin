@@ -1,7 +1,6 @@
-import { Button, FilterBar, FilterSelect, SearchField } from "@/Components/ui";
+import { FilterBar, FilterSelect, SearchField } from "@/Components/ui";
 import { Option } from "@/Components/utils/filterOptionData";
-import { useState } from "react";
-import { FiHash, FiPhone, FiSliders, FiUser } from "react-icons/fi";
+import { FiHash, FiPhone, FiUser } from "react-icons/fi";
 
 export type OrderFilterKey =
   | "phoneNumber"
@@ -36,10 +35,7 @@ const OrdersFilterBar = ({
   createdFromOptions,
   customerSourceOptions,
 }: Props) => {
-  const [isOpen, setIsOpen] = useState(false);
   const activeCount = Object.values(values).filter(Boolean).length;
-  const foldedCount = activeCount - (values.phoneNumber ? 1 : 0);
-  const fold = isOpen ? "" : "max-sm:hidden";
 
   return (
     <FilterBar
@@ -51,37 +47,22 @@ const OrdersFilterBar = ({
         onSubmit: (value) => onChange("phoneNumber", value),
         className: "min-w-0 max-sm:flex-1 sm:w-40",
       }}
-      onClear={
-        activeCount
-          ? () => {
-              onClear();
-              setIsOpen(false);
-            }
-          : undefined
-      }
+      foldedCount={activeCount - (values.phoneNumber ? 1 : 0)}
+      onClear={activeCount ? onClear : undefined}
     >
-      <Button
-        size="sm"
-        className="sm:hidden"
-        icon={<FiSliders aria-hidden />}
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen((open) => !open)}
-      >
-        Filters{foldedCount ? ` (${foldedCount})` : ""}
-      </Button>
       <SearchField
         icon={<FiUser />}
         placeholder="Customer name"
         value={values.name ?? ""}
         onSubmit={(value) => onChange("name", value)}
-        className={`w-full sm:w-44 ${fold}`}
+        className="w-full sm:w-44"
       />
       <SearchField
         icon={<FiHash />}
         placeholder="Order ID"
         value={values.orderId ?? ""}
         onSubmit={(value) => onChange("orderId", value)}
-        className={`w-full sm:w-36 ${fold}`}
+        className="w-full sm:w-36"
       />
       {statusOptions ? (
         <FilterSelect
@@ -89,7 +70,7 @@ const OrdersFilterBar = ({
           allLabel="All statuses"
           options={statusOptions}
           onChange={(value) => onChange("orderStatus", value)}
-          className={`w-full sm:w-40 ${fold}`}
+          className="w-full sm:w-40"
         />
       ) : null}
       {createdFromOptions ? (
@@ -98,7 +79,7 @@ const OrdersFilterBar = ({
           allLabel="All order sources"
           options={toOptions(createdFromOptions)}
           onChange={(value) => onChange("createdFrom", value)}
-          className={`w-full sm:w-44 ${fold}`}
+          className="w-full sm:w-44"
         />
       ) : null}
       {customerSourceOptions ? (
@@ -107,7 +88,7 @@ const OrdersFilterBar = ({
           allLabel="All customer sources"
           options={toOptions(customerSourceOptions)}
           onChange={(value) => onChange("customerSource", value)}
-          className={`w-full sm:w-48 ${fold}`}
+          className="w-full sm:w-48"
         />
       ) : null}
     </FilterBar>

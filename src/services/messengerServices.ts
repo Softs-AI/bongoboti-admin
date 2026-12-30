@@ -1,10 +1,14 @@
 import { BASE_URL_ADMIN } from "@/environment/environment";
 import {
+  InboxPerson,
   KnowledgePhoto,
   KnowledgeSummary,
+  MessengerTimeline,
   MessengerConversationResponse,
+  MessengerCustomerOrders,
   MessengerFilter,
   MessengerListResponse,
+  MessengerOnly,
   MessengerReport,
   MessengerSettings,
   ProductKnowledge,
@@ -17,7 +21,7 @@ const URL = `${BASE_URL_ADMIN}/messenger`;
 export const MESSENGER_KEY = "messenger";
 export const MESSENGER_SETTINGS_KEY = ["messenger-settings"];
 
-export const listMessengerConversations = (params: { filter: MessengerFilter; search: string; page: number }) =>
+export const listMessengerConversations = (params: { filter: MessengerFilter; only: MessengerOnly; search: string; page: number }) =>
   axios.get<MessengerListResponse>(`${URL}/conversations`, { params }).then(({ data }) => data);
 
 export const getMessengerConversation = (id: string, before?: string) =>
@@ -25,8 +29,18 @@ export const getMessengerConversation = (id: string, before?: string) =>
     .get<MessengerConversationResponse>(`${URL}/conversations/${id}/messages`, { params: { before } })
     .then(({ data }) => data);
 
+/** What the customer chose, ordered and was called about. `before` is the id of the oldest event so far. */
+export const getMessengerTimeline = (id: string, before?: string) =>
+  axios.get<MessengerTimeline>(`${URL}/conversations/${id}/timeline`, { params: { before } }).then(({ data }) => data);
+
+export const getMessengerCustomerOrders = (id: string) =>
+  axios.get<MessengerCustomerOrders>(`${URL}/conversations/${id}/orders`).then(({ data }) => data);
+
 export const replyInMessenger = ({ id, text }: { id: string; text: string }) =>
   axios.post(`${URL}/conversations/${id}/reply`, { text });
+
+/** Sends the order update that waits in this chat. */
+export const sendOrderUpdate = (id: string) => axios.post(`${URL}/conversations/${id}/order-update`);
 
 export const sendMessengerFile = ({ id, file }: { id: string; file: Blob }) =>
   axios.post(`${URL}/conversations/${id}/file`, file, { headers: { "Content-Type": file.type } });
@@ -37,6 +51,26 @@ export const settleMessengerConversation = (id: string) =>
 
 export const setMessengerAi = ({ id, aiOn }: { id: string; aiOn: boolean }) =>
   axios.patch(`${URL}/conversations/${id}`, { aiOn });
+
+/** `assignedTo` is an admin's id, or null for nobody. */
+export const updateMessengerHandling = ({
+  id,
+  ...patch
+}: {
+  id: string;
+  assignedTo?: string | null;
+  urgent?: boolean;
+  noFollowUps?: boolean;
+}) => axios.patch(`${URL}/conversations/${id}`, patch);
+
+/** Staff a conversation can be given to. */
+export const getInboxTeam = () => axios.get<{ results: InboxPerson[] }>(`${URL}/team`).then(({ data }) => data.results);
+
+export const addMessengerNote = ({ id, text }: { id: string; text: string }) =>
+  axios.post(`${URL}/conversations/${id}/notes`, { text });
+
+export const deleteMessengerNote = ({ id, noteId }: { id: string; noteId: string }) =>
+  axios.delete(`${URL}/conversations/${id}/notes/${noteId}`);
 
 export const markMessengerRead = (id: string) => axios.post(`${URL}/conversations/${id}/read`);
 
@@ -79,11 +113,15 @@ export const getMessengerSettings = () =>
   axios.get<MessengerSettings>(`${URL}/settings`).then(({ data }) => data);
 
 export const saveMessengerSettings = (
-  patch: Partial<Pick<MessengerSettings, "appId" | "pageId" | "aiEnabled" | "shopFacts" | "alertEmails">> & {
+  patch: Partial<Pick<MessengerSettings, "appId" | "pageId" | "aiEnabled" | "shopFacts" | "alertEmails" | "orderUpdates">> & {
     pageToken?: string;
     appSecret?: string;
   },
 ) => axios.put<MessengerSettings>(`${URL}/settings`, patch).then(({ data }) => data);
+
+/** Has Meta approve the order updates that go out later than 24 hours. */
+export const allowLateOrderUpdates = () =>
+  axios.post<MessengerSettings>(`${URL}/settings/late-updates`).then(({ data }) => data);
 
 export const testMessengerEmail = () => axios.post(`${URL}/settings/test-email`);
 

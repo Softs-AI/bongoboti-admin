@@ -14,6 +14,9 @@ const FILTERS = [
   { value: "paid", label: "Paid only" },
 ];
 
+/** Mirrors AUTO_MODEL in the backend. */
+const AUTO = "auto";
+
 const priceText = ({ price }: AssistantModel) =>
   price
     ? `$${price.input.toFixed(2)} in, $${price.output.toFixed(2)} out per 1M tokens${price.free ? " when billed" : ""}`
@@ -44,7 +47,7 @@ const ModelSection = () => {
     onSuccess: (next) => {
       queryClient.setQueryData(ASSISTANT_SETTINGS_KEY, next);
       if (next.notice) toast(next.notice, { duration: 10_000 });
-      else toast.success(`Dalal now uses ${next.model}.`);
+      else toast.success(next.model === AUTO ? "Dalal Chat now picks the model for each message." : `Dalal Chat now uses ${next.model}.`);
     },
     // Shown in place; without this the app adds a general error toast.
     onError: () => undefined,
@@ -71,7 +74,7 @@ const ModelSection = () => {
     <div>
       <SectionTitle
         title="Model"
-        description="The Gemini model Dalal thinks with. A choice is tried first, then saved right away. If it is busy or at its limit, a backup model answers."
+        description="The Gemini model Dalal Chat thinks with. Automatic is the quickest. A model you choose is tried first, then saved. If one is slow, busy or at its limit, another answers by itself."
       />
       {settings?.source === "none" ? (
         <EmptyState title="Add an API key first" message="Google lists the models a key can use." />
@@ -79,6 +82,32 @@ const ModelSection = () => {
         <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <>
+          <button
+            type="button"
+            aria-pressed={settings?.model === AUTO}
+            disabled={!settings || choose.isLoading}
+            onClick={() => {
+              if (settings?.model !== AUTO) choose.mutate(AUTO);
+            }}
+            className={`mt-4 flex w-full items-center gap-3 rounded-md border px-3.5 py-3 text-left transition-colors duration-150 disabled:cursor-progress ${
+              settings?.model === AUTO ? "border-brand-600 bg-brand-50" : "border-line bg-surface hover:border-gray-400"
+            }`}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-sm font-medium text-gray-900">Automatic</span>
+                <Badge tone="success">Recommended</Badge>
+              </span>
+              <span className="mt-0.5 block text-xs text-gray-500">
+                A quick model for simple questions, a stronger one for changes, reports and advice.
+              </span>
+            </span>
+            {choose.isLoading && choose.variables === AUTO ? (
+              <span className="shrink-0 text-xs text-gray-500">Saving…</span>
+            ) : settings?.model === AUTO ? (
+              <FiCheck aria-label="In use" className="size-4 shrink-0 text-brand-600" />
+            ) : null}
+          </button>
           <div className="my-4 flex flex-wrap items-center gap-2">
             <SearchField live className="min-w-40 flex-1" aria-label="Search models" placeholder="Search models" value={search} onSubmit={setSearch} />
             <Segmented label="Price" value={filter} options={FILTERS} onChange={setFilter} />

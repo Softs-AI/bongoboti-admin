@@ -3,6 +3,7 @@ import { NOTIFICATION_ROLES } from "@/Components/NotificationComponents/notifica
 import { Avatar, IconButton, Menu, Motif, formatNumber } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { CLIENT_SIDE_URL } from "@/environment/environment";
+import logo from "@/images/logo-white.png";
 import { ROUTES } from "@/Routes";
 import { getAdminSmsDashboardApi } from "@/services/smsService";
 import { OverAllCountResponseType } from "@/Types/dashboardTypes";
@@ -11,12 +12,12 @@ import { useQuery } from "@tanstack/react-query";
 import { ReactNode, useContext, useEffect, useRef, useState } from "react";
 import {
   FiAlertTriangle,
+  FiArrowLeft,
   FiChevronDown,
   FiClock,
   FiExternalLink,
   FiKey,
   FiLogOut,
-  FiMenu,
   FiMessageSquare,
   FiSearch,
   FiShoppingBag,
@@ -86,14 +87,17 @@ const COUNT_TRAY =
 
 interface Props {
   isDesktop: boolean;
+  /** A record or a form on a phone: shows Back instead of the logo. */
+  isInnerPage: boolean;
   isSidebarOpen: boolean;
-  /** Opens the drawer on small screens, toggles the rail on larger ones. */
+  /** Toggles the rail; small screens open the menu from the tab bar. */
   onToggleSidebar: () => void;
   overAllCount: OverAllCountResponseType;
 }
 
 const Navbar = ({
   isDesktop,
+  isInnerPage,
   isSidebarOpen,
   onToggleSidebar,
   overAllCount,
@@ -154,30 +158,46 @@ const Navbar = ({
   const defaultScope =
     role === "biller" || role === "manager" ? "orders" : "products";
   const siteUrl = CLIENT_SIDE_URL || "/";
-  const toggleLabel = isDesktop
-    ? isSidebarOpen
-      ? "Collapse sidebar"
-      : "Expand sidebar"
-    : "Open menu";
+  const parent = [...parents].reverse().find((crumb) => crumb.to);
+  // A page opened from a link has nothing to go back to: use its parent.
+  const goBack = () => {
+    if (location.key === "default") navigate(parent?.to ?? "/");
+    else navigate(-1);
+  };
 
   return (
-    <header className="relative z-20 flex h-(--header-h) shrink-0 items-center gap-1 bg-brand-700 px-2 text-white shadow-[0_1px_0_0_var(--color-brand-800),0_6px_16px_-8px_rgb(45_22_28/0.35)] sm:gap-2 sm:px-4 lg:px-5 [&_:focus-visible]:outline-white">
+    <header className="relative z-20 box-content flex h-(--header-h) shrink-0 items-center gap-1 bg-brand-700 px-2 pt-[env(safe-area-inset-top)] text-white shadow-[0_1px_0_0_var(--color-brand-800),0_6px_16px_-8px_rgb(45_22_28/0.35)] sm:gap-2 sm:px-4 lg:px-5 [&_:focus-visible]:outline-white">
       <Motif size={44} className="text-white/6" />
 
-      <IconButton
-        label={toggleLabel}
-        tone="inverse"
-        size="md"
-        aria-expanded={isSidebarOpen}
-        aria-controls="app-sidebar"
-        onClick={onToggleSidebar}
-      >
-        {isDesktop ? (
+      {isDesktop ? (
+        <IconButton
+          label={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          tone="inverse"
+          size="md"
+          aria-expanded={isSidebarOpen}
+          aria-controls="app-sidebar"
+          onClick={onToggleSidebar}
+        >
           <FiSidebar aria-hidden className="size-4" />
-        ) : (
-          <FiMenu aria-hidden className="size-5" />
-        )}
-      </IconButton>
+        </IconButton>
+      ) : isInnerPage ? (
+        <button
+          type="button"
+          onClick={goBack}
+          className="relative flex h-10 min-w-0 items-center gap-2 rounded-md pr-2 pl-1.5 text-sm font-medium text-white transition-colors duration-150 active:bg-white/15"
+        >
+          <FiArrowLeft aria-hidden className="size-5 shrink-0" />
+          <span className="truncate">Back</span>
+        </button>
+      ) : (
+        <Link
+          to="/"
+          aria-label="Home"
+          className="relative shrink-0 rounded-md px-1.5"
+        >
+          <img src={logo} alt="" className="h-7 w-auto" />
+        </Link>
+      )}
 
       <div className="relative min-w-0 flex-1">
         {parents.length ? (

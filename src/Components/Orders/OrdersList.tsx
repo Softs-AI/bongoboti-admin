@@ -5,7 +5,8 @@ import {
   Column,
   DataTable,
   EmptyState,
-  PageHeader,
+  Motif,
+  PageIcon,
 } from "@/Components/ui";
 import { copyToClipboard } from "@/Components/utils/PriceCalculator";
 import { useMediaQuery } from "@/Layouts/useMediaQuery";
@@ -59,6 +60,7 @@ const OrdersList = () => {
   const [selectedOrders, setSelectedOrders] = useState<
     AdminSingleOrderDetails[]
   >([]);
+  const [openRows, setOpenRows] = useState<string[]>([]);
   const [recentClick, setRecentClick] = useState<string>();
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
   const [dialog, setDialog] = useState<{
@@ -205,8 +207,8 @@ const OrdersList = () => {
     {
       key: "status",
       header: "Status",
-      // Fits every status but the longest, which wraps.
-      width: 160,
+      // Fits every status but the longest, which wraps, and the call button.
+      width: 216,
       cell: (order) => <OrderStatusCell order={order} onCalled={() => void refetch()} />,
     },
     {
@@ -257,21 +259,34 @@ const OrdersList = () => {
 
   return (
     <div className="flex h-full min-h-0 flex-col max-sm:h-auto">
-      <PageHeader
-        title="Orders"
-        count={orders?.totalCount}
-        actions={
-          <Link to={ROUTES.ORDERS.ADD_NEW} className={buttonClass("primary")}>
-            <FiPlus aria-hidden /> Add order
-          </Link>
-        }
-      />
-      <OrderSummaryStrip
-        summary={summary}
-        isError={isSummaryError}
-        activeStatus={orderStatus}
-        onSelect={(status) => handleFilter("orderStatus", status)}
-      />
+      {/* Title, statuses and the main action share one line, so the table gets the height. */}
+      <header className="relative mb-3 flex shrink-0 flex-wrap items-center gap-x-5 max-sm:gap-y-1 sm:rounded-lg sm:border sm:border-line sm:bg-surface sm:px-4 sm:shadow-panel lg:flex-nowrap">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 sm:block overflow-hidden rounded-r-lg mask-l-from-10%"
+        >
+          <Motif size={44} className="text-brand-600/12" />
+        </div>
+        <div className="relative flex items-center gap-3.5 sm:h-14">
+          <span className="hidden sm:contents">
+            <PageIcon />
+          </span>
+          <h1 className="text-title font-semibold text-gray-900">Orders</h1>
+        </div>
+        <Link
+          to={ROUTES.ORDERS.ADD_NEW}
+          className={buttonClass("primary", "md", "relative ml-auto lg:order-last lg:ml-0")}
+        >
+          <FiPlus aria-hidden /> Add order
+        </Link>
+        <OrderSummaryStrip
+          className="relative min-w-0 basis-full sm:max-lg:border-t sm:max-lg:border-line lg:flex-1 lg:basis-0 lg:before:h-6 lg:before:w-px lg:before:bg-line"
+          summary={summary}
+          isError={isSummaryError}
+          activeStatus={orderStatus}
+          onSelect={(status) => handleFilter("orderStatus", status)}
+        />
+      </header>
       <OrdersFilterBar
         values={{
           phoneNumber,
@@ -298,8 +313,16 @@ const OrdersList = () => {
         error={isError ? "Orders could not be loaded." : undefined}
         onRetry={() => refetch()}
         rowClassName={(order) =>
-          recentClick === order.orderId ? "!bg-brand-50" : ""
+          [
+            recentClick === order.orderId ? "!bg-brand-50" : "",
+            // An open row and its details read as one block.
+            openRows.includes(order._id)
+              ? "!bg-gray-50 [&>td]:border-b-transparent"
+              : "",
+          ].join(" ")
         }
+        expanded={openRows}
+        onExpandedChange={setOpenRows}
         // Selecting rows is desk work; on a phone the width goes to the order.
         selection={
           isPhone

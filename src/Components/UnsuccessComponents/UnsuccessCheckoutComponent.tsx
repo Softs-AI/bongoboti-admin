@@ -55,6 +55,7 @@ const UnsuccessCheckoutComponent = () => {
     {
       key: "products",
       header: "Products",
+      wideOnPhone: true,
       cell: (row) => (
         <ProductLines>
           {row.products.map((prod) => (

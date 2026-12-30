@@ -4,7 +4,7 @@ import {
   MenuItem,
   MenuItems,
 } from "@headlessui/react";
-import { Fragment, ReactElement, ReactNode } from "react";
+import { Fragment, ReactElement, ReactNode, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { MenuItemDef, popoverSurface } from "./menuItems";
 
@@ -89,6 +89,41 @@ const Item = ({ item }: { item: MenuItemDef }) => {
   );
 };
 
+/** Closes the menu when its button scrolls away, as in a table. Scrolling the list itself keeps it open. */
+const CloseOnScroll = () => {
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const menu = ref.current?.closest<HTMLElement>("[role=menu]");
+    const id = menu?.getAttribute("aria-labelledby");
+    const button = id ? document.getElementById(id) : null;
+    if (!menu || !button) return;
+    const { top, left } = button.getBoundingClientRect();
+    const onScroll = () => {
+      const now = button.getBoundingClientRect();
+      if (Math.abs(now.top - top) <= 4 && Math.abs(now.left - left) <= 4)
+        return;
+      // Once only: the list stays mounted while it fades out.
+      window.removeEventListener("scroll", onScroll, true);
+      // As if the user pressed Escape.
+      menu.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    };
+    window.addEventListener("scroll", onScroll, {
+      capture: true,
+      passive: true,
+    });
+    return () => window.removeEventListener("scroll", onScroll, true);
+  }, []);
+
+  return <span ref={ref} hidden />;
+};
+
 /** List of actions behind a button. */
 export const Menu = ({
   trigger,
@@ -113,6 +148,7 @@ export const Menu = ({
         anchor={{ to: `${side} ${align}`, gap, padding: 8 }}
         className={`z-[100] overscroll-contain p-1 ${popoverSurface} ${width}`}
       >
+        <CloseOnScroll />
         {header ? (
           <div className="mb-1 border-b border-line px-2 pt-1.5 pb-2.5">
             {header}

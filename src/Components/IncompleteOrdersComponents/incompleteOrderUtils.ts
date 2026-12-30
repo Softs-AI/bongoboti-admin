@@ -27,7 +27,7 @@ export const estimateIncompleteTotal = (order?: SingleIncompleteOrderDetails) =>
 
 /** IPs are saved as a JSON string like {"at":…,"value":"1.2.3.4"}. */
 export const parseIpAddress = (raw?: unknown): string => {
-  if (!raw) return "";
+  if (!raw || raw === "not-found") return "";
   if (typeof raw === "object") {
     return String((raw as { value?: string }).value ?? "");
   }

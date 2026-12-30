@@ -34,7 +34,6 @@ import {
 } from "../ui";
 import OrderCustomerPanel from "./OrderCustomerPanel";
 import {
-  CustomerAccountPanel,
   NotesPanel,
   PaymentPanel,
   TimelinePanel,
@@ -202,7 +201,8 @@ const SingleOrderDetailsOverview = ({ orderId }: { orderId: string }) => {
         description={[
           formatOrderDate(order.createdAt),
           order.paymentMethod || "Payment method not set",
-          order.customerSource ? `from ${order.customerSource}` : "",
+          order.customerSource && order.customerSource !== "not-found"
+            ? `from ${order.customerSource}` : "",
         ]
           .filter(Boolean)
           .join(", ")}
@@ -254,18 +254,23 @@ const SingleOrderDetailsOverview = ({ orderId }: { orderId: string }) => {
           >
             <CheckoutOrOrderedProducts products={order.products} />
           </Panel>
-          <PaymentPanel
-            order={order}
-            onEditCharge={() => setDialog("charge")}
-            onEditCost={() => setDialog("cost")}
-          />
-          <TimelinePanel history={order.trackingHistory} />
+          <div
+            className={`grid grid-cols-1 items-start gap-5 ${
+              order.trackingHistory?.length ? "lg:grid-cols-2" : ""
+            }`}
+          >
+            <PaymentPanel
+              order={order}
+              onEditCharge={() => setDialog("charge")}
+              onEditCost={() => setDialog("cost")}
+            />
+            <TimelinePanel history={order.trackingHistory} />
+          </div>
         </div>
 
         <div className="flex min-w-0 flex-col gap-5">
           <OrderCustomerPanel order={order} onSaved={() => refetch()} />
           <NotesPanel notes={order.notes} onAdd={() => setDialog("note")} />
-          <CustomerAccountPanel customer={order.userId} />
         </div>
       </div>
 

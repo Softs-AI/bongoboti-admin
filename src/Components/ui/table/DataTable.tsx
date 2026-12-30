@@ -7,9 +7,12 @@ import {
   useState,
 } from "react";
 import { FiArrowDown, FiArrowUp, FiChevronRight } from "react-icons/fi";
+import { useMediaQuery } from "@/Layouts/useMediaQuery";
 import { IconButton } from "../Button";
 import { Checkbox } from "../forms/Choice";
+import { FilterSelect } from "../forms/SelectField";
 import { EmptyState, ErrorState, Skeleton } from "../States";
+import { CardList } from "./CardList";
 import { EmptyCell } from "./Cells";
 import { Pagination, PaginationProps } from "./Pagination";
 import { TableAlign, TableDensity } from "./styles";
@@ -40,6 +43,8 @@ export interface Column<T> {
   /** `left` holds from tablet up; `right` always. One column per side. */
   sticky?: "left" | "right";
   width?: number | string;
+  /** Takes the whole width of the card on a phone, for messages and addresses. */
+  wideOnPhone?: boolean;
   /** Extra classes for the body cells. */
   className?: string;
   /** Cell in the total row under the table. */
@@ -79,9 +84,16 @@ export interface DataTableProps<T> {
   toolbar?: ReactNode;
   /** Drops border and radius, for a table inside a Panel. */
   bare?: boolean;
+  /**
+   * On a phone rows are cards. Turn off for figures that are compared down a
+   * column; small tables in a panel stay tables by themselves.
+   */
+  cards?: boolean;
   className?: string;
 }
 
+/** Tables in a panel up to this width are readable on a phone as they are. */
+const NARROW_TABLE = 480;
 const CONTROL_WIDTH = 44;
 const INTERACTIVE =
   "a,button,input,select,textarea,label,[role=menu],[role=menuitem],[role=dialog]";
@@ -140,8 +152,11 @@ export const DataTable = <T,>({
   fill = false,
   toolbar,
   bare = false,
+  cards = !bare || (minWidth ?? 0) > NARROW_TABLE,
   className = "",
 }: DataTableProps<T>) => {
+  const isPhone = useMediaQuery("(max-width: 39.99rem)");
+  const asCards = isPhone && cards;
   const [localSort, setLocalSort] = useState<SortState>();
   const [localExpanded, setLocalExpanded] = useState<string[]>([]);
   const activeSort = sort ?? localSort;
@@ -215,7 +230,7 @@ export const DataTable = <T,>({
     onRowClick
       ? {
           tabIndex: 0,
-          onClick: (event: MouseEvent<HTMLTableRowElement>) => {
+          onClick: (event: MouseEvent<HTMLElement>) => {
             const target = event.target as HTMLElement;
             // Menus render in a portal but still bubble through React.
             if (
@@ -226,7 +241,7 @@ export const DataTable = <T,>({
               return;
             onRowClick(row);
           },
-          onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => {
+          onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
             if (event.key === "Enter" && event.target === event.currentTarget)
               onRowClick(row);
           },
@@ -484,10 +499,123 @@ export const DataTable = <T,>({
     </Table>
   );
 
+  const sortOptions = columns.flatMap(({ key, header, sortable, align }) =>
+    sortable && typeof header === "string"
+      ? (align === "right" ? (["desc", "asc"] as const) : (["asc", "desc"] as const)).map(
+          (direction) => ({
+            value: `${key}:${direction}`,
+            label: `${header} ${direction === "asc" ? "↑" : "↓"}`,
+          }),
+        )
+      : [],
+  );
+  const sortFromCards = (value: string) => {
+    const [key, direction] = value.split(":");
+    const next = value
+      ? { key, direction: direction as SortState["direction"] }
+      : undefined;
+    if (!onSortChange) setLocalSort(next);
+    else if (next) onSortChange(next);
+  };
+
+  // One card has no order to choose.
+  const canSortCards = sortOptions.length > 0 && rows.length > 1;
+
+  const cardList = (
+    <div className={fetching && !loading ? "opacity-60" : ""}>
+      {showRows && (selection || canSortCards) ? (
+        <div
+          className={`flex min-h-9 flex-wrap items-center gap-2 ${bare ? "border-b border-line px-4 py-2" : "mb-2.5"}`}
+        >
+          {selection ? (
+            <div className="flex items-center gap-2 text-ui text-gray-600">
+              <Box
+                label="Select all rows on this page"
+                checked={selectedHere.length === keys.length}
+                indeterminate={
+                  selectedHere.length > 0 && selectedHere.length < keys.length
+                }
+                onChange={toggleAll}
+              />
+              <span role="status">
+                {selection.selected.length
+                  ? `${selection.selected.length} selected`
+                  : "Select all"}
+              </span>
+            </div>
+          ) : null}
+          {canSortCards ? (
+            <FilterSelect
+              className="ml-auto"
+              aria-label="Sort by"
+              allLabel="Default order"
+              value={
+                activeSort ? `${activeSort.key}:${activeSort.direction}` : ""
+              }
+              options={sortOptions}
+              onChange={sortFromCards}
+            />
+          ) : null}
+          {selection?.selected.length ? (
+            <div className="flex basis-full flex-wrap items-center gap-1">
+              {typeof bulkActions === "function"
+                ? bulkActions(selection.selected)
+                : bulkActions}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      <CardList
+        label={label}
+        rows={visibleRows}
+        keys={keys}
+        columns={columns}
+        loading={loading}
+        bare={bare}
+        control={
+          selection
+            ? (key) => (
+                <Box
+                  label="Select row"
+                  checked={selected.has(key)}
+                  onChange={() => toggleSelected(key)}
+                />
+              )
+            : undefined
+        }
+        isSelected={(key) => selected.has(key)}
+        rowClassName={rowClassName}
+        rowEvents={rowEvents}
+        expandedRow={expandedRow}
+        openKeys={openKeys}
+        onToggle={toggleExpanded}
+      />
+      {showRows && columns.some((column) => column.footer) ? (
+        <dl
+          className={`grid grid-cols-2 gap-x-4 gap-y-3 bg-gray-50 p-4 text-ui font-semibold text-gray-900 ${bare ? "border-t border-line" : "mt-2.5 rounded-lg border border-line"}`}
+        >
+          {columns
+            .filter((column) => column.footer)
+            .map((column) => (
+              <div key={column.key} className="min-w-0">
+                <dt className="text-xs font-normal text-gray-500">
+                  {column.header}
+                </dt>
+                <dd className="tabular-nums">{column.footer}</dd>
+              </div>
+            ))}
+        </dl>
+      ) : null}
+    </div>
+  );
+
+  // Cards are surfaces of their own; a message still needs one around it.
+  const isLoose = asCards && !bare && (loading || showRows);
+
   const body = (
     <>
       {toolbar ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-5 py-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-5 py-3 max-sm:px-4">
           {toolbar}
         </div>
       ) : null}
@@ -495,6 +623,8 @@ export const DataTable = <T,>({
         <ErrorState message={error} onRetry={onRetry} />
       ) : !loading && !visibleRows.length ? (
         (empty ?? <EmptyState title="Nothing to show" />)
+      ) : asCards ? (
+        cardList
       ) : (
         <div
           className={`relative min-w-0 ${fill ? "flex flex-col sm:min-h-0" : ""}`}
@@ -539,16 +669,20 @@ export const DataTable = <T,>({
           {...pagination}
           // An empty answer and no answer yet are different things.
           total={loading ? pagination.total || undefined : pagination.total}
-          className="min-h-12 border-t border-line py-2 pr-3 pl-5"
+          className={
+            isLoose
+              ? "min-h-12 pt-2"
+              : "min-h-12 border-t border-line py-2 pr-3 pl-5 max-sm:pl-4"
+          }
         />
       ) : null}
     </>
   );
 
-  return bare ? (
+  return bare || isLoose ? (
     <div
       aria-busy={loading || fetching || undefined}
-      className={`min-w-0 ${fill ? "flex min-h-0 flex-col" : ""} ${className}`}
+      className={`min-w-0 ${fill && !isLoose ? "flex min-h-0 flex-col" : ""} ${isLoose ? "shrink-0" : ""} ${className}`}
     >
       {body}
     </div>

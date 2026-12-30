@@ -2,6 +2,7 @@ import { Badge, Button, formatTaka } from "@/Components/ui";
 import { callAboutOrder } from "@/services/callServices";
 import { MESSENGER_KEY } from "@/services/messengerServices";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ReactNode } from "react";
 import toast from "react-hot-toast";
 import { FiPhoneCall } from "react-icons/fi";
 import { errorText } from "../Assistant/settings/errorText";
@@ -21,6 +22,14 @@ const RESULTS: Record<string, { label: string; tone: Tone }> = {
   UNREACHABLE: { label: "Phone unreachable", tone: "warning" },
   FAILED: { label: "Call failed", tone: "danger" },
 };
+const RESULT_TEXT: Record<Tone, string> = {
+  success: "text-emerald-700",
+  danger: "text-red-700",
+  warning: "text-amber-700",
+  info: "text-blue-700",
+  neutral: "text-gray-500",
+};
+
 interface Props {
   order: CallableOrder;
   isPending: boolean;
@@ -28,10 +37,12 @@ interface Props {
   placed?: boolean;
   onPlaced?: () => void;
   className?: string;
+  /** Two short lines for a table cell: this with the button, then the result. */
+  beside?: ReactNode;
 }
 
 /** What the customer said in the automatic call, and a button to call. */
-const ConfirmationCall = ({ order, isPending, placed = false, onPlaced, className = "" }: Props) => {
+const ConfirmationCall = ({ order, isPending, placed = false, onPlaced, className = "", beside }: Props) => {
   const queryClient = useQueryClient();
   const call = order.confirmationCall?.ref ? order.confirmationCall : undefined;
   const isActive = isBeingCalled(order);
@@ -63,7 +74,40 @@ const ConfirmationCall = ({ order, isPending, placed = false, onPlaced, classNam
     if (confirmed) place.mutate();
   };
 
-  if (!call && !isPending) return null;
+  if (!call && !isPending) return beside ?? null;
+
+  if (beside) {
+    const ago = call ? timeAgo(call.at) : "";
+    return (
+      <div className={className}>
+        <div className="flex items-center gap-1">
+          {beside}
+          {isPending && !isActive ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="-my-1"
+              icon={<FiPhoneCall aria-hidden />}
+              loading={place.isLoading}
+              onClick={() => void ask()}
+            >
+              {call ? "Call again" : "Call to confirm"}
+            </Button>
+          ) : null}
+        </div>
+        {call ? (
+          <p
+            className="mt-1 truncate text-xs text-gray-500"
+            title={[`${result.label}, ${ago}`, call.status === "FAILED" ? call.reason : ""].filter(Boolean).join(". ")}
+          >
+            <span className={`font-medium ${RESULT_TEXT[result.tone]}`}>{result.label}</span>
+            {/* The largest unit is enough here; the title has the rest. */}
+            {ago ? `, ${ago.replace(/^(\d+\s?[a-z]+) \d+\s?[a-z]+(?= ago)/, "$1")}` : ""}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`}>

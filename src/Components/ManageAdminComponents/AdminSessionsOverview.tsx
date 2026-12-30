@@ -249,6 +249,7 @@ const AdminSessionsOverview = () => {
     {
       key: "device",
       header: "Device",
+      wideOnPhone: true,
       cell: (session) => (
         <div className="max-w-44 min-w-0">
           <p className="truncate" title={session.deviceName}>

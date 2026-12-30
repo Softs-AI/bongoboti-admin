@@ -33,6 +33,7 @@ import {
   FiUser,
   FiUserCheck,
   FiUsers,
+  FiZap,
 } from "react-icons/fi";
 
 export type MenuItem = {
@@ -78,6 +79,7 @@ export const SECTION_OF: Record<string, string> = {
   "product-setup": "catalog",
   "product-reviews": "catalog",
   coupons: "marketing",
+  automation: "marketing",
   affiliate: "marketing",
   landing: "marketing",
   "elit-buzz": "marketing",
@@ -299,6 +301,14 @@ export const getMenuItems = (
       ],
     },
     {
+      key: "automation",
+      label: "Automation",
+      icon: FiZap,
+      href: ROUTES.AUTOMATION,
+      // Keep in step with ROLES in the backend's AdminAutomationController.
+      roles: ["super-admin", "admin"],
+    },
+    {
       key: "affiliate",
       label: "Affiliate",
       icon: FiShare2,
@@ -321,13 +331,14 @@ export const getMenuItems = (
         },
       ],
     },
-    {
-      key: "landing",
-      label: "Landing pages",
-      icon: FiLayout,
-      href: ROUTES.PRODUCTS.LANDING("1"),
-      roles: ["super-admin", "admin"],
-    },
+    // Hidden from the menu for now; the pages still open by their address.
+    // {
+    //   key: "landing",
+    //   label: "Landing pages",
+    //   icon: FiLayout,
+    //   href: ROUTES.PRODUCTS.LANDING("1"),
+    //   roles: ["super-admin", "admin"],
+    // },
     {
       key: "elit-buzz",
       label: "SMS panel",

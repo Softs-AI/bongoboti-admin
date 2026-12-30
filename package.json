@@ -15,7 +15,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/noto-sans-bengali": "^5.3.1",
-    "@headlessui/react": "^2.2.7",
+    "@headlessui/react": "^2.2.10",
     "@react-pdf/renderer": "^4.3.0",
     "@tailwindcss/postcss": "^4.1.11",
     "@tailwindcss/vite": "^4.1.11",

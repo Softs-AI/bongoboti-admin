@@ -12,12 +12,13 @@ import {
 import { FiArrowUp, FiImage, FiX } from "react-icons/fi";
 import {
   COUNTER_THRESHOLD,
-  EXAMPLE_PROMPTS,
   MAX_IMAGE_KEYS,
   MAX_MESSAGE_CHARS,
   validateMessage,
 } from "./assistantHelpers";
+import AssistantMark from "./AssistantMark";
 import AssistantMessage from "./AssistantMessage";
+import AssistantWelcome from "./AssistantWelcome";
 
 /** Largest picture accepted, so an upload does not hang on a huge file. */
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -39,6 +40,8 @@ interface AssistantChatBodyProps {
   onNavigate: (path: string) => void;
   /** The admin's own buttons for an empty chat; without any, the standard ones show. */
   starters?: string[];
+  /** What the admin asked to be called. */
+  nickname?: string;
   /** When false, Enter starts a new line and Ctrl or Cmd + Enter sends. */
   enterSends?: boolean;
 }
@@ -49,6 +52,7 @@ export default function AssistantChatBody({
   inputRef,
   onNavigate,
   starters = [],
+  nickname,
   enterSends = true,
 }: AssistantChatBodyProps) {
   const { messages, sending, loading, loadError, loadSession } = chat;
@@ -196,28 +200,15 @@ export default function AssistantChatBody({
           ) : null}
 
           {isEmpty ? (
-            <div className="pt-[8vh]">
-              <h2 className="m-0 text-lg font-semibold text-gray-900">কী করতে হবে বলুন</h2>
-              <p className="mt-1 mb-5 max-w-xl text-sm text-gray-600">
-                অর্ডার, প্রোডাক্ট, কাস্টমার বা বিক্রির খবর জিজ্ঞেস করুন, অথবা কোনো কাজ করে দিতে
-                বলুন। কিছু বদলানোর আগে দালাল সবসময় আপনার হ্যাঁ চাইবে।
-              </p>
-              <div className="grid gap-2 @2xl:grid-cols-2">
-                {(starters.length ? starters : EXAMPLE_PROMPTS).map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => {
-                      setInput(prompt);
-                      inputRef.current?.focus();
-                    }}
-                    className="rounded-lg border border-line bg-surface px-4 py-3 text-left text-sm text-gray-800 transition-colors duration-150 hover:border-gray-400"
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <AssistantWelcome
+              nickname={nickname}
+              starters={starters}
+              onPick={(prompt) => {
+                setInput(prompt);
+                inputRef.current?.focus();
+              }}
+              onNavigate={onNavigate}
+            />
           ) : null}
 
           {messages.map((entry, index) => (
@@ -236,18 +227,21 @@ export default function AssistantChatBody({
           ))}
 
           {sending ? (
-            <p role="status" className="m-0 flex items-center gap-2 text-sm text-gray-500">
+            <p role="status" className="m-0 flex items-center gap-3 text-sm text-gray-500">
+              <span className="hidden @2xl:block">
+                <AssistantMark />
+              </span>
               <span
                 aria-hidden
                 className="size-3.5 animate-spin rounded-full border-2 border-gray-300 border-t-brand-600"
               />
-              দালাল কাজ করছে…
+              Dalal Chat কাজ করছে…
             </p>
           ) : null}
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-line bg-surface px-4 py-3">
+      <div className="shrink-0 px-4 pt-1 pb-3">
         <div className={COLUMN}>
           {attachments.length > 0 ? (
             <ul className="m-0 mb-2 flex list-none flex-wrap gap-2 p-0">
@@ -279,10 +273,10 @@ export default function AssistantChatBody({
           ) : null}
 
           <label htmlFor={inputId} className="sr-only">
-            Message to Dalal
+            Message to Dalal Chat
           </label>
           <div
-            className={`flex items-end gap-1 rounded-lg border bg-white p-1.5 shadow-control focus-within:border-brand-600 focus-within:ring-3 focus-within:ring-brand-600/12 ${
+            className={`flex items-end gap-1 rounded-lg border bg-surface p-2 shadow-panel focus-within:border-brand-600 focus-within:ring-3 focus-within:ring-brand-600/12 ${
               overLimit ? "border-red-600" : "border-field"
             }`}
           >
@@ -310,7 +304,7 @@ export default function AssistantChatBody({
               rows={1}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="বাংলা, Banglish বা English এ লিখুন"
+              placeholder="কী করতে হবে লিখুন"
               className="min-h-9 w-full resize-none border-0 bg-transparent px-1 py-2 text-sm text-gray-900 outline-none placeholder:text-gray-500"
             />
             <Button
@@ -324,7 +318,7 @@ export default function AssistantChatBody({
             </Button>
           </div>
           <p className="m-0 mt-1.5 flex justify-between gap-3 text-xs text-gray-500">
-            <span>দালাল ভুল করতে পারে, দরকারি তথ্য মিলিয়ে নিন।</span>
+            <span>Dalal Chat ভুল করতে পারে, দরকারি তথ্য মিলিয়ে নিন।</span>
             {input.length >= COUNTER_THRESHOLD ? (
               <span className={`tabular-nums ${overLimit ? "text-red-700" : ""}`}>
                 {input.length}/{MAX_MESSAGE_CHARS}

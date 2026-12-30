@@ -116,6 +116,7 @@ const columns: Column<AdminSingleOrderDetails>[] = [
   {
     key: "products",
     header: "Products",
+    wideOnPhone: true,
     cell: (order) => <Products order={order} />,
   },
   {

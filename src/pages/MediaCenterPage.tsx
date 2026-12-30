@@ -9,6 +9,7 @@ import {
 } from "@/Components/ui";
 import { ROUTES } from "@/Routes";
 import { getAwsFoldersAndFilesList } from "@/services/awsMediaServices";
+import { getApiErrorMessage } from "@/utils/apiError";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FiFile, FiFolder } from "react-icons/fi";
@@ -21,7 +22,7 @@ const MediaCenterPage = () => {
   const [search, setSearch] = useState("");
   const { api, getKey } = getAwsFoldersAndFilesList();
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: getKey(),
     queryFn: api,
     refetchOnWindowFocus: false,
@@ -70,7 +71,7 @@ const MediaCenterPage = () => {
       ) : isError ? (
         <Panel flush className="mt-5">
           <ErrorState
-            message="The media could not be loaded."
+            message={getApiErrorMessage(error, "The media could not be loaded.")}
             onRetry={refetch}
           />
         </Panel>

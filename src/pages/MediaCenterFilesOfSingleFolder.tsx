@@ -16,6 +16,7 @@ import {
   getAwsFilesOfAFolder,
   SingleFileOfAws,
 } from "@/services/awsMediaServices";
+import { getApiErrorMessage } from "@/utils/apiError";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -95,7 +96,7 @@ const MediaCenterFilesOfSingleFolder = () => {
 
   const { api, getKey } = getAwsFilesOfAFolder(folderName as string);
 
-  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: getKey(),
     queryFn: api,
     refetchOnWindowFocus: false,
@@ -127,7 +128,7 @@ const MediaCenterFilesOfSingleFolder = () => {
       ) : isError ? (
         <Panel flush>
           <ErrorState
-            message="The files could not be loaded."
+            message={getApiErrorMessage(error, "The files could not be loaded.")}
             onRetry={refetch}
           />
         </Panel>

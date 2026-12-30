@@ -74,7 +74,7 @@ const AssistantSettingsDialog = ({
     onSuccess: (next) => {
       queryClient.setQueryData(ASSISTANT_PERSONAL_KEY, next);
       discard();
-      toast.success("Saved. Dalal uses it from the next message.");
+      toast.success("Saved. Dalal Chat uses it from the next message.");
     },
     onError: (error) => toast.error(errorText(error)),
   });

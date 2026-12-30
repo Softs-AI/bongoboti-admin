@@ -370,6 +370,7 @@ const OrderComparisonReport = () => {
             <DataTable
               bare
               label="All figures"
+              cards={false}
               rows={metricRows}
               rowKey={(row) => row.key}
               columns={columns}

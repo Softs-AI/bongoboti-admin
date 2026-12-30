@@ -43,6 +43,7 @@ const columns: Column<UserSingleOrder>[] = [
   {
     key: "address",
     header: "Address",
+    wideOnPhone: true,
     cell: (order) => {
       const address = [order.deliveryAddress, order.district, order.division]
         .filter(Boolean)

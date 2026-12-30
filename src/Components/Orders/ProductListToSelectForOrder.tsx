@@ -28,6 +28,7 @@ const ProductListToSelectForOrder = ({
 }: Props) => (
   <DataTable
     bare
+    cards
     label="Products to add"
     rows={products ?? []}
     rowKey={(product) => product._id}
@@ -46,7 +47,7 @@ const ProductListToSelectForOrder = ({
           <div className="flex items-center gap-3">
             <Thumb
               src={product.mainImageUrl}
-              className="size-10 max-sm:hidden"
+              className="size-10"
             />
             <div className="min-w-0">
               <p className="line-clamp-2 font-medium break-words text-gray-900">
@@ -87,7 +88,7 @@ const ProductListToSelectForOrder = ({
       {
         key: "add",
         sticky: "right",
-        header: <span className="sr-only">Add</span>,
+        header: "",
         align: "right",
         cell: (product) =>
           selectedIds?.includes(product._id) ? (

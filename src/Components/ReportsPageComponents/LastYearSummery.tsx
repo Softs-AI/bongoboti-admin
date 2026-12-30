@@ -192,6 +192,7 @@ const LastYearSummery = () => {
             <DataTable
               bare
               label="Month by month"
+              cards={false}
               rows={months}
               rowKey={(month) => month.month}
               columns={columns}

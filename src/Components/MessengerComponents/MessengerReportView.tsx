@@ -17,7 +17,7 @@ import {
 import { BarChart, ChartDownload, Kpi, KpiRow, StepBars } from "@/Components/ui/charts";
 import { ROUTES } from "@/Routes";
 import { getMessengerReport, MESSENGER_REPORT_KEY } from "@/services/messengerServices";
-import { MessengerPerformance, MessengerReport } from "@/Types/messengerTypes";
+import { AgentConduct, MessengerPerformance, MessengerReport } from "@/Types/messengerTypes";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FiArrowLeft } from "react-icons/fi";
@@ -26,9 +26,10 @@ import { errorText } from "../Assistant/settings/errorText";
 import { shortenDateLabel, toInputValue } from "../ReusableComponents/ReportsUI/reportFormatters";
 import { REPORT_QUERY } from "../ReusableComponents/ReportsUI/reportQuery";
 import ReportSkeleton from "../ReusableComponents/ReportsUI/ReportSkeleton";
+import BehaviourPanels, { HandlingReasons } from "./BehaviourPanels";
 import { formatDuration } from "./messengerUtils";
 
-type Row = MessengerPerformance & { key: string; name: string; about: string; isAi?: boolean };
+type Row = MessengerPerformance & { key: string; name: string; about: string; isAi?: boolean; conduct: AgentConduct | null };
 
 const daysAgo = (days: number) => {
   const date = new Date();
@@ -51,6 +52,8 @@ const periods = () => {
 
 const time = (seconds: number | null) => (seconds === null ? "–" : formatDuration(seconds));
 const quick = ({ quickRate }: MessengerPerformance) => (quickRate === null ? "Nobody was waiting" : `${quickRate}% within 5 min`);
+
+const wellRate = ({ conduct }: Row) => (conduct?.judged ? Math.round((conduct.well / conduct.judged) * 100) : null);
 
 const columns: Column<Row>[] = [
   {
@@ -81,6 +84,41 @@ const columns: Column<Row>[] = [
     sortable: true,
     sortValue: (row) => row.answerSeconds ?? Number.MAX_SAFE_INTEGER,
     cell: (row) => <CellFigure value={time(row.answerSeconds)} meta={quick(row)} />,
+  },
+  {
+    key: "handled",
+    header: "Handled well",
+    align: "right",
+    sortable: true,
+    sortValue: (row) => wellRate(row) ?? -1,
+    cell: (row) => {
+      const rate = wellRate(row);
+      return (
+        <CellFigure
+          value={rate === null ? "" : `${rate}%`}
+          meta={row.conduct?.judged ? <HandlingReasons conduct={row.conduct} /> : undefined}
+        />
+      );
+    },
+  },
+  {
+    key: "polite",
+    header: "Polite messages",
+    align: "right",
+    sortable: true,
+    sortValue: (row) => row.conduct?.politeRate ?? -1,
+    cell: ({ conduct }) => (
+      <CellFigure
+        value={conduct?.politeRate == null ? "" : `${conduct.politeRate}%`}
+        meta={
+          conduct?.politeRate == null ? undefined : conduct.bad ? (
+            <span className="font-medium text-red-700">{formatNumber(conduct.bad)} bad</span>
+          ) : (
+            "None bad"
+          )
+        }
+      />
+    ),
   },
   {
     key: "orders",
@@ -119,6 +157,50 @@ const rowsOf = ({ ai, people }: MessengerReport): Row[] => [
   })),
 ];
 
+const caseColumns: Column<CaseRow>[] = [
+  { key: "name", header: "Who", sticky: "left", cell: (row) => <CellMain title={row.name} /> },
+  { key: "settled", header: "Settled", align: "right", cell: (row) => <CellFigure value={formatNumber(row.settled)} /> },
+  { key: "time", header: "Usual time to settle", align: "right", cell: (row) => <CellFigure value={time(row.settleSeconds)} /> },
+  {
+    key: "now",
+    header: "Customers now",
+    align: "right",
+    cell: (row) => <CellFigure value={formatNumber(row.customers)} meta={row.waiting ? `${formatNumber(row.waiting)} waiting` : undefined} />,
+  },
+];
+
+type CaseRow = { name: string; settled: number; settleSeconds: number | null; customers: number; waiting: number };
+
+const caseRows = ({ people, workload }: MessengerReport["cases"]): CaseRow[] =>
+  [...new Set([...people, ...workload].map(({ name }) => name))].map((name) => ({
+    settled: 0,
+    settleSeconds: null,
+    customers: 0,
+    waiting: 0,
+    ...people.find((person) => person.name === name),
+    ...workload.find((person) => person.name === name),
+    name: name || "Unknown",
+  }));
+
+const CasesPanel = ({ cases }: { cases: MessengerReport["cases"] }) => (
+  <Panel
+    flush
+    title="Customers who needed a person"
+    description={`${formatNumber(cases.opened)} calls for a person and ${formatNumber(cases.settled)} settled in this period. ${formatNumber(cases.waiting)} waiting now. Counted since this figure was added.`}
+  >
+    <DataTable
+      bare
+      label="Who settled what"
+      cards={false}
+      rows={caseRows(cases)}
+      rowKey={(row) => row.name}
+      columns={caseColumns}
+      minWidth={560}
+      empty={<EmptyState title="Nothing settled yet" message="A customer counts once staff reply or mark the conversation as done." />}
+    />
+  </Panel>
+);
+
 const ReportBody = ({ report }: { report: MessengerReport }) => {
   const { ai, team, total, calls, days } = report;
   const dates = days.map(({ date }) => shortenDateLabel(date));
@@ -153,11 +235,16 @@ const ReportBody = ({ report }: { report: MessengerReport }) => {
           <p className="m-0 mr-auto max-w-[110ch] text-xs text-gray-500">
             Orders are the ones made from Messenger drafts. An order counts for the AI when the customer confirmed it to the AI, else for
             whoever wrote to the customer last before it. Orders typed in on the Orders page are not linked to a chat, so they are not here.
+            Handling and politeness are the AI&apos;s own judgement, made about half a minute after the last message.
           </p>
         }
       >
-        <DataTable bare label="Results of the AI and each person" rows={rowsOf(report)} rowKey={(row) => row.key} columns={columns} minWidth={860} />
+        <DataTable bare label="Results of the AI and each person" rows={rowsOf(report)} rowKey={(row) => row.key} columns={columns} minWidth={1080} />
       </Panel>
+
+      {report.cases ? <CasesPanel cases={report.cases} /> : null}
+
+      <BehaviourPanels behaviour={report.behaviour} />
 
       <div className="grid gap-5 xl:grid-cols-3">
         <Panel

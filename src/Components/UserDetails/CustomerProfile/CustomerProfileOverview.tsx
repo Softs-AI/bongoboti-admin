@@ -29,6 +29,7 @@ import { FiCopy, FiList, FiPhone, FiSlash } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import UserWalletSection from "../UserWalletSection";
 import CustomerActivityTab, { Timeline } from "./CustomerActivityTab";
+import CustomerMessengerPanel from "./CustomerMessengerPanel";
 import CustomerOrdersTab from "./CustomerOrdersTab";
 import CustomerProductsTab from "./CustomerProductsTab";
 import { BarList, Empty } from "./CustomerProfileParts";
@@ -132,7 +133,7 @@ const CustomerProfileOverview = ({ userId }: { userId: string }) => {
         title={
           <span className="flex items-center gap-3">
             <Avatar
-              size="lg"
+              size="md"
               name={user.name}
               picture={imageUrl(user.profilePicture)}
               className="tracking-normal"
@@ -383,6 +384,7 @@ const CustomerProfileOverview = ({ userId }: { userId: string }) => {
           </div>
 
           <div className="min-w-0 space-y-5">
+            {profile.messenger ? <CustomerMessengerPanel messenger={profile.messenger} /> : null}
             <Panel title="Account">
               <DescriptionList
                 items={[

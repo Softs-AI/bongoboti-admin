@@ -1,25 +1,33 @@
-import { Avatar, Button, ErrorState, formatDayTime, IconButton, Motif, Skeleton, Switch } from "@/Components/ui";
+import { Avatar, Badge, Button, ErrorState, formatDayTime, IconButton, Motif, Skeleton, Switch } from "@/Components/ui";
 import {
   getMessengerConversation,
   markMessengerRead,
   MESSENGER_KEY,
+  sendOrderUpdate,
   setMessengerAi,
   settleMessengerConversation,
 } from "@/services/messengerServices";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { FiArrowLeft, FiCheck, FiClock, FiCpu, FiUser } from "react-icons/fi";
+import { FiAlertTriangle, FiArrowLeft, FiCheck, FiClock, FiCpu, FiEdit3, FiPackage, FiShoppingBag, FiUser } from "react-icons/fi";
 import { errorText } from "../Assistant/settings/errorText";
+import { ConductButton } from "./Conduct";
 import ConversationNotice from "./ConversationNotice";
+import CustomerPanel from "./CustomerPanel";
+import ConversationHandling from "./ConversationHandling";
 import DraftPanel from "./DraftPanel";
 import MessageList from "./MessageList";
 import ReplyBox from "./ReplyBox";
 import { customerName } from "./messengerUtils";
 
+const PANEL_BUTTON = "text-brand-600! enabled:hover:bg-brand-50 enabled:hover:text-brand-700 enabled:active:bg-brand-100";
+
 const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) => {
   const queryClient = useQueryClient();
   const endRef = useRef<HTMLDivElement>(null);
+  const [customerOpen, setCustomerOpen] = useState(false);
+  const [handlingOpen, setHandlingOpen] = useState(false);
 
   const query = useInfiniteQuery({
     queryKey: [MESSENGER_KEY, "conversation", id],
@@ -33,8 +41,26 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
   const newestId = latest?.messages[latest.messages.length - 1]?._id;
 
   // Loading earlier messages leaves the newest one, and the scroll position, alone.
+  // Pictures and fonts arrive after the text, so the end is kept in view until someone scrolls up.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+    const content = endRef.current?.parentElement;
+    const box = content?.parentElement;
+    if (!content || !box) return;
+    let atEnd = true;
+    const toEnd = () => {
+      if (atEnd) box.scrollTop = box.scrollHeight;
+    };
+    const onScroll = () => {
+      atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    };
+    toEnd();
+    const observer = new ResizeObserver(toEnd);
+    observer.observe(content);
+    box.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      box.removeEventListener("scroll", onScroll);
+    };
   }, [newestId]);
 
   const unread = conversation?.unreadCount ?? 0;
@@ -61,9 +87,16 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
     onSuccess: refresh,
     onError: (cause) => toast.error(errorText(cause)),
   });
+  const update = useMutation({
+    mutationFn: sendOrderUpdate,
+    onSuccess: () => toast.success("Order update sent."),
+    onError: (cause) => toast.error(errorText(cause)),
+    onSettled: refresh,
+  });
+  const noteCount = conversation?.notes?.length ?? 0;
   const paused = Boolean(conversation?.aiPausedUntil && new Date(conversation.aiPausedUntil) > new Date());
 
-  const aiAnswers = Boolean(latest?.aiEnabled && conversation?.aiOn && !paused);
+  const aiAnswers = Boolean(latest?.aiEnabled && conversation?.aiOn && !paused && !latest.restricted);
 
   if (!latest || !conversation)
     return query.isError ? (
@@ -91,10 +124,25 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
         </span>
         <Avatar name={customerName(conversation)} size="md" />
         <div className="min-w-0 flex-1">
-          <h2 className="m-0 truncate text-heading font-semibold text-gray-900">{customerName(conversation)}</h2>
-          <p className="m-0 mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
+          <div className="flex min-w-0 items-center gap-2 @max-md:flex-col @max-md:items-start @max-md:gap-1">
+            <h2 className="m-0 flex max-w-full min-w-0 text-heading font-semibold text-gray-900">
+              <button
+                type="button"
+                title="Show their orders and history"
+                onClick={() => setCustomerOpen(true)}
+                className="min-w-0 truncate rounded-sm text-left underline-offset-2 hover:text-brand-600 hover:underline"
+              >
+                {customerName(conversation)}
+              </button>
+            </h2>
+            <ConductButton conduct={conversation.conduct} />
+            {conversation.urgent ? <Badge tone="danger">Urgent</Badge> : null}
+          </div>
+          {/* On a phone the switch and the notices below say the same. */}
+          <p className="m-0 mt-0.5 flex items-center gap-1.5 text-xs text-gray-500 @max-md:hidden">
             <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${aiAnswers ? "bg-emerald-500" : "bg-gray-400"}`} />
-            {aiAnswers ? "AI is answering" : "Staff answers"}
+            {aiAnswers ? "AI is answering" : latest.restricted ? "Messages paused by Meta" : "Staff answers"}
+            {conversation.assignedTo ? <span className="truncate">· given to {conversation.assignedTo.name}</span> : null}
           </p>
         </div>
         <label
@@ -115,7 +163,30 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
             onChange={(aiOn) => ai.mutate({ id, aiOn })}
           />
         </label>
+        <div className="flex shrink-0 divide-x divide-field rounded-md border border-field bg-surface">
+          <IconButton size="md" label="Orders and history" className={`rounded-r-none ${PANEL_BUTTON}`} onClick={() => setCustomerOpen(true)}>
+            <FiShoppingBag aria-hidden className="size-4 fill-brand-100" />
+          </IconButton>
+          <IconButton
+            size="md"
+            label={noteCount ? `Person and notes (${noteCount})` : "Person and notes"}
+            className={`relative rounded-l-none ${PANEL_BUTTON}`}
+            onClick={() => setHandlingOpen(true)}
+          >
+            <FiEdit3 aria-hidden className="size-4 fill-brand-100" />
+            {noteCount ? (
+              <span
+                aria-hidden
+                className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-600 px-1 text-2xs font-semibold text-white tabular-nums"
+              >
+                {noteCount}
+              </span>
+            ) : null}
+          </IconButton>
+        </div>
       </header>
+      <CustomerPanel id={id} name={customerName(conversation)} open={customerOpen} onClose={() => setCustomerOpen(false)} />
+      <ConversationHandling conversation={conversation} open={handlingOpen} onClose={() => setHandlingOpen(false)} />
       {latest.draft ? <DraftPanel draft={latest.draft} /> : null}
       {conversation.needsHuman ? (
         <ConversationNotice
@@ -136,6 +207,24 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
           }
         >
           {conversation.humanReason}
+        </ConversationNotice>
+      ) : null}
+      {conversation.lateUpdate && latest.canReply ? (
+        <ConversationNotice
+          icon={<FiPackage />}
+          title="Order update ready to send"
+          action={
+            <Button size="sm" loading={update.isLoading} onClick={() => update.mutate(id)}>
+              Send update
+            </Button>
+          }
+        >
+          <span className="block max-h-32 overflow-y-auto whitespace-pre-line">{conversation.lateUpdate.text}</span>
+        </ConversationNotice>
+      ) : null}
+      {latest.restricted ? (
+        <ConversationNotice tone="warning" icon={<FiAlertTriangle />} title="Meta has paused messages from your Page">
+          A reply from here may not go out. If it is urgent, call the customer.
         </ConversationNotice>
       ) : null}
       {!latest.aiEnabled && conversation.aiOn ? (
@@ -168,7 +257,7 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
                 </Button>
               </div>
             ) : null}
-            <MessageList messages={messages} customer={customerName(conversation)} />
+            <MessageList messages={messages} conversation={conversation} />
             <div ref={endRef} />
           </div>
         </div>
@@ -179,7 +268,7 @@ const ConversationView = ({ id, onBack }: { id: string; onBack: () => void }) =>
           <ReplyBox id={id} />
         ) : (
           <p className="m-0 text-ui text-gray-500">
-            24 hours have passed since the customer&apos;s last message. You can reply when they write again.
+            7 days have passed since the customer&apos;s last message. You can reply when they write again.
           </p>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { formatDayTime } from "@/Components/ui/format";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
+import { canOpenPage } from "@/Layouts/pageAccess";
 import { useMediaQuery } from "@/Layouts/useMediaQuery";
 import { ROUTES } from "@/Routes";
 import { AdminSingleProductType } from "@/Types/adminProductsTypes";
@@ -131,6 +132,11 @@ const ProductsTable = ({
   // Beside the menu a tablet has no room for the columns either.
   const isCompact = useMediaQuery("(max-width: 63.99rem)");
   const isSuperAdmin = userDetails?.role === "super-admin";
+  const role = userDetails?.role ?? "";
+  // Billers and managers look products up here but do not change them.
+  const canEdit = canOpenPage(ROUTES.PRODUCTS.ADD_NEW, "", role);
+  const editPath = (product: AdminSingleProductType) =>
+    canEdit ? ROUTES.PRODUCTS.EDIT(product.id) : undefined;
   const [recentClick, setRecentClick] = useState<string>();
   const [edit, setEdit] = useState<{ kind: ProductQuickEdit; id: string }>();
   const editedProduct = products.find((product) => product._id === edit?.id);
@@ -156,14 +162,16 @@ const ProductsTable = ({
     sticky: "right",
     cell: (product) => (
       <div className="flex items-center justify-end gap-1">
-      <Link
-        to={ROUTES.PRODUCTS.EDIT(product.id)}
-        onClick={() => setRecentClick(product.id)}
-        aria-label={`Edit ${product.name}`}
-        className={buttonClass("ghost", "sm", "max-sm:hidden")}
-      >
-        Edit
-      </Link>
+      {canEdit ? (
+        <Link
+          to={ROUTES.PRODUCTS.EDIT(product.id)}
+          onClick={() => setRecentClick(product.id)}
+          aria-label={`Edit ${product.name}`}
+          className={buttonClass("ghost", "sm", "max-sm:hidden")}
+        >
+          Edit
+        </Link>
+      ) : null}
       <RowActionMenu
         label="Product actions"
         title={product.id}
@@ -172,6 +180,7 @@ const ProductsTable = ({
             {
               key: "edit",
               label: "Edit product",
+              hidden: !canEdit,
               icon: <FiEdit2 />,
               to: ROUTES.PRODUCTS.EDIT(product.id),
               onClick: () => setRecentClick(product.id),
@@ -179,18 +188,21 @@ const ProductsTable = ({
             {
               key: "pricing",
               label: "Edit price",
+              hidden: !canEdit,
               icon: <FiDollarSign />,
               onClick: () => openEdit("pricing", product),
             },
             {
               key: "status",
               label: "Edit status and stock",
+              hidden: !canEdit,
               icon: <FiToggleRight />,
               onClick: () => openEdit("status", product),
             },
             {
               key: "serials",
               label: "Edit sort order",
+              hidden: !canEdit,
               icon: <FiList />,
               onClick: () => openEdit("serials", product),
             },
@@ -198,6 +210,7 @@ const ProductsTable = ({
               key: "pos",
               label: product.posProductId ? "Edit POS ID" : "Add POS ID",
               icon: <FiHash />,
+              hidden: !canEdit,
               onClick: () => openEdit("pos", product),
             },
           ],
@@ -206,12 +219,14 @@ const ProductsTable = ({
               key: "sales-report",
               label: "Sales report",
               icon: <FiBarChart2 />,
+              hidden: !canOpenPage(ROUTES.PRODUCT_WISE_SALES, "", role),
               to: ROUTES.SINGLE_PRODUCT_WISE_SALES(product.id),
             },
             {
               key: "landing",
               label: "Create landing page",
               icon: <FiFilePlus />,
+              hidden: !canOpenPage(ROUTES.PRODUCTS.LANDING_ADD_NEW(product.id), "", role),
               to: ROUTES.PRODUCTS.LANDING_ADD_NEW(product.id),
             },
             {
@@ -265,8 +280,8 @@ const ProductsTable = ({
               className="max-w-full"
               title={product.name}
               meta={productMeta(product)}
-              to={ROUTES.PRODUCTS.EDIT(product.id)}
-              onClick={markOpened(product)}
+              to={editPath(product)}
+              onClick={canEdit ? markOpened(product) : undefined}
             />
             <div className="mt-1.5 flex items-start justify-between gap-3 sm:grid sm:grid-cols-[8rem_6rem]">
               <ProductPrice product={product} />
@@ -310,8 +325,8 @@ const ProductsTable = ({
             className="max-w-64"
             title={product.name}
             meta={productMeta(product)}
-            to={ROUTES.PRODUCTS.EDIT(product.id)}
-            onClick={markOpened(product)}
+            to={editPath(product)}
+            onClick={canEdit ? markOpened(product) : undefined}
           />
         </div>
       ),

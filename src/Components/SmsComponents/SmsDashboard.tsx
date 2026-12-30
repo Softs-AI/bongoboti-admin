@@ -73,9 +73,9 @@ const SmsDashboard = () => {
         count={smsData?.total}
         description="Every message sent to customers, newest first."
         actions={
-          <div className="lg:text-right">
+          <div className="flex items-center gap-2">
             <p className="text-xs text-gray-500">Balance</p>
-            <div className="flex items-center gap-2 text-lg font-semibold text-gray-900 tabular-nums sm:justify-end">
+            <div className="flex items-center gap-2 text-lg font-semibold text-gray-900 tabular-nums">
               {isLoading ? (
                 <Skeleton className="my-1.5 h-4 w-16" />
               ) : (
@@ -106,6 +106,7 @@ const SmsDashboard = () => {
           {
             key: "message",
             header: "Message",
+            wideOnPhone: true,
             width: "50%",
             className: "align-top text-gray-900",
             cell: (sms) => (

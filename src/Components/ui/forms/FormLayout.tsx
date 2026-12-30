@@ -110,14 +110,14 @@ export const FormFooter = ({
   children: ReactNode;
 }) => (
   <footer
-    className={`sticky -bottom-4 z-20 mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-canvas py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:-bottom-6 ${className}`}
+    className={`sticky -bottom-4 z-20 mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-canvas py-3 pb-[max(0.75rem,var(--safe-bottom,env(safe-area-inset-bottom)))] max-sm:-mx-4 max-sm:bg-surface max-sm:px-4 lg:-bottom-6 ${className}`}
   >
     {status ? (
       <div role="status" className="min-w-0 text-ui text-gray-500">
         {status}
       </div>
     ) : null}
-    <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:grow max-sm:*:grow">
       {children}
     </div>
   </footer>

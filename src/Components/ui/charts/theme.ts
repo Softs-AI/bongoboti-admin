@@ -180,7 +180,16 @@ export const axisOptions = ({
       {
         breakpoint: 640,
         options: {
-          xaxis: { tickAmount: categories.length > 5 ? 4 : undefined },
+          xaxis:
+            // A week to a year is few enough to draw every label, and too many
+            // to fit: name every second one.
+            categories.length > 5 && categories.length <= 12
+              ? {
+                  categories: categories.map((label, index) =>
+                    index % 2 ? "" : shortLabel(label),
+                  ),
+                }
+              : { tickAmount: categories.length > 5 ? 4 : undefined },
         },
       },
     ],

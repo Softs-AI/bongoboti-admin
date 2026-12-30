@@ -1,6 +1,7 @@
 import AssistantChatBody from "@/Components/Assistant/AssistantChatBody";
+import AssistantMark from "@/Components/Assistant/AssistantMark";
 import AssistantSettingsButton from "@/Components/Assistant/AssistantSettingsButton";
-import { Alert, Button, IconButton, SearchField, Skeleton } from "@/Components/ui";
+import { Alert, Button, formatTimeOfDay, IconButton, SearchField, Skeleton } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { ROUTES } from "@/Routes";
 import { useAssistantChat } from "@/hooks/useAssistantChat";
@@ -12,10 +13,12 @@ import {
   type AssistantThreadSummary,
 } from "@/services/assistantServices";
 import { useQuery } from "@tanstack/react-query";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { FiPlus, FiSidebar, FiX } from "react-icons/fi";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+
+const CHAT_ID = /^[a-f0-9]{24}$/i;
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
@@ -30,7 +33,8 @@ const groupOf = (iso: string): string => {
 
 /**
  * Dalal Chat: the live conversation and the earlier ones. The server keeps
- * them, so the chat continues where it was left, on any device.
+ * them, so the chat continues where it was left, on any device. The address
+ * names the chat on screen (?chat=<id>), so a reload, a link or Back opens it.
  */
 const DalalChatPage = () => {
   const navigate = useNavigate();
@@ -45,6 +49,12 @@ const DalalChatPage = () => {
   const { data: personal } = useAssistantPersonal();
   /** The chat being opened, or "new". */
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const chatParam = params.get("chat") ?? "";
+  /** The chat on screen: "" for a new one, null before anything was loaded. */
+  const shownRef = useRef<string | null>(null);
+  /** An open or a new chat is under way; its end decides the address. */
+  const workingRef = useRef(false);
 
   const threadsQuery = useQuery({
     queryKey: ["assistant-threads"],
@@ -54,16 +64,65 @@ const DalalChatPage = () => {
   });
   const { refetch } = threadsQuery;
 
+  const showChat = useCallback(
+    (id: string) => {
+      shownRef.current = id;
+      setParams(id ? { chat: id } : {}, { replace: true });
+    },
+    [setParams],
+  );
+
+  /** Puts a chat on screen; without an id, the one that was left open. */
+  const goTo = async (wanted: string) => {
+    workingRef.current = true;
+    if (wanted) setBusyId(wanted);
+    try {
+      const list = await refetch();
+      let live = list.data?.current?.id ?? "";
+      if (wanted && wanted !== live) {
+        if (list.isError) throw list.error;
+        try {
+          if (!CHAT_ID.test(wanted)) throw new Error("Not a chat id");
+          await openAssistantThread(wanted);
+          live = wanted;
+        } catch {
+          toast.error("Could not open that chat.");
+        }
+      }
+      await loadSession(true);
+      showChat(live);
+      void refetch();
+    } catch {
+      // The list did not load, so nobody knows which chat is live: keep the address.
+      shownRef.current = wanted;
+      toast.error("Could not open that chat.");
+    } finally {
+      workingRef.current = false;
+      setBusyId(null);
+      inputRef.current?.focus();
+    }
+  };
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+
+  // The address changed: a chat was clicked, Back was pressed, or the page opened.
   useEffect(() => {
-    void loadSession(true);
-    inputRef.current?.focus();
-  }, [loadSession]);
+    if (workingRef.current || chatParam === shownRef.current) return;
+    // A reply on its way belongs to the chat on screen, so that one stays.
+    if (sending) showChat(shownRef.current ?? "");
+    else void goToRef.current(chatParam);
+  }, [chatParam, sending, showChat]);
 
   // A reply changes the live chat's title and time in the list.
   const storedCount = messages.filter((m) => !m.failed).length;
   useEffect(() => {
-    if (!sending && storedCount > 0) void refetch();
-  }, [sending, storedCount, refetch]);
+    if (sending || storedCount === 0 || workingRef.current) return;
+    void refetch().then(({ data }) => {
+      // A new chat gets its id with its first reply.
+      const id = data?.current?.id;
+      if (id && shownRef.current === "" && !workingRef.current) showChat(id);
+    });
+  }, [sending, storedCount, refetch, showChat]);
 
   const current = threadsQuery.data?.current ?? null;
   const liveId = current ? (current.id ?? "live") : "";
@@ -91,32 +150,27 @@ const DalalChatPage = () => {
     if (blocked) return;
     if (messages.length > 0) {
       setBusyId("new");
+      workingRef.current = true;
       try {
         await startNewAssistantThread();
         chat.reset();
+        shownRef.current = "";
+        setParams({});
         await refetch();
       } catch {
         toast.error("Could not start a new chat.");
       } finally {
+        workingRef.current = false;
         setBusyId(null);
       }
     }
     inputRef.current?.focus();
   };
 
-  const openThread = async (id: string) => {
+  const openThread = (id: string) => {
     setHistoryOpen(false);
     if (blocked || id === liveId) return;
-    setBusyId(id);
-    try {
-      await openAssistantThread(id);
-      await loadSession(true);
-      await refetch();
-    } catch {
-      toast.error("Could not open that chat.");
-    } finally {
-      setBusyId(null);
-    }
+    setParams({ chat: id });
   };
 
   const activeId = busyId && busyId !== "new" ? busyId : liveId;
@@ -172,14 +226,19 @@ const DalalChatPage = () => {
                         type="button"
                         aria-current={active ? "page" : undefined}
                         disabled={blocked && !active}
-                        onClick={() => void openThread(thread.id)}
-                        className={`w-full truncate rounded-md px-2 py-2 text-left text-sm transition-colors duration-150 disabled:cursor-not-allowed ${
+                        onClick={() => openThread(thread.id)}
+                        className={`flex w-full items-baseline justify-between gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors duration-150 disabled:cursor-not-allowed ${
                           active
                             ? "bg-brand-50 font-medium text-brand-700"
                             : "text-gray-700 hover:bg-gray-100"
                         }`}
                       >
-                        {thread.title}
+                        <span className="min-w-0 truncate">{thread.title}</span>
+                        {label === "Today" ? (
+                          <span className="shrink-0 text-xs font-normal text-gray-500 tabular-nums">
+                            {formatTimeOfDay(thread.lastMessageAt)}
+                          </span>
+                        ) : null}
                       </button>
                     </li>
                   );
@@ -193,7 +252,8 @@ const DalalChatPage = () => {
   );
 
   return (
-    <div className="@container relative flex h-full min-h-[420px] overflow-hidden rounded-lg border border-line bg-canvas shadow-panel">
+    // On a phone it fills the page area edge to edge, like a chat app.
+    <div className="@container relative flex h-full min-h-[420px] overflow-hidden rounded-lg border border-line bg-canvas shadow-panel max-sm:absolute max-sm:inset-0 max-sm:h-auto max-sm:min-h-0 max-sm:rounded-none max-sm:border-0">
       <aside className="hidden w-64 shrink-0 border-r border-line bg-surface @3xl:block">
         {history}
       </aside>
@@ -220,6 +280,7 @@ const DalalChatPage = () => {
               {historyOpen ? <FiX className="size-4" /> : <FiSidebar className="size-4" />}
             </IconButton>
           </span>
+          <AssistantMark />
           <h1 className="m-0 min-w-0 flex-1 truncate text-base font-semibold text-gray-900">
             Dalal Chat
           </h1>
@@ -241,6 +302,7 @@ const DalalChatPage = () => {
         <AssistantChatBody
           chat={chat}
           inputRef={inputRef}
+          nickname={personal?.preferences.nickname}
           starters={personal?.preferences.starters}
           enterSends={personal?.preferences.enterSends}
           onNavigate={(path) => navigate(path)}

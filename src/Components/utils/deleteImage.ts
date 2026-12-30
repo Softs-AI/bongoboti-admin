@@ -9,7 +9,7 @@ export const handleDeleteImageFromAws = async (imageUrl?: string) => {
         key: imageUrl,
       });
     }
-  } catch (error) {
-    toast.error("error on image delete");
+  } catch {
+    toast.error("The image could not be deleted");
   }
 };
