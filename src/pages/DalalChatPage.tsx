@@ -286,7 +286,7 @@ const DalalChatPage = () => {
           </h1>
           <AssistantSettingsButton isSuperAdmin={isSuperAdmin} />
         </header>
-        {settings?.source === "none" ? (
+        {settings?.source === "none" && !settings.softModel ? (
           <Alert
             tone="warning"
             className="m-3 mb-0 shrink-0"
