@@ -5,15 +5,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import type { IconType } from "react-icons";
-import { FiActivity, FiBookmark, FiCpu, FiKey, FiSliders } from "react-icons/fi";
-import KeySection from "./settings/KeySection";
+import { FiActivity, FiBookmark, FiSliders } from "react-icons/fi";
 import MemorySection from "./settings/MemorySection";
-import ModelSection from "./settings/ModelSection";
 import PersonalSection from "./settings/PersonalSection";
 import { errorText } from "./settings/errorText";
 import UsageSection from "./settings/UsageSection";
 
-export type SettingsSection = "usage" | "model" | "key" | "personal" | "memory";
+export type SettingsSection = "usage" | "personal" | "memory";
 
 interface Entry {
   value: SettingsSection;
@@ -21,11 +19,7 @@ interface Entry {
   icon: IconType;
 }
 
-const SHOP: Entry[] = [
-  { value: "usage", label: "Usage", icon: FiActivity },
-  { value: "model", label: "Model", icon: FiCpu },
-  { value: "key", label: "API key", icon: FiKey },
-];
+const SHOP: Entry[] = [{ value: "usage", label: "Usage", icon: FiActivity }];
 const PERSONAL: Entry[] = [
   { value: "personal", label: "Personalization", icon: FiSliders },
   { value: "memory", label: "Memory", icon: FiBookmark },
@@ -41,7 +35,7 @@ const toStarters = (text: string) =>
     .filter(Boolean)
     .slice(0, 6);
 
-/** Every Dalal Chat setting in one window. Usage, model and key are for super admins. */
+/** Dalal Chat's settings in one window. Usage is for super admins; the key and model are on the Integration page. */
 const AssistantSettingsDialog = ({
   isSuperAdmin,
   initialSection,
@@ -144,10 +138,6 @@ const AssistantSettingsDialog = ({
           <div key={section} className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 md:px-7 md:py-6">
             {section === "usage" ? (
               <UsageSection drawChart={opened} />
-            ) : section === "model" ? (
-              <ModelSection onAddKey={() => setSection("key")} />
-            ) : section === "key" ? (
-              <KeySection />
             ) : personalQuery.isError ? (
               <ErrorState message={errorText(personalQuery.error)} onRetry={() => void personalQuery.refetch()} />
             ) : !personal || !draft ? (

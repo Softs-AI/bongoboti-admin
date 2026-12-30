@@ -32,7 +32,7 @@ const KEY_TIER = {
   paid: "Google says your key is billed, so models marked Free are charged too.",
 };
 
-const ModelSection = ({ onAddKey }: { onAddKey: () => void }) => {
+const ModelSection = () => {
   const queryClient = useQueryClient();
   const { data: settings } = useAssistantSettings(true);
   const query = useAssistantModels(settings?.keyEnding);
@@ -74,11 +74,7 @@ const ModelSection = ({ onAddKey }: { onAddKey: () => void }) => {
         description="The Gemini model Dalal thinks with. A choice is tried first, then saved right away. If it is busy or at its limit, a backup model answers."
       />
       {settings?.source === "none" ? (
-        <EmptyState
-          title="Add an API key first"
-          message="Google lists the models a key can use."
-          action={<Button onClick={onAddKey}>Add API key</Button>}
-        />
+        <EmptyState title="Add an API key first" message="Google lists the models a key can use." />
       ) : query.isError ? (
         <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} />
       ) : (

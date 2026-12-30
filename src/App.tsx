@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { Route, BrowserRouter as Router, Routes } from "react-router-dom";
+import { Navigate, Route, BrowserRouter as Router, Routes } from "react-router-dom";
+import { ROUTES } from "./Routes";
 import "./App.css";
 import SocketNotificationToast from "./Components/ReusableComponents/Toast/SocketNotificationToast";
 import AdminLayout from "./Layouts/AdminLayout";
@@ -158,7 +159,7 @@ const ProductsPage = lazy(() => import("./pages/ProductsPage"));
 const ProductWiseSalesReportPage = lazy(
   () => import("./pages/ProductWiseSalesReportPage"),
 );
-const CouriersPage = lazy(() => import("./pages/CouriersPage"));
+const IntegrationPage = lazy(() => import("./pages/IntegrationPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const AdminSessionsPage = lazy(() => import("./pages/AdminSessionsPage"));
 const MessengerInboxPage = lazy(() => import("./pages/MessengerInboxPage"));
@@ -202,7 +203,9 @@ function App() {
             <Route path="messenger/report" element={<MessengerReportPage />} />
             <Route path="messenger/knowledge" element={<ProductKnowledgePage />} />
             <Route path="reports" element={<ReportsPage />} />
-            <Route path="couriers" element={<CouriersPage />} />
+            <Route path="integration" element={<IntegrationPage />} />
+            {/* The old address of the courier accounts. */}
+            <Route path="couriers" element={<Navigate to={ROUTES.INTEGRATION("courier")} replace />} />
             <Route
               path="product-wise-report"
               element={<ProductWiseSalesReportPage />}

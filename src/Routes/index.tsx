@@ -62,12 +62,14 @@ const buildQueryParams = (params: Record<string, any>) => {
   return query ? `?${query}` : "";
 };
 
+export type IntegrationTab = "calls" | "ai" | "courier" | "sms";
+
 export const ROUTES = {
   HOME: "/dashboard",
   LOG_IN: "/login",
   FORGOT_PASSWORD: "/forgot-password",
   SETTINGS: "/settings",
-  COURIERS: "/couriers",
+  INTEGRATION: (tab?: IntegrationTab) => `/integration${tab ? `?tab=${tab}` : ""}`,
   REGISTRATION: "/registration",
   PROFILE: "/profile",
   CHANGE_PASSWORD: "/change-password",

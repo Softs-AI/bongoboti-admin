@@ -37,7 +37,6 @@ const TRAILS: [string, ...Crumb[]][] = [
     { label: "Product" },
   ],
   ["/order-comparison-report", REPORTS, { label: "Comparison" }],
-  ["/couriers", { label: "Couriers" }],
   ["/products", PRODUCTS],
   ["/products/landing-page", { label: "Landing pages" }],
   [
@@ -156,6 +155,7 @@ const TRAILS: [string, ...Crumb[]][] = [
   ],
   ["/manage-admins", ADMIN, { label: "Admins" }],
   ["/admin-sessions", ADMIN, { label: "Admin sessions" }],
+  ["/integration", ADMIN, { label: "Integration" }],
   ["/settings", ADMIN, { label: "Settings" }],
   ["/profile", ACCOUNT, { label: "Profile" }],
   ["/change-password", ACCOUNT, { label: "Update password" }],

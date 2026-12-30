@@ -66,3 +66,22 @@ export const adminSendSingleMessageApi = () => {
     },
   };
 };
+
+export interface SmsSettings {
+  /** Where the account in use comes from. */
+  source: "panel" | "env" | "none";
+  keyEnding: string;
+  senderId: string;
+  balanceAccount: string;
+}
+
+export const SMS_SETTINGS_KEY = ["sms-settings"];
+
+/** Super admin only. */
+export const getSmsSettings = () =>
+  axios.get<SmsSettings>(`${BASE_URL_ADMIN}/sms/settings`).then(({ data }) => data);
+
+/** An empty key and secret keep the saved ones. */
+export const saveSmsSettings = (
+  settings: Pick<SmsSettings, "senderId" | "balanceAccount"> & { apiKey: string; apiSecret: string },
+) => axios.put<SmsSettings>(`${BASE_URL_ADMIN}/sms/settings`, settings).then(({ data }) => data);

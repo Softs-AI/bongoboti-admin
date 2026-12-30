@@ -181,7 +181,7 @@ const Connection = ({ settings }: { settings: CallSettings }) => {
   const save = useSave("Connected.", () => setApiKey(""));
   const test = useMutation({ mutationFn: testCall, onSuccess: () => toast.success("Calling. The phone rings in a moment."), onError });
   return (
-    <FormSection title="Call engine" description="The service that places the calls. The voice uses the Gemini key from the Dalal Chat page.">
+    <FormSection title="Call engine" description="The service that places the calls. The voice uses the Gemini key from the AI tab.">
       <div className="space-y-5">
         {settings.connected ? <Alert tone="success" title={`Connected to ${settings.accountName || "the call engine"}`} /> : null}
         <form

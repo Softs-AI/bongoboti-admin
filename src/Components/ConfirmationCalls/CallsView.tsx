@@ -1,4 +1,4 @@
-import { CellFigure, CellMain, Column, DataTable, EmptyState, formatNumber, formatTaka, PageHeader, Panel } from "@/Components/ui";
+import { buttonClass, CellFigure, CellMain, Column, DataTable, EmptyState, formatNumber, formatTaka, PageHeader, Panel } from "@/Components/ui";
 import { Kpi, KpiRow } from "@/Components/ui/charts";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
 import { ROUTES } from "@/Routes";
@@ -6,7 +6,6 @@ import { CalledOrder, getRecentCalls, RECENT_CALLS_KEY } from "@/services/callSe
 import { useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 import { Link } from "react-router-dom";
-import CallSettingsPanel from "./CallSettingsPanel";
 import { isBeingCalled } from "./callState";
 import ConfirmationCall from "./ConfirmationCall";
 
@@ -44,7 +43,7 @@ const columnsWith = (refetch: () => void): Column<CalledOrder>[] => [
   { key: "total", header: "Total", align: "right", cell: (call) => (call.totalAmount ? formatTaka(call.totalAmount) : null) },
 ];
 
-/** Confirmation calls: what came of them and, for super admins, every setting. */
+/** Confirmation calls: what came of them. They are set up on the Integration page. */
 const CallsView = () => {
   const { userDetails }: ContextDataType = useContext(DataContext);
   const { data, isLoading, isError, refetch } = useQuery({
@@ -56,7 +55,18 @@ const CallsView = () => {
 
   return (
     <div className="space-y-5 pb-1">
-      <PageHeader title="Calls" description="Automatic calls that ask customers to confirm their order." className="mb-0" />
+      <PageHeader
+        title="Calls"
+        description="Automatic calls that ask customers to confirm their order."
+        className="mb-0"
+        actions={
+          userDetails?.role === "super-admin" ? (
+            <Link to={ROUTES.INTEGRATION("calls")} className={buttonClass("secondary")}>
+              Call setup
+            </Link>
+          ) : null
+        }
+      />
       {summary ? (
         <KpiRow label="The last call about each order, last 7 days">
           <Kpi emphasis label="Confirmed" value={formatNumber(summary.confirmed)} hint={`of ${formatNumber(summary.called)} called in 7 days`} />
@@ -66,7 +76,6 @@ const CallsView = () => {
           <Kpi label="Call failed" value={formatNumber(summary.failed)} />
         </KpiRow>
       ) : null}
-      {userDetails?.role === "super-admin" ? <CallSettingsPanel /> : null}
       <Panel flush title="Recent calls" description="The last call about each order, from the website and Messenger.">
         <DataTable
           bare

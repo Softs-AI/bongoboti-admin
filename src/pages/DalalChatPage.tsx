@@ -1,7 +1,8 @@
 import AssistantChatBody from "@/Components/Assistant/AssistantChatBody";
-import AssistantSettingsButton, { type AssistantSettingsHandle } from "@/Components/Assistant/AssistantSettingsButton";
+import AssistantSettingsButton from "@/Components/Assistant/AssistantSettingsButton";
 import { Alert, Button, IconButton, SearchField, Skeleton } from "@/Components/ui";
 import { ContextDataType, DataContext } from "@/Context/DataProvider";
+import { ROUTES } from "@/Routes";
 import { useAssistantChat } from "@/hooks/useAssistantChat";
 import { useAssistantPersonal, useAssistantSettings } from "@/hooks/useAssistantSettings";
 import {
@@ -38,7 +39,6 @@ const DalalChatPage = () => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const settingsRef = useRef<AssistantSettingsHandle>(null);
   const { userDetails }: ContextDataType = useContext(DataContext);
   const isSuperAdmin = userDetails?.role === "super-admin";
   const { data: settings } = useAssistantSettings(isSuperAdmin);
@@ -223,14 +223,14 @@ const DalalChatPage = () => {
           <h1 className="m-0 min-w-0 flex-1 truncate text-base font-semibold text-gray-900">
             Dalal Chat
           </h1>
-          <AssistantSettingsButton ref={settingsRef} isSuperAdmin={isSuperAdmin} />
+          <AssistantSettingsButton isSuperAdmin={isSuperAdmin} />
         </header>
         {settings?.source === "none" ? (
           <Alert
             tone="warning"
             className="m-3 mb-0 shrink-0"
             action={
-              <Button size="sm" onClick={() => settingsRef.current?.open("key")}>
+              <Button size="sm" onClick={() => navigate(ROUTES.INTEGRATION("ai"))}>
                 Add API key
               </Button>
             }

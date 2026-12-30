@@ -5,7 +5,7 @@ import { getAdminCouriersApi } from "./courierServices";
 
 /**
  * Pathao merchant calls (fraud check, order status) need a bearer token.
- * Credentials are saved on a Pathao courier account (Couriers page), so this
+ * Credentials are saved on a Pathao courier account (Integration page), so this
  * reuses the token cookie the booking form stores, or issues a new one from the
  * first saved Pathao account.
  */
@@ -19,7 +19,7 @@ export const ensurePathaoAccessToken = async () => {
   );
 
   if (!pathao?._id) {
-    throw new Error("Add a Pathao courier in Couriers first.");
+    throw new Error("Add a Pathao courier on the Integration page first.");
   }
 
   const response = await axios.get(`${BASE_URL_ADMIN}/pathao/getTokens`, {

@@ -11,8 +11,8 @@ import {
   FormGrid,
   FormSection,
   IconButton,
-  PageHeader,
   PasswordField,
+  SectionHeader,
   SelectField,
   StatStrip,
   TextField,
@@ -90,7 +90,8 @@ const courierTypeLabel = (type: CourierType) =>
   COURIER_TYPES.find((option) => option.value === type)?.label ?? type;
 
 
-const CouriersPage = () => {
+/** Courier accounts used to book parcels. */
+const CourierSetup = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCourier, setEditingCourier] = useState<SingleCourier | null>(
     null,
@@ -391,8 +392,8 @@ const CouriersPage = () => {
   });
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PageHeader
+    <div>
+      <SectionHeader
         title="Couriers"
         count={isLoading || isError ? undefined : stats.total}
         description="Accounts and credentials used to book parcels"
@@ -425,7 +426,6 @@ const CouriersPage = () => {
       ) : null}
 
       <DataTable
-        fill
         label="Couriers"
         rows={couriers}
         rowKey={(courier) => courier._id}
@@ -571,4 +571,4 @@ const CouriersPage = () => {
   );
 };
 
-export default CouriersPage;
+export default CourierSetup;

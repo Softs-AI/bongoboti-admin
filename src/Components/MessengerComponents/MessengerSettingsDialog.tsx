@@ -176,8 +176,8 @@ const SettingsForm = ({ settings }: { settings: MessengerSettings }) => {
 
       <section className="space-y-3">
         <h3 className="m-0 text-heading font-semibold text-gray-900">Confirmation calls</h3>
-        <Link to={ROUTES.CALLS} className={buttonClass("secondary")}>
-          Open the Calls page
+        <Link to={ROUTES.INTEGRATION("calls")} className={buttonClass("secondary")}>
+          Open call setup
         </Link>
       </section>
 
