@@ -138,9 +138,10 @@ const Navbar = ({
     enabled: isOrderRole,
   });
 
-  const smsBalance = Number(smsData?.result?.balance ?? 0);
-  const isSmsBalanceLow = Boolean(smsData) && smsBalance < LOW_SMS_BALANCE;
-  const smsBalanceText = smsData ? formatNumber(smsBalance) : "–";
+  // Not every SMS gateway reports a balance.
+  const smsBalance: number | null = smsData?.result?.balance ?? null;
+  const isSmsBalanceLow = smsBalance !== null && Number(smsBalance) < LOW_SMS_BALANCE;
+  const smsBalanceText = smsBalance === null ? "–" : formatNumber(Number(smsBalance));
 
   const pendingCount = overAllCount?.result?.pendingOrderCount ?? 0;
   const incompleteCount = overAllCount?.result?.incompleteOrderCount ?? 0;

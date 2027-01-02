@@ -31,6 +31,7 @@ const SmsStatus = ({ status }: { status: string }) => {
             <span className="block text-xs text-gray-500">
               Code {reply.Status}
               {reply.Message_ID ? `, ID ${reply.Message_ID}` : ""}
+              {reply.Gateway ? `, ${reply.Gateway}` : ""}
             </span>
           ) : null}
         </span>
@@ -64,7 +65,7 @@ const SmsDashboard = () => {
   });
 
   const balance = data?.result?.balance;
-  const isLow = balance !== undefined && Number(balance) < LOW_BALANCE;
+  const isLow = balance != null && Number(balance) < LOW_BALANCE;
 
   return (
     <div className="flex flex-col sm:h-full">

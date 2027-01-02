@@ -67,12 +67,34 @@ export const adminSendSingleMessageApi = () => {
   };
 };
 
+export interface SmsField {
+  key: string;
+  label: string;
+  type?: "text" | "textarea" | "select";
+  /** Only its last characters ever come back. */
+  secret?: boolean;
+  required?: boolean;
+  helper?: string;
+  placeholder?: string;
+  options?: { value: string; label: string }[];
+}
+
+export interface SmsProvider {
+  id: string;
+  label: string;
+  hint: string;
+  fields: SmsField[];
+  values: Record<string, string>;
+  /** Last characters of each saved secret, by its field. */
+  savedSecrets: Record<string, string>;
+}
+
 export interface SmsSettings {
   /** Where the account in use comes from. */
   source: "panel" | "env" | "none";
-  keyEnding: string;
-  senderId: string;
-  balanceAccount: string;
+  /** The gateway in use. */
+  provider: string;
+  providers: SmsProvider[];
 }
 
 export const SMS_SETTINGS_KEY = ["sms-settings"];
@@ -81,7 +103,6 @@ export const SMS_SETTINGS_KEY = ["sms-settings"];
 export const getSmsSettings = () =>
   axios.get<SmsSettings>(`${BASE_URL_ADMIN}/sms/settings`).then(({ data }) => data);
 
-/** An empty key and secret keep the saved ones. */
-export const saveSmsSettings = (
-  settings: Pick<SmsSettings, "senderId" | "balanceAccount"> & { apiKey: string; apiSecret: string },
-) => axios.put<SmsSettings>(`${BASE_URL_ADMIN}/sms/settings`, settings).then(({ data }) => data);
+/** Saves a gateway's details and puts it in use. An empty secret keeps the saved one. */
+export const saveSmsSettings = (settings: { provider: string; values: Record<string, string> }) =>
+  axios.put<SmsSettings>(`${BASE_URL_ADMIN}/sms/settings`, settings).then(({ data }) => data);

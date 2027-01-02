@@ -7,7 +7,9 @@ import {
   FormGrid,
   FormSection,
   PasswordField,
+  SelectField,
   Skeleton,
+  TextAreaField,
   TextField,
 } from "@/Components/ui";
 import { ROUTES } from "@/Routes";
@@ -17,7 +19,9 @@ import {
   getSmsSettings,
   saveSmsSettings,
   SMS_SETTINGS_KEY,
-  SmsSettings,
+  type SmsField,
+  type SmsProvider,
+  type SmsSettings,
 } from "@/services/smsService";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -27,21 +31,59 @@ import { errorText } from "../Assistant/settings/errorText";
 
 const onError = (cause: unknown) => toast.error(errorText(cause), { duration: 8000 });
 
-const Account = ({ settings }: { settings: SmsSettings }) => {
+const ProviderField = ({
+  field,
+  saved,
+  value,
+  onChange,
+}: {
+  field: SmsField;
+  /** Last characters of the saved secret; undefined when none is saved. */
+  saved?: string;
+  value: string;
+  onChange: (value: string) => void;
+}) => {
+  const common = {
+    label: field.label,
+    required: field.required && saved === undefined,
+    placeholder: field.placeholder,
+    value,
+    onChange: (event: { target: { value: string } }) => onChange(event.target.value),
+  };
+  if (field.secret) {
+    const keep = `Leave empty to keep the saved one${saved ? `, ending in ${saved}` : ""}.`;
+    return (
+      <PasswordField
+        {...common}
+        autoComplete="new-password"
+        spellCheck={false}
+        helper={[field.helper, saved === undefined ? "Stored encrypted." : keep].filter(Boolean).join(" ")}
+      />
+    );
+  }
+  if (field.type === "select") {
+    return <SelectField {...common} placeholder={undefined} helper={field.helper} options={field.options ?? []} />;
+  }
+  if (field.type === "textarea") {
+    return <TextAreaField {...common} className="@md:col-span-2" autoGrow spellCheck={false} helper={field.helper} />;
+  }
+  return <TextField {...common} maxLength={300} helper={field.helper} />;
+};
+
+/** The chosen gateway's own fields. Remounted when another gateway is chosen. */
+const Account = ({ settings, provider, onChoose }: { settings: SmsSettings; provider: SmsProvider; onChoose: (id: string) => void }) => {
   const queryClient = useQueryClient();
-  const [apiKey, setApiKey] = useState("");
-  const [apiSecret, setApiSecret] = useState("");
-  const [senderId, setSenderId] = useState(settings.senderId);
-  const [balanceAccount, setBalanceAccount] = useState(settings.balanceAccount);
-  const saved = settings.source === "panel";
+  const [values, setValues] = useState(provider.values);
+  const inUse = settings.source !== "none" && settings.provider === provider.id;
+  const current = settings.providers.find((entry) => entry.id === settings.provider);
   const save = useMutation({
     mutationFn: saveSmsSettings,
     onSuccess: (next) => {
       queryClient.setQueryData(SMS_SETTINGS_KEY, next);
+      // As saved, without the secrets just typed.
+      setValues(next.providers.find(({ id }) => id === provider.id)?.values ?? {});
       void queryClient.invalidateQueries(getAdminSmsDashboardApi().getKey());
-      setApiKey("");
-      setApiSecret("");
-      toast.success("Saved. Send a test SMS to check it.");
+      toast.success(`Saved. SMS now goes through ${provider.label}. Send a test SMS to check it.`);
     },
     onError,
   });
@@ -50,61 +92,47 @@ const Account = ({ settings }: { settings: SmsSettings }) => {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate({ apiKey, apiSecret, senderId, balanceAccount });
+        save.mutate({ provider: provider.id, values });
       }}
     >
-      <FormSection title="SMS gateway" description="The REVE SMS account that sends order updates, codes and offers.">
+      <FormSection title="SMS gateway" description="The account that sends order updates, codes and offers.">
         {settings.source === "none" ? (
           <Alert tone="warning">SMS is not set up yet, so no message is sent.</Alert>
         ) : (
-          <Alert tone="success" title={`Key in use ends in ${settings.keyEnding}`}>
-            {saved ? "Saved here." : "From the server's .env file. An account saved here is used instead."}
+          <Alert tone="success" title={`${current?.label ?? "A gateway"} is in use`}>
+            {settings.source === "env" ? "Its account is in the server's .env file. An account saved here is used instead." : null}
+            {inUse ? null : ` It stays in use until you save ${provider.label}.`}
           </Alert>
         )}
+        <SelectField
+          label="Gateway"
+          required
+          helper={provider.hint}
+          options={settings.providers.map(({ id, label }) => ({ value: id, label }))}
+          value={provider.id}
+          disabled={save.isLoading}
+          onChange={(event) => onChoose(event.target.value)}
+        />
         <FormGrid cols={2}>
-          <PasswordField
-            label="API key"
-            autoComplete="new-password"
-            spellCheck={false}
-            required={!saved}
-            helper={saved ? "Leave empty to keep the saved one." : undefined}
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-          />
-          <PasswordField
-            label="API secret"
-            autoComplete="new-password"
-            spellCheck={false}
-            required={!saved}
-            helper={saved ? "Leave empty to keep the saved one." : "Stored encrypted, like the key."}
-            value={apiSecret}
-            onChange={(event) => setApiSecret(event.target.value)}
-          />
-          <TextField
-            label="Sender ID"
-            required
-            maxLength={40}
-            helper="The name or number customers see."
-            value={senderId}
-            onChange={(event) => setSenderId(event.target.value)}
-          />
-          <TextField
-            label="Balance account"
-            maxLength={80}
-            helper="Your client name at the gateway. The balance is looked up by it."
-            value={balanceAccount}
-            onChange={(event) => setBalanceAccount(event.target.value)}
-          />
+          {provider.fields.map((field) => (
+            <ProviderField
+              key={field.key}
+              field={field}
+              saved={provider.savedSecrets[field.key]}
+              value={values[field.key] ?? ""}
+              onChange={(value) => setValues((before) => ({ ...before, [field.key]: value }))}
+            />
+          ))}
         </FormGrid>
         <Button type="submit" variant="primary" className="self-start" loading={save.isLoading}>
-          Save SMS setup
+          {inUse || settings.source === "none" ? "Save SMS setup" : `Save and use ${provider.label}`}
         </Button>
       </FormSection>
     </form>
   );
 };
 
-const TestSms = ({ ready }: { ready: boolean }) => {
+const TestSms = ({ ready, gateway }: { ready: boolean; gateway?: string }) => {
   const [phone, setPhone] = useState("");
   const test = useMutation({
     mutationFn: adminSendSingleMessageApi().api,
@@ -112,7 +140,7 @@ const TestSms = ({ ready }: { ready: boolean }) => {
     onError,
   });
   return (
-    <FormSection title="Try it" description="Sends one real SMS with the saved setup.">
+    <FormSection title="Try it" description={ready && gateway ? `Sends one real SMS through ${gateway}.` : "Sends one real SMS with the saved setup."}>
       <form
         className="flex flex-wrap items-start gap-3"
         onSubmit={async (event) => {
@@ -152,12 +180,14 @@ const SmsSetup = () => {
     queryFn: getSmsSettings,
     refetchOnWindowFocus: false,
   });
+  const [chosen, setChosen] = useState<string>();
   if (isError) return <ErrorState message="SMS settings could not be loaded." onRetry={() => void refetch()} />;
   if (!data) return <Skeleton className="h-64 w-full" />;
+  const provider = data.providers.find(({ id }) => id === (chosen ?? data.provider)) ?? data.providers[0];
   return (
     <div className="grid items-start gap-5 xl:grid-cols-2">
-      <Account settings={data} />
-      <TestSms ready={data.source !== "none"} />
+      <Account key={provider.id} settings={data} provider={provider} onChoose={setChosen} />
+      <TestSms ready={data.source !== "none"} gateway={data.providers.find(({ id }) => id === data.provider)?.label} />
     </div>
   );
 };
