@@ -228,10 +228,31 @@ export interface AssistantSettings {
   source: "panel" | "env" | "none";
   keyEnding?: string;
   updatedAt?: string;
+  /** Empty while Soft AI answers. */
   model: string;
+  softKeyEnding?: string;
+  /** Set while Dalal Chat runs on Soft AI, our own hosted models. */
+  softModel?: string;
   /** Saved, but something still keeps Gemini from answering. */
   notice?: string;
 }
+
+/** The chat models a Soft AI key can use now. No key = the saved one. */
+export const getSoftAiModels = async (apiKey?: string): Promise<string[]> => {
+  const { data } = await axios.post<{ models: string[] }>(`${ASSISTANT_URL}/settings/soft/models`, { apiKey });
+  return data.models;
+};
+
+/** Moves Dalal Chat to this Soft AI model. No key keeps the saved one. */
+export const chooseSoftAi = async (choice: { model: string; apiKey?: string }): Promise<AssistantSettings> => {
+  const { data } = await axios.put<AssistantSettings>(`${ASSISTANT_URL}/settings/soft`, choice);
+  return data;
+};
+
+export const removeSoftAi = async (): Promise<AssistantSettings> => {
+  const { data } = await axios.delete<AssistantSettings>(`${ASSISTANT_URL}/settings/soft`);
+  return data;
+};
 
 export const getAssistantSettings = async (): Promise<AssistantSettings> => {
   const { data } = await axios.get<AssistantSettings>(`${ASSISTANT_URL}/settings`);

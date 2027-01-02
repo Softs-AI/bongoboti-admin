@@ -1,5 +1,6 @@
 import KeySection from "@/Components/Assistant/settings/KeySection";
 import ModelSection from "@/Components/Assistant/settings/ModelSection";
+import SoftAiSection from "@/Components/Assistant/settings/SoftAiSection";
 import CallSettingsPanel from "@/Components/ConfirmationCalls/CallSettingsPanel";
 import CourierSetup from "@/Components/Integration/CourierSetup";
 import SmsSetup from "@/Components/Integration/SmsSetup";
@@ -48,6 +49,9 @@ const IntegrationPage = () => {
               </Panel>
               <Panel>
                 <ModelSection />
+              </Panel>
+              <Panel>
+                <SoftAiSection />
               </Panel>
             </div>
           ) : active === "sms" ? (
