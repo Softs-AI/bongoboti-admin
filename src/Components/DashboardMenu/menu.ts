@@ -28,6 +28,7 @@ import {
   FiShield,
   FiShoppingBag,
   FiShoppingCart,
+  FiSmartphone,
   FiStar,
   FiTag,
   FiUser,
@@ -54,6 +55,7 @@ export type MenuItem = {
 export const SECTIONS: { key: string; label: string }[] = [
   { key: "overview", label: "Overview" },
   { key: "sales", label: "Sales" },
+  { key: "communication", label: "Communication" },
   { key: "catalog", label: "Catalog" },
   { key: "marketing", label: "Marketing" },
   { key: "storefront", label: "Storefront" },
@@ -66,9 +68,9 @@ export const SECTIONS: { key: string; label: string }[] = [
 export const SECTION_OF: Record<string, string> = {
   dashboard: "overview",
   "dalal-chat": "overview",
-  messenger: "customers",
+  messenger: "communication",
   "messenger-report": "customers",
-  calls: "sales",
+  calls: "communication",
   "messenger-knowledge": "customers",
   payments: "overview",
   reports: "overview",
@@ -82,7 +84,7 @@ export const SECTION_OF: Record<string, string> = {
   automation: "marketing",
   affiliate: "marketing",
   landing: "marketing",
-  "elit-buzz": "marketing",
+  "elit-buzz": "communication",
   Offers: "storefront",
   blogs: "storefront",
   "media-center": "storefront",
@@ -179,14 +181,6 @@ export const getMenuItems = (
       ],
     },
     {
-      key: "calls",
-      label: "Calls",
-      icon: FiPhoneCall,
-      href: ROUTES.CALLS,
-      // Keep in step with INBOX_ROLES in the backend's AdminMessengerController.
-      roles: ["super-admin", "admin", "manager", "biller"],
-    },
-    {
       key: "unsuccessItems",
       label: "Abandoned items",
       icon: FiAlertTriangle,
@@ -215,6 +209,29 @@ export const getMenuItems = (
       icon: FiShield,
       href: ROUTES.FRAUD_CHECK,
       roles: ["super-admin", "admin", "biller", "content-manager"],
+    },
+    {
+      key: "messenger",
+      label: "Messenger",
+      icon: FiMessageSquare,
+      href: ROUTES.MESSENGER,
+      // Keep in step with INBOX_ROLES in the backend's AdminMessengerController.
+      roles: ["super-admin", "admin", "manager", "biller"],
+    },
+    {
+      key: "elit-buzz",
+      label: "SMS panel",
+      icon: FiSmartphone,
+      href: ROUTES.ELIT_BUZZ("1"),
+      roles: ["super-admin", "admin", "biller"],
+    },
+    {
+      key: "calls",
+      label: "Calls",
+      icon: FiPhoneCall,
+      href: ROUTES.CALLS,
+      // Keep in step with INBOX_ROLES in the backend's AdminMessengerController.
+      roles: ["super-admin", "admin", "manager", "biller"],
     },
     {
       key: "products",
@@ -340,13 +357,6 @@ export const getMenuItems = (
     //   roles: ["super-admin", "admin"],
     // },
     {
-      key: "elit-buzz",
-      label: "SMS panel",
-      icon: FiMessageSquare,
-      href: ROUTES.ELIT_BUZZ("1"),
-      roles: ["super-admin", "admin", "biller"],
-    },
-    {
       key: "Offers",
       label: "Homepage setup",
       icon: FiHome,
@@ -410,14 +420,6 @@ export const getMenuItems = (
       icon: FiUsers,
       href: ROUTES.USERS.HOME,
       roles: ["super-admin", "admin", "biller"],
-    },
-    {
-      key: "messenger",
-      label: "Messenger",
-      icon: FiMessageSquare,
-      href: ROUTES.MESSENGER,
-      // Keep in step with INBOX_ROLES in the backend's AdminMessengerController.
-      roles: ["super-admin", "admin", "manager", "biller"],
     },
     {
       key: "messenger-report",
